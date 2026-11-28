@@ -334,13 +334,16 @@ export class Game {
       return;
     }
     if (st === 'dash') {
-      h.frame = h.h2 ? HX2.dash : h.hw ? HX.walk[2] : d.fr.walk[1];
-      const k = Math.max(0, 1 - h.t / 0.26), sp = d.speed * 3.4 * (0.3 + 0.7 * k);
-      this.tryMove(h, h.dvx * sp * dt, h.dvy * sp * 0.7 * dt);
-      h.dustT -= dt; if (h.dustT <= 0) { h.dustT = 0.05; this.puff(h.x - h.face * 18, h.y, 0.7); }
+      // burst out, ease to a stop, then a short skid you can cancel; never rolls on into a run
+      const T = 0.24, skid = h.t > T;
+      h.frame = skid ? (h.hw ? HX.crouch : d.fr.idle) : h.h2 ? HX2.dash : h.hw ? HX.walk[2] : d.fr.walk[1];
+      if (!skid) { const k = 1 - h.t / T, sp = d.speed * 4.2 * (0.15 + 0.85 * k * k); this.tryMove(h, h.dvx * sp * dt, h.dvy * sp * 0.7 * dt); }
+      else this.tryMove(h, h.dvx * d.speed * 0.5 * Math.max(0, 1 - (h.t - T) / 0.1) * dt, 0);
+      h.dustT -= dt; if (h.dustT <= 0) { h.dustT = skid ? 0.03 : 0.05; this.puff(h.x - h.face * (skid ? -14 : 18), h.y, skid ? 0.9 : 0.7); }
       if (p.attackP && h.t > 0.04) { if (h.weapon) { this.weaponAttack(h); return; } h.set('dashatk'); h.hitIds.clear(); sfx.say(this.vo(h, 'atk3')); return; }
       if (p.jumpP) { this.heroJump(h, h.face * d.jumpVX * 1.5); return; }
-      if (h.t > 0.26) { h.dashCool = 0.22; if (h.dvx && p.x * h.face > 0.3) h.set('run'); else h.set('idle'); }
+      if (skid && p.specialP) { this.startSpecial(h); return; }
+      if (h.t > T + 0.1 || (skid && h.t > T + 0.04 && (p.x || p.y))) { h.dashCool = 0.12; h.set('idle'); }
       return;
     }
     if (st === 'run') {
