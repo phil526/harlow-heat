@@ -140,6 +140,7 @@ const MOVES: Record<string, Hit> = {
 // weapons a thug with empty hands will walk over and pick up
 const ARMABLE = new Set(['static']);
 
+let stairCv: HTMLCanvasElement | null = null;
 export class Game {
   room!: Room; heroes: Hero[] = []; enemies: Enemy[] = []; props: Prop[] = []; items: Item[] = []; fx: Fx[] = []; drawN = 0;
   cam = { x: 0, y: 0 }; lock: { x: number; y: number } | null = null; waveI = 0; waveLive = false; pending: { at: number; s: any; wave: number }[] = [];
@@ -2477,7 +2478,7 @@ export class Game {
     }
     // characters face right in the sheets
     const st = a.state;
-    let sx = 1, sy = 1, rot = a.lean, piv = 0;
+    let sx = 1, sy = 1, rot = a.lean, piv = 0, stairUp = 0;
     const hero = a.kind === 'hero' ? a as Hero : null, low = !!hero && hero.hp > 0 && hero.hp < hero.maxHp * 0.25;
     if (st === 'idle' && low) { const b = Math.sin(this.time * 2.2 + a.seedA * 6); sy = 1 + 0.034 * b; sx = 1 - 0.014 * b; rot += a.face * 0.05; }   // hunched over, heaving for breath
     else if (st === 'idle' || st === 'loiter') { const b = Math.sin(this.time * 3.3 + a.seedA * 6); sy = 1 + 0.016 * b; sx = 1 - 0.008 * b; }
@@ -2504,7 +2505,7 @@ export class Game {
         // hand over hand: hold on a rung, then a quick pull up to the next one, swaying to the side of the hand that's reaching
         const q = -a.y / 26, k = Math.floor(q), f = q - k, e = f < 0.3 ? 0 : (f - 0.3) / 0.7, ez = e * e * (3 - 2 * e);
         y -= (ez - f) * 26; x += (k & 1 ? 3 : -3) * (1 - Math.abs(ez - 0.5) * 2);
-      } else { const ph = ((a.y % 19.5) + 19.5) % 19.5 / 19.5; y -= Math.abs(Math.sin(ph * Math.PI)) * 5; }   // a lift onto each step (the steps are ~19.5px apart)
+      } else { const ph = ((a.y % 19.5) + 19.5) % 19.5 / 19.5; y -= Math.abs(Math.sin(ph * Math.PI)) * 3; stairUp = Math.sign((this.rectsAt(a.x, a.y).find((r) => r.sx)?.sx || [0, 1]).reduce((p, q) => q - p)) || 1; }   // a lift onto each step (the steps are ~19.5px apart)
     }
     if (st === 'run' && a.kind === 'hero') { const h4 = (a as Hero).h4 && !(a as Hero).weapon; if (!h4) { rot += a.face * 0.1; piv = 0; } y -= Math.abs(Math.sin(a.walkD / ((a as Hero).def.id === 'kat' ? 357 : 282) * 8 * Math.PI / 2)) * (h4 ? 2 : 5); }
     if (st === 'walk' && a.kind === 'hero') y -= Math.abs(Math.sin(a.walkD / ((a as Hero).def.id === 'kat' ? 210 : 176) * 8 * Math.PI / 2)) * 2.5;
@@ -2526,7 +2527,8 @@ export class Game {
     // charging a power blow: the body glows hotter until it's ready
     if (hh && hh.chargeT > 0.18) { const k = Math.min(1, (hh.chargeT - 0.18) / (CHARGE_T - 0.18)); const full = hh.chargeT >= CHARGE_T; g.save(); g.globalCompositeOperation = 'lighter'; drawFrameX(g, silhouette(a.atlas, full ? '#ffe070' : hh.def.colour), a.frame, x + rnd(-1, 1) * k * 2, y, a.face < 0, sx * (1 + 0.04 * k), sy * (1 + 0.03 * k), rot, (full ? 0.35 + 0.25 * Math.sin(this.time * 30) : 0.3 * k), piv); g.restore(); if (Math.random() < 0.3 * k) this.fx.push({ kind: 'spark', x: a.x + rnd(-30, 30), y: a.y, z: a.z + rnd(20, a.height), vx: 0, vy: 0, vz: 0, t: 0, life: 0.1, s: 0.4, rot: rnd(0, 6) }); }
     const en = a.kind === 'enemy' ? a as Enemy : null;
-    drawFrameX(g, en && en.scar ? battered(a.atlas, en.scar) : a.atlas, a.frame, x, y, a.face < 0, sx, sy, rot, alpha, piv);
+    if (stairUp) this.drawOnStairs(g, a, x, y, sx, sy, rot, alpha, piv, stairUp);
+    else drawFrameX(g, en && en.scar ? battered(a.atlas, en.scar) : a.atlas, a.frame, x, y, a.face < 0, sx, sy, rot, alpha, piv);
     // the unblockable super's tell: flashing red and white, with a warning sign overhead
     if (en && st === 'wind' && en.atk?.kind === 'super') {
       const on = Math.floor(this.time * 14) % 2; drawFrameX(g, silhouette(a.atlas, on ? '#ffffff' : '#ff2a1a'), a.frame, x, y, a.face < 0, sx, sy, rot, 0.6, piv);
@@ -2538,6 +2540,29 @@ export class Game {
     if ((a as Enemy).rage && a.hp > 0) drawFrameX(g, silhouette(a.atlas, '#ff2a1a'), a.frame, x, y, a.face < 0, sx, sy, rot, alpha * (0.22 + 0.14 * Math.sin(this.time * 9)), piv);
     if (a.fadeOut > 0) drawFrameX(g, silhouette(a.atlas, '#07030e'), a.frame, x, y, a.face < 0, sx, sy, rot, Math.min(1, a.fadeOut * 1.5) * alpha, piv);
     if (a.flash > 0) { if (a.flashN < 0) a.flashN = this.drawN; if (this.drawN - a.flashN <= 1) drawFrameX(g, silhouette(a.atlas, '#ffffff'), a.frame, x, y, a.face < 0, sx, sy, rot, alpha * 0.9, piv); }
+  }
+  // walking up or down stairs: the body is drawn as usual, but the leg nearer the top of the stairs is lifted a whole
+  // step, so each boot lands on its own tread instead of the front one sinking into the step above
+  drawOnStairs(g: CanvasRenderingContext2D, a: Actor, x: number, y: number, sx: number, sy: number, rot: number, alpha: number, piv: number, up: number) {
+    const W = 360, H = 360, FY = H - 24, c = stairCv || (stairCv = document.createElement('canvas'));
+    if (c.width !== W) { c.width = W; c.height = H; }
+    const d = c.getContext('2d')!; d.clearRect(0, 0, W, H);
+    drawFrameX(d, a.atlas, a.frame, W / 2, FY, a.face < 0, sx, sy, rot, 1, piv);
+    const hgt = a.height * sy, hip = Math.round(FY - hgt * 0.5), knee = Math.round(FY - hgt * 0.26), RISE = 19, ox = Math.round(x - W / 2), oy = Math.round(y - FY);
+    g.save(); g.globalAlpha = alpha;
+    g.drawImage(c, 0, 0, W, hip, ox, oy, W, hip);
+    const bands: [number, number, number][] = []; const NB = 5;
+    for (let i = 0; i < NB; i++) { const y0 = Math.round(hip + (knee - hip) * i / NB), y1 = Math.round(hip + (knee - hip) * (i + 1) / NB); bands.push([y0, y1, (i + 0.5) / NB]); }
+    bands.push([knee, H, 1]);
+    const CW = 3;
+    for (let cx0 = 0; cx0 < W; cx0 += CW) {
+      const dx = (cx0 + CW / 2 - W / 2) * up, lift = Math.min(RISE, Math.max(0, dx * 1.3));
+      for (const [y0, y1, f] of bands) {
+        const o = Math.round(lift * f);
+        g.drawImage(c, cx0, y0, CW, y1 - y0, ox + cx0, oy + y0 - o, CW, y1 - y0 + (f < 1 ? 1 : 0));
+      }
+    }
+    g.restore();
   }
   // a weapon sprite (sheet 'weapons': pipe, bat, knife, bottle lying flat, handle on the left) rotated about a point
   // `grip` along its length (0 = butt end, 0.5 = middle)
@@ -2650,15 +2675,6 @@ export class Game {
     const moving = !I.landed ? Math.max(0, 1 - Math.min(1, (t - 0.1) / 2.0)) : I.t - I.landT > 0.6 ? 0.8 : 0, tilt = -0.1 * moving;
     g.save();
     const HS = 1.25, rot = (px: number, py: number): [number, number] => [x + HS * (px * Math.cos(tilt) - py * Math.sin(tilt)), y + HS * (px * Math.sin(tilt) + py * Math.cos(tilt))];
-    // searchlight from the lamp under the nose down onto the landing spot
-    if (!I.landed || I.t - I.landT < 1.2) {
-      const [nx, ny] = rot(-108, 50), fx = b.x - cx, fy = b.y - cy;
-      g.save(); g.globalCompositeOperation = 'lighter';
-      const gr = g.createLinearGradient(nx, ny, fx, fy); gr.addColorStop(0, 'rgba(255,248,210,0.42)'); gr.addColorStop(1, 'rgba(255,240,190,0.12)');
-      g.fillStyle = gr; g.beginPath(); g.moveTo(nx - 6, ny); g.lineTo(nx + 6, ny); g.lineTo(fx + 110, fy); g.lineTo(fx - 110, fy); g.closePath(); g.fill();
-      g.fillStyle = 'rgba(255,245,200,0.22)'; g.beginPath(); g.ellipse(fx, fy, 120, 30, 0, 0, Math.PI * 2); g.fill();
-      g.restore();
-    }
     g.save(); g.translate(x, y); g.rotate(tilt); g.scale(HS, HS);
     // an unmarked black government helicopter: gloss black, smoked glass, a thin grey pinstripe, no markings
     const ink = '#030305', rim = '#56607a', stripe = '#8a94a6';

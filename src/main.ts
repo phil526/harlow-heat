@@ -150,7 +150,7 @@ function startGame(given?: { hero: 'brick' | 'kat'; device: string; outfit?: num
   if (!given && mode === 2 && sel.p2dev) players.push({ hero: IDS[sel.p2], device: sel.p2dev, outfit: sel.o2 });
   if (rideOnly && !given) { run = newRun(); startRide(players.map((p) => ({ ...p, score: 0 })), null); return; }
   game = new Game(players); paused = false; scene = 'game'; run = newRun(); hintQ = []; hint = null;
-  const ROOM_MUSIC: Record<string, string> = { street: 'street', diner: 'diner', basement: 'inside', alley: 'night', roof: 'night', cinema: 'inside' };
+  const ROOM_MUSIC: Record<string, string> = { street: 'street', diner: 'diner', basement: 'inside', alley: 'night', roof: 'night', cinema: 'roxy' };
   game.onEvent = (e, data) => {
     if (e === 'boss') sfx.music('boss');
     if (e === 'bossdown' && !game!.result) sfx.music(ROOM_MUSIC[game!.room.id] || 'street');
@@ -350,7 +350,6 @@ function drawDim(gm: Game) {
   if (I) {
     const L = I.landed ? I.t - I.landT : 0; k = Math.min(1, I.t / 0.5) * (I.landed && L > 3.1 ? Math.max(0, 1 - (L - 3.1) / 0.4) : 1);
     const b = I.boss; pts.push([b.x - gm.cam.x, b.y - gm.cam.y, b.height * 1.12, 175, b.z]);
-    if (I.lineT) pts.push([I.hero.x - gm.cam.x, I.hero.y - gm.cam.y, I.hero.height * 1.1, 130, I.hero.z]);
   } else if (sp) {
     k = Math.min(1, sp.t / 0.3) * Math.max(0, Math.min(1, (2.8 - sp.t) / 0.5));
     for (const h of gm.heroes) if (!h.out) pts.push([h.x - gm.cam.x, h.y - gm.cam.y, h.height * 1.1, 140, h.z]);

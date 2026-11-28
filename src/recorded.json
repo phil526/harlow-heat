@@ -2,7 +2,7 @@
  "music": {
   "boss": "music/boss.mp3",
   "clear": "music/clear.mp3",
-  "diner": "music/diner.mp3",
+  "diner": "music/diner.mp3", "roxy": "music/roxy.mp3",
   "inside": "music/inside.mp3",
   "night": "music/night.mp3",
   "over": "music/over.mp3",

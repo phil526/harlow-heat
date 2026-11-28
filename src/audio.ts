@@ -165,7 +165,7 @@ export function music(name: string) {
   startSynth(name);
 }
 function startSynth(name: string) {
-  if (!SONGS[name] && SONGS.inside && name === 'diner') name = 'inside';
+  if (!SONGS[name] && SONGS.inside && (name === 'diner' || name === 'roxy')) name = 'inside';
   if (!SONGS[name]) { synthSong = ''; return; }
   synthSong = name; step = 0; if (ac) nextT = ac.currentTime + 0.05;
   if (!musTimer) musTimer = window.setInterval(tick, 25);
@@ -176,6 +176,12 @@ let intenseOn = false;
 export function rotor(v: number) {
   if (!ac || ac.state !== 'running' || v <= 0.01) return; const t = ac.currentTime;
   noise(t, 0.09, 140, 0.7, 0.55 * v, 'lowpass'); noise(t, 0.05, 900, 1.2, 0.12 * v, 'bandpass'); tone(t, 0.08, 62, 48, 0.35 * v, 'sine');
+}
+// police siren: one rise-and-fall wail (~1.1 s), v = how loud (distance)
+export function siren(v: number) {
+  if (!ac || ac.state !== 'running' || v <= 0.02) return; const t = ac.currentTime;
+  tone(t, 0.55, 640, 1320, 0.075 * v, 'triangle'); tone(t + 0.55, 0.55, 1320, 640, 0.075 * v, 'triangle');
+  tone(t, 0.55, 641, 1322, 0.03 * v, 'sawtooth'); tone(t + 0.55, 0.55, 1322, 641, 0.03 * v, 'sawtooth');
 }
 export function intense(on: boolean) {
   if (intenseOn === on) return; intenseOn = on;

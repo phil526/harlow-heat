@@ -128,8 +128,8 @@ room({
   breaks: [{ x0: 10, x1: 170, y0: 490, y1: 630, kind: 'wood' }, { x0: 680, x1: 775, y0: 540, y1: 600, kind: 'wood' }, { x0: 1425, x1: 1510, y0: 570, y1: 635, kind: 'wood' }],   // flight cases and crates
   floors: [
     R(20, 652, 1650, 930),             // stalls floor (seats ripped out)
-    ST(447, 652, 650, 378),            // stairs up to the balcony (down the middle of the steps)
-    R(636, 360, 800, 392),             // stair landing
+    ST(441, 652, 632, 378),            // stairs up to the balcony (down the middle of the steps)
+    R(612, 360, 800, 392),             // stair landing
     R(612, 326, 668, 372),             // landing onto the balcony
     { x0: 20, y0: 329, x1: 660, y1: 347, sk: 0.188 },   // balcony: along the front edge, rising to the left with the curve
   ],
