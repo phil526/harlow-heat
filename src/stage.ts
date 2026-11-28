@@ -3,8 +3,11 @@ export interface Rect { x0: number; y0: number; x1: number; y1: number; ladder?:
 export interface Spawn { type: string; x: number; y: number; delay?: number; enter?: 'left' | 'right' | 'drop' | 'door' | 'here'; v?: number }
 export interface Wave { trigger: Rect; cam?: [number, number]; spawns: Spawn[]; say?: string; boss?: boolean }
 export interface Exit { r: Rect; to: string; spawn: [number, number]; spawnDX?: number; mode: 'walk' | 'up' | 'down'; label?: string; arrow?: 'up' | 'down' | 'left' | 'right'; mark?: [number, number]; always?: boolean; afterWave?: number; hidden?: boolean; face?: number; sound?: string; fall?: boolean }
+// step-by-step route up a tall room: when the next goal is higher up, the hint points at the next flight of stairs / ladder
+// for whichever level you are on. ladder = you are on stairs or a ladder; stair = draw glowing steps from foot to top.
+export interface Guide { y0: number; y1: number; ladder?: boolean; x: number; y: number; text: string; stair?: [number, number, number, number] }
 export interface PropDef { type: 'crate' | 'bin' | 'drum' | 'wall'; x: number; y: number; drop?: string }
-export interface Room { id: string; name: string; bg: string; fg?: string; scale: number; w: number; h: number; floors: Rect[]; waves: Wave[]; exits: Exit[]; props: PropDef[]; start: [number, number]; noTimer?: boolean; breaks?: { x0: number; x1: number; y0: number; y1: number; kind: 'glass' | 'wood' }[] }
+export interface Room { id: string; name: string; bg: string; fg?: string; scale: number; w: number; h: number; floors: Rect[]; waves: Wave[]; exits: Exit[]; props: PropDef[]; start: [number, number]; noTimer?: boolean; guide?: Guide[]; breaks?: { x0: number; x1: number; y0: number; y1: number; kind: 'glass' | 'wood' }[] }
 
 const R = (x0: number, y0: number, x1: number, y1: number, ladder = false): Rect => ({ x0, y0, x1, y1, ladder });
 // stairs from (xb, yb) at the bottom to (xt, yt) at the top
@@ -79,6 +82,14 @@ room({
     ST(565, 906, 890, 546),            // upper stairs
     R(110, 530, 955, 560),             // third-floor landing
     R(818, 172, 868, 552, true),       // ladder to the roof
+  ],
+  guide: [
+    { y0: 150, y1: 530, ladder: true, x: 843, y: 180, text: 'KEEP CLIMBING TO THE ROOF' },
+    { y0: 560, y1: 900, ladder: true, x: 890, y: 548, text: 'KEEP GOING UP THE STAIRS', stair: [565, 906, 890, 546] },
+    { y0: 900, y1: 1370, ladder: true, x: 335, y: 904, text: 'KEEP GOING UP THE STAIRS', stair: [40, 1366, 335, 904] },
+    { y0: 515, y1: 575, x: 843, y: 550, text: 'LADDER TO THE ROOF: STAND ON IT, PRESS UP' },
+    { y0: 870, y1: 930, x: 580, y: 904, text: 'NEXT STAIRS ON THE RIGHT: WALK ONTO THEM', stair: [565, 906, 890, 546] },
+    { y0: 1340, y1: 1540, x: 52, y: 1368, text: 'FIRE ESCAPE, TOP LEFT: WALK UP THE STAIRS', stair: [40, 1366, 335, 904] },
   ],
   start: [110, 1440],
   props: [{ type: 'bin', x: 340, y: 1395, drop: 'soda' }, { type: 'crate', x: 700, y: 1420, drop: 'pipe' }, { type: 'crate', x: 250, y: 904, drop: 'chicken' }, { type: 'drum', x: 420, y: 545, drop: 'cash' }],

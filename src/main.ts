@@ -89,11 +89,11 @@ function drawHelp() {
   const rows: [string, string, string, string][] = [
     ['', 'KEYBOARD 1', 'KEYBOARD 2', 'CONTROLLER'],
     ['MOVE', 'W A S D', 'ARROWS', 'STICK / D-PAD'],
-    ...(['attack', 'jump', 'special', 'dash', 'start'] as Action[]).map((a): [string, string, string, string] => [a === 'start' ? 'PAUSE' : a.toUpperCase(), keyName(S.kb.kbA[a]), keyName(S.kb.kbB[a]), padName(S.pad[a])]),
+    ...(['attack', 'jump', 'special', 'dash', 'taunt', 'start'] as Action[]).map((a): [string, string, string, string] => [a === 'start' ? 'PAUSE' : a.toUpperCase(), keyName(S.kb.kbA[a]), keyName(S.kb.kbB[a]), padName(S.pad[a])]),
   ];
-  rows.forEach((r, i) => r.forEach((c, j) => text(c, 150 + j * 220, 120 + i * 34, i === 0 ? 11 : 12, i === 0 ? '#ff7a8a' : j === 0 ? '#ffe14a' : '#fff')));
-  const tips = ['Hit ATTACK repeatedly for a combo. DASH (or tap a direction twice) to zip in; ATTACK while dashing.', 'Walk into a thug to GRAB. ATTACK = knee, ATTACK + direction = THROW.', 'JUMP + ATTACK together = back attack. Hits fill HEAT: SPECIAL at half = team-up, full = SUPER.', 'Look for doors, stairs and ladders: press UP at an arrow to go through.', 'Smash crates and bins for food. A second player can join any time: press ATTACK.'];
-  tips.forEach((s, i) => text(s, VW / 2, 378 + i * 26, 10, '#d8d0f0'));
+  rows.forEach((r, i) => r.forEach((c, j) => text(c, 150 + j * 220, 104 + i * 28, i === 0 ? 11 : 12, i === 0 ? '#ff7a8a' : j === 0 ? '#ffe14a' : '#fff')));
+  const tips = ['Hit ATTACK repeatedly for a combo. DASH (or tap a direction twice) to zip in; ATTACK while dashing.', 'UP + ATTACK = launcher, then hit them in the air. DOWN + ATTACK = sweep, or stomp a thug on the floor.', 'HOLD ATTACK until you glow, let go = POWER PUNCH. Hit a thug as he winds up = COUNTER.', 'GRAB: walk into a thug. ATTACK = knee, + direction = throw, JUMP = suplex / scissors, Brick SPECIAL = giant swing.', 'JUMP + ATTACK = back attack. HEAT: SPECIAL at half = team-up, full = SUPER. TAUNT fills it but riles them up.', 'Look for doors, stairs and ladders: press UP at an arrow to go through. Smash crates for food.'];
+  tips.forEach((s, i) => text(s, VW / 2, 352 + i * 25, 9, '#d8d0f0'));
   text('PRESS ANY BUTTON', VW / 2, VH - 16, 11, Math.floor(t * 3) % 2 ? '#ffe14a' : '#8a7aa8');
 }
 function updateSelect(devs: Device[]) {
@@ -606,7 +606,7 @@ function drawContinue(gm: Game) {
 // ---------------- first-play hints ----------------
 let hintQ: string[] = []; let hint: { s: string; t: number } | null = null;
 function btn(h: Hero, a: Action) {
-  if (h.device === 'touch') return ({ attack: 'HIT', jump: 'JUMP', special: 'SPECIAL', dash: 'DASH', start: 'II' } as Record<Action, string>)[a];
+  if (h.device === 'touch') return ({ attack: 'HIT', jump: 'JUMP', special: 'SPECIAL', dash: 'DASH', taunt: 'TAUNT', start: 'II' } as Record<Action, string>)[a];
   if (h.device === 'kbA' || h.device === 'kbB') return keyName(S.kb[h.device][a]);
   return padName(S.pad[a]).split(' / ')[0];
 }
@@ -620,6 +620,11 @@ function updateHints(gm: Game, dt: number) {
   if (gm.waveLive && gm.playT > 6) once('dash', `${btn(h, 'dash')} = DASH IN. ${btn(h, 'attack')} WHILE DASHING = FLYING HIT`);
   if (gm.hintsShown.has('dash') && gm.enemies.some((e) => e.hp > 0 && Math.abs(e.x - h.x) < 90 && Math.abs(e.y - h.y) < 20)) once('grab', `WALK INTO A THUG TO GRAB. ${btn(h, 'attack')} = KNEE, PUSH AWAY + ${btn(h, 'attack')} = THROW`);
   if (gm.hintsShown.has('grab') && gm.enemies.filter((e) => e.hp > 0 && Math.abs(e.x - h.x) < 200).length >= 2) once('back', `SURROUNDED? ${btn(h, 'jump')} + ${btn(h, 'attack')} TOGETHER = BACK ATTACK`);
+  if (h.state === 'grab' && gm.hintsShown.has('grab')) once('grab2', `WHILE HOLDING: ${btn(h, 'jump')} = ${h.def.id === 'brick' ? 'BACK SUPLEX, ' + btn(h, 'special') + ' = GIANT SWING' : 'SCISSOR TAKEDOWN'}`);
+  if (gm.hintsShown.has('back') && gm.waveLive && gm.playT > 50) once('launch', `UP + ${btn(h, 'attack')} = LAUNCHER, KEEP HITTING THEM IN THE AIR. DOWN + ${btn(h, 'attack')} = SWEEP / STOMP`);
+  if (gm.hintsShown.has('launch') && gm.waveLive && gm.playT > 95) once('charge', `HOLD ${btn(h, 'attack')} TILL YOU GLOW, LET GO = POWER PUNCH. ${btn(h, 'taunt')} = TAUNT FOR HEAT`);
+  if (gm.enemies.some((e) => e.state === 'dizzy')) once('dizzy', 'DIZZY! WALK INTO THEM FOR A FREE GRAB');
+  if (gm.enemies.some((e) => e.weapon && e.state === 'walk')) once('armed', 'THUGS PICK UP DROPPED PIPES AND BATS. GET THERE FIRST!');
   if (h.heat >= 50) once('heat', `HEAT BAR HALF FULL: ${btn(h, 'special')} = SPECIAL. FILL IT FOR A SUPER MOVE`);
   if (h.heat >= 100) once('super', `HEAT FULL! PRESS ${btn(h, 'special')} FOR YOUR SUPER MOVE`);
   if (gm.goT > 0) once('go', 'FOLLOW THE ARROWS. PRESS UP AT DOORS, STAIRS AND LADDERS');

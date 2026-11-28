@@ -3,12 +3,12 @@
 
 export interface Pad {
   x: number; y: number;          // -1..1
-  attack: boolean; jump: boolean; special: boolean; start: boolean; dash: boolean;
+  attack: boolean; jump: boolean; special: boolean; start: boolean; dash: boolean; taunt: boolean;
   // edges (pressed this frame)
-  attackP: boolean; jumpP: boolean; specialP: boolean; startP: boolean; dashP: boolean;
+  attackP: boolean; jumpP: boolean; specialP: boolean; startP: boolean; dashP: boolean; tauntP: boolean;
   upP: boolean; downP: boolean; leftP: boolean; rightP: boolean;
 }
-export const blankPad = (): Pad => ({ x: 0, y: 0, attack: false, jump: false, special: false, start: false, dash: false, attackP: false, jumpP: false, specialP: false, startP: false, dashP: false, upP: false, downP: false, leftP: false, rightP: false });
+export const blankPad = (): Pad => ({ x: 0, y: 0, attack: false, jump: false, special: false, start: false, dash: false, taunt: false, attackP: false, jumpP: false, specialP: false, startP: false, dashP: false, tauntP: false, upP: false, downP: false, leftP: false, rightP: false });
 
 import { S, KB_DEFAULT, PAD_DEFAULT, Action } from './settings';
 const keys = new Set<string>();
@@ -19,21 +19,21 @@ addEventListener('keydown', (e) => {
 addEventListener('keyup', (e) => keys.delete(e.code));
 addEventListener('blur', () => keys.clear());
 
-type Raw = { x: number; y: number; attack: boolean; jump: boolean; special: boolean; start: boolean; dash?: boolean };
+type Raw = { x: number; y: number; attack: boolean; jump: boolean; special: boolean; start: boolean; dash?: boolean; taunt?: boolean };
 const K = (c: string) => keys.has(c);
 // keyboard: the remappable key for each action (Settings), plus the old spare keys while that action is still on its default
 const KB_ALT: Record<'kbA' | 'kbB', Record<Action, string[]>> = {
-  kbA: { attack: ['KeyF'], jump: ['KeyG'], special: ['KeyH'], dash: ['KeyU', 'KeyE'], start: ['Escape', 'KeyP'] },
-  kbB: { attack: ['Numpad1', 'KeyZ'], jump: ['Numpad2', 'KeyX'], special: ['Numpad3', 'KeyC'], dash: ['KeyV', 'Numpad0'], start: ['NumpadEnter'] },
+  kbA: { attack: ['KeyF'], jump: ['KeyG'], special: ['KeyH'], dash: ['KeyU', 'KeyE'], taunt: ['KeyT'], start: ['Escape', 'KeyP'] },
+  kbB: { attack: ['Numpad1', 'KeyZ'], jump: ['Numpad2', 'KeyX'], special: ['Numpad3', 'KeyC'], dash: ['KeyV', 'Numpad0'], taunt: ['Numpad4'], start: ['NumpadEnter'] },
 };
 const KA = (kb: 'kbA' | 'kbB', a: Action) => K(S.kb[kb][a]) || (S.kb[kb][a] === KB_DEFAULT[kb][a] && KB_ALT[kb][a].some(K));
 const KB_A: () => Raw = () => ({
   x: (K('KeyD') ? 1 : 0) - (K('KeyA') ? 1 : 0), y: (K('KeyS') ? 1 : 0) - (K('KeyW') ? 1 : 0),
-  attack: KA('kbA', 'attack'), jump: KA('kbA', 'jump'), special: KA('kbA', 'special'), dash: KA('kbA', 'dash'), start: KA('kbA', 'start'),
+  attack: KA('kbA', 'attack'), jump: KA('kbA', 'jump'), special: KA('kbA', 'special'), dash: KA('kbA', 'dash'), taunt: KA('kbA', 'taunt'), start: KA('kbA', 'start'),
 });
 const KB_B: () => Raw = () => ({
   x: (K('ArrowRight') ? 1 : 0) - (K('ArrowLeft') ? 1 : 0), y: (K('ArrowDown') ? 1 : 0) - (K('ArrowUp') ? 1 : 0),
-  attack: KA('kbB', 'attack'), jump: KA('kbB', 'jump'), special: KA('kbB', 'special'), dash: KA('kbB', 'dash'), start: KA('kbB', 'start'),
+  attack: KA('kbB', 'attack'), jump: KA('kbB', 'jump'), special: KA('kbB', 'special'), dash: KA('kbB', 'dash'), taunt: KA('kbB', 'taunt'), start: KA('kbB', 'start'),
 });
 // for the remap screen: the last key / pad button pressed
 export let lastKey = ''; export let lastBtn = -1; const prevBtn: Record<number, boolean[]> = {};
@@ -42,7 +42,7 @@ export function clearLast() { lastKey = ''; lastBtn = -1; }
 export function keyName(c: string) { return c.replace(/^Key/, '').replace(/^Digit/, '').replace('Left', ' L').replace('Right', ' R').replace('Numpad', 'NUM ').replace('Comma', ',').replace('Period', '.').replace('Slash', '/').replace('Space', 'SPACE').toUpperCase(); }
 
 // ---- touch ----
-export const touch = { active: false, x: 0, y: 0, attack: false, jump: false, special: false, start: false, dash: false };
+export const touch = { active: false, x: 0, y: 0, attack: false, jump: false, special: false, start: false, dash: false, taunt: false };
 export function initTouch(root: HTMLElement) {
   const zone = root.querySelector('.zone') as HTMLElement;
   const stick = root.querySelector('.stick') as HTMLElement;
@@ -73,7 +73,7 @@ export function initTouch(root: HTMLElement) {
   const endStick = (e: TouchEvent) => { for (const t of Array.from(e.changedTouches)) if (t.identifier === stickId) { stickId = -1; touch.x = touch.y = 0; knob.style.transform = ''; stick.style.left = ''; stick.style.top = ''; stick.style.bottom = ''; stick.style.opacity = ''; } };
   addEventListener('touchend', endStick); addEventListener('touchcancel', endStick);
   root.querySelectorAll<HTMLElement>('[data-btn]').forEach((b) => {
-    const k = b.dataset.btn as 'attack' | 'jump' | 'special' | 'start' | 'dash';
+    const k = b.dataset.btn as 'attack' | 'jump' | 'special' | 'start' | 'dash' | 'taunt';
     const on = (e: Event) => { e.preventDefault(); touch[k] = true; b.classList.add('on'); };
     const off = (e: Event) => { e.preventDefault(); touch[k] = false; b.classList.remove('on'); };
     b.addEventListener('touchstart', on, { passive: false }); b.addEventListener('touchend', off, { passive: false }); b.addEventListener('touchcancel', off, { passive: false });
@@ -91,7 +91,7 @@ function padRaw(gp: Gamepad): Raw {
   const pv = prevBtn[gp.index] ||= []; for (let i = 0; i < Math.min(16, gp.buttons.length); i++) { const on = !!gp.buttons[i]?.pressed; if (on && !pv[i] && i < 12) lastBtn = i; pv[i] = on; }
   // remappable buttons; the spare buttons still work while an action is on its default
   const P = (a: Action, alt: number[]) => b(S.pad[a]) || (S.pad[a] === PAD_DEFAULT[a] && alt.some(b));
-  return { x, y, attack: P('attack', [3]), jump: P('jump', []), special: P('special', [5, 7]), dash: P('dash', [6, 10]), start: P('start', []) };
+  return { x, y, attack: P('attack', [3]), jump: P('jump', []), special: P('special', [5, 7]), dash: P('dash', [6, 10]), taunt: P('taunt', []), start: P('start', []) };
 }
 
 // ---- devices ----
@@ -107,7 +107,7 @@ export const testInput: Record<string, Partial<Raw>> = {};
 
 export function pollInput(): Device[] {
   const list: [string, string, Raw][] = [['kbA', 'Keyboard (WASD)', KB_A()], ['kbB', 'Keyboard (arrows)', KB_B()]];
-  if (touch.active) list.push(['touch', 'Touch', { x: touch.x, y: touch.y, attack: touch.attack, jump: touch.jump, special: touch.special, dash: touch.dash, start: touch.start }]);
+  if (touch.active) list.push(['touch', 'Touch', { x: touch.x, y: touch.y, attack: touch.attack, jump: touch.jump, special: touch.special, dash: touch.dash, taunt: touch.taunt, start: touch.start }]);
   const gps = navigator.getGamepads ? navigator.getGamepads() : [];
   for (const gp of gps) if (gp && gp.connected) list.push(['gp' + gp.index, 'Controller ' + (gp.index + 1), padRaw(gp)]);
   for (const id in testInput) list.push([id, id, { ...emptyRaw(), ...testInput[id] }]);
@@ -116,8 +116,8 @@ export function pollInput(): Device[] {
     const d = dev(id, name);
     d.prev = d.raw; d.raw = raw;
     const p = d.pad, pr = d.prev;
-    p.x = raw.x; p.y = raw.y; p.attack = raw.attack; p.jump = raw.jump; p.special = raw.special; p.start = raw.start; p.dash = !!raw.dash;
-    p.attackP = raw.attack && !pr.attack; p.jumpP = raw.jump && !pr.jump; p.specialP = raw.special && !pr.special; p.startP = raw.start && !pr.start; p.dashP = !!raw.dash && !pr.dash;
+    p.x = raw.x; p.y = raw.y; p.attack = raw.attack; p.jump = raw.jump; p.special = raw.special; p.start = raw.start; p.dash = !!raw.dash; p.taunt = !!raw.taunt;
+    p.attackP = raw.attack && !pr.attack; p.jumpP = raw.jump && !pr.jump; p.specialP = raw.special && !pr.special; p.startP = raw.start && !pr.start; p.dashP = !!raw.dash && !pr.dash; p.tauntP = !!raw.taunt && !pr.taunt;
     p.upP = raw.y < -0.5 && !(pr.y < -0.5); p.downP = raw.y > 0.5 && !(pr.y > 0.5);
     p.leftP = raw.x < -0.5 && !(pr.x < -0.5); p.rightP = raw.x > 0.5 && !(pr.x > 0.5);
     out.push(d);

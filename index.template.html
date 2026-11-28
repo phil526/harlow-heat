@@ -23,7 +23,8 @@ body { display: grid; place-items: center; }
 #touch [data-btn="special"] { right: calc(max(18px, env(safe-area-inset-right)) + 112px); bottom: calc(max(14px, env(safe-area-inset-bottom)) + 96px); width: 66px; height: 66px; background: #b03ad8; font-size: 7px; }
 #touch [data-btn="dash"] { right: calc(max(18px, env(safe-area-inset-right)) + 10px); bottom: calc(max(46px, env(safe-area-inset-bottom)) + 108px); width: 62px; height: 62px; background: #e89a1c; font-size: 7px; }
 #touch [data-btn="start"] { right: max(10px, env(safe-area-inset-right)); top: max(10px, env(safe-area-inset-top)); width: 42px; height: 42px; background: #2d2139; font-size: 10px; box-shadow: none; top: 96px; }
-#touch:not(.inplay) .stick, #touch:not(.inplay) .zone, #touch:not(.inplay) [data-btn="special"], #touch:not(.inplay) [data-btn="dash"], #touch:not(.inplay) [data-btn="start"] { display: none; }
+#touch [data-btn="taunt"] { right: max(10px, env(safe-area-inset-right)); width: 42px; height: 42px; background: #2d6a5a; font-size: 6px; box-shadow: none; top: 146px; }
+#touch:not(.inplay) [data-btn="taunt"], #touch:not(.inplay) .stick, #touch:not(.inplay) .zone, #touch:not(.inplay) [data-btn="special"], #touch:not(.inplay) [data-btn="dash"], #touch:not(.inplay) [data-btn="start"] { display: none; }
 </style>
 </head>
 <body>
@@ -36,6 +37,7 @@ body { display: grid; place-items: center; }
   <div data-btn="special"><span>SPECIAL</span></div>
   <div data-btn="dash"><span>DASH</span></div>
   <div data-btn="start"><span>II</span></div>
+  <div data-btn="taunt"><span>TAUNT</span></div>
 </div>
 <script>/*BUNDLE*/</script>
 </body>
