@@ -146,6 +146,8 @@ export const HX = {
 export const EX = { walk: [8, 9, 10, 11], tumble: 12, bounce: 13, knee: 14, hurtLow: 15, count: 16 };
 // Second hero extras sheet (38-45): victory, dash, dash attack, back attack, wall kick / armour, air dash / heave, super charge, boost / splash.
 export const HX2 = { victory: 38, dash: 39, dashAtk: 40, back: 41, wall: 42, armour: 42, air: 43, heave: 43, superc: 44, boost: 45, splash: 45, count: 46 };
+// Third hero extras sheet (46-53): walking away from the camera, climbing seen from behind, dropping in feet first, a three-point landing.
+export const HX3 = { back: [46, 47, 48, 49], climb: [50, 51], drop: 52, landing: 53, count: 54 };
 // Second thug extras sheet (16-18): block, taunt, hold a hero from behind.
 export const TX = { block: 16, taunt: 17, hold: 18, count: 19 };
 // Weapons a hero can pick up. uses = hits before it breaks (knife = one throw).

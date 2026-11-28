@@ -1,5 +1,5 @@
 import { S, diffK } from './settings';
-import { HEROES, ENEMIES, HeroDef, EnemyDef, Hit, EnemyAttack, HX, EX, HX2, TX, WEAPONS, HAND } from './defs';
+import { HEROES, ENEMIES, HeroDef, EnemyDef, Hit, EnemyAttack, HX, EX, HX2, HX3, TX, WEAPONS, HAND } from './defs';
 import { Atlas, drawFrame, drawFrameX, silhouette } from './sprites';
 import { Ambient } from './ambient';
 import { Pad, blankPad, rumble } from './input';
@@ -44,12 +44,13 @@ export class Actor {
   t = 0; state = 'idle'; hp = 1; maxHp = 1; invuln = 0; shake = 0; gone = false;
   frame = 0; atlas!: Atlas; height = 180;
   // animation polish: hit flash, squash, run lean, knockdown bounce, high/low hurt, special afterimages
-  flash = 0; flashN = -1; squash = 0; lean = 0; px = 0; bounced = false; hitLow = false; seedA = Math.random(); trail: number[][] = []; trailT = 0; dustT = 0;
+  flash = 0; flashN = -1; fadeOut = 0; squash = 0; lean = 0; px = 0; bounced = false; hitLow = false; seedA = Math.random(); trail: number[][] = []; trailT = 0; dustT = 0;
   set(s: string) { this.state = s; this.t = 0; }
   get hx() { return this.atlas.frames.length >= HX.count; }
   get hw() { return this.atlas.frames.length >= 23; }
   get ex() { return this.atlas.frames.length >= EX.count; }
   get h2() { return this.atlas.frames.length >= HX2.count; }
+  get h3() { return this.atlas.frames.length >= HX3.count; }
   get tx() { return this.atlas.frames.length >= TX.count; }
 }
 
@@ -62,6 +63,8 @@ export class Hero extends Actor {
   // heat meter, weapons, running, Kat's air moves, being held from behind, team-ups
   heat = 0; weapon: string | null = null; wuses = 0; outfit = 0; tapDir = 0; tapT = -9; airDashed = false; walls = 0; superX = 0;
   combo = 0; comboT = 0; comboBest = 0; comboPop = 0; comboMsg = ''; comboMsgT = 0;
+  // leaving and entering rooms: how they arrive, and where the skylight is
+  arrive = ''; exitX = 0;
   dashCool = 0; dvx = 0; dvy = 0; grabbedBy: Enemy | null = null; escape = 0; team: { mate: Hero; kind: 'launch' | 'drop' } | null = null;
   // combat extras: weapon swing pattern, held-attack charge, taunt cooldown, giant swing angle, stomp target
   wstep = 0; chargeT = 0; charged = false; chargeFull = false; tauntCool = 0; spinA = 0; spinSnd = 0; stompOn: Enemy | null = null;
@@ -127,7 +130,7 @@ const ARMABLE = new Set(['static']);
 export class Game {
   room!: Room; heroes: Hero[] = []; enemies: Enemy[] = []; props: Prop[] = []; items: Item[] = []; fx: Fx[] = []; drawN = 0;
   cam = { x: 0, y: 0 }; lock: { x: number; y: number } | null = null; waveI = 0; waveLive = false; pending: { at: number; s: any; wave: number }[] = [];
-  time = 0; timer = 99; timerAcc = 0; hitstop = 0; quake = 0; fade = 1; fadeDir = -1; nextRoom: { exit: Exit } | null = null;
+  time = 0; timer = 99; timerAcc = 0; hitstop = 0; quake = 0; fade = 1; fadeDir = -1; nextRoom: { exit: Exit; t: number; kind: string; glass: boolean } | null = null;
   goT = 0; banner = ''; bannerT = 0; result: '' | 'clear' | 'over' = ''; resultT = 0; slow = 1; slowT = 0; bossDead = false;
   waveProg: Record<string, number> = {}; visited = new Set<string>(); roomsDone = new Set<string>(); stats = { kos: 0, items: 0, secrets: 0 };
   onEvent: (e: string, data?: any) => void = () => {};
@@ -163,7 +166,11 @@ export class Game {
       h.grabbedBy = null; h.team = null;
       if (h.state !== 'dead' && !h.out) h.set('idle');
       if (exit && exit.face) h.face = exit.face;
-      if (exit && exit.fall && h.state !== 'dead' && !h.out) { h.set('respawn'); h.z = 460 + i * 120; h.vz = 0; }
+      h.fadeOut = 0;
+      if (exit && h.state !== 'dead' && !h.out) {
+        if (exit.fall) { h.set('dropin'); h.z = 520 + i * 120; h.vz = -200; h.invuln = 0; }
+        else { h.set('arrive'); h.arrive = exit.sound === 'climb' ? 'climb' : exit.mode === 'walk' ? 'walk' : 'door'; h.fadeOut = 1; h.invuln = 0; if (h.arrive === 'door') h.y -= 22; }
+      }
     });
     this.timer = 99; this.timerAcc = 0;
     this.snapCam();
@@ -247,7 +254,14 @@ export class Game {
     let dt = Math.min(dtReal, 1 / 30) * this.slow;
     this.time += dt; if (!this.result) this.playT += dt;
     if (this.fadeDir) { this.fade = clamp(this.fade + this.fadeDir * dtReal * 3.2, 0, 1); if (this.fade === 0 && this.fadeDir < 0) this.fadeDir = 0; }
-    if (this.nextRoom) { if (this.fade >= 1) { const ex = this.nextRoom.exit; this.nextRoom = null; this.enterRoom(ex.to, ex); } return; }
+    if (this.nextRoom) {
+      // the hero walks in through the door, climbs out of sight or leaps through the skylight, then the screen fades
+      const nr = this.nextRoom; nr.t += dtReal; this.exitAnim(nr, dtReal); this.updateFx(dtReal);
+      if (this.quake > 0) this.quake = Math.max(0, this.quake - dtReal * 30);
+      if (nr.t >= Game.EXIT_T[nr.kind] && this.fadeDir === 0) this.fadeDir = 1;
+      if (this.fade >= 1 && this.fadeDir === 1) { const ex = nr.exit; this.nextRoom = null; this.enterRoom(ex.to, ex); }
+      return;
+    }
     this.kickT += dtReal; this.pulse *= Math.exp(-dtReal * 9); if (this.impactCool > 0) this.impactCool -= dtReal;
     if (this.cutin) { this.cutin.t += dtReal; if (this.cutin.t > this.cutin.life) this.cutin = null; }
     if (this.impactT > 0) { this.impactT -= dtReal; return; }
@@ -341,6 +355,23 @@ export class Game {
     if (!p.attack || h.weapon) h.chargeT = 0;
     else if (['idle', 'walk', 'attack', 'land'].includes(h.state)) { const was = h.chargeT; h.chargeT += dt; if (was < CHARGE_T && h.chargeT >= CHARGE_T) { sfx.play('confirm'); h.flash = 0.08; this.fx.push({ kind: 'ring', x: h.x, y: h.y, z: h.height * 0.5, vx: 0, vy: 0, vz: 0, t: 0, life: 0.25, s: 90, c: h.def.colour }); } }
     const st = h.state;
+    // crashing in through the skylight: glass rains down with you, then a heavy three-point landing
+    if (st === 'dropin') {
+      h.vz -= GRAV * 0.6 * dt; h.z += h.vz * dt; h.frame = h.h3 ? HX3.drop : d.fr.jump;
+      if (Math.random() < 0.5) this.fx.push({ kind: 'shard', x: h.x + rnd(-80, 80), y: h.y + rnd(-10, 10), z: h.z + rnd(40, 160), vx: rnd(-60, 60), vy: 0, vz: rnd(-200, 0), t: 0, life: 0.8, s: rnd(3, 7), c: Math.random() < 0.6 ? '#bfe6ff' : '#ffffff', rot: rnd(0, 6) });
+      if (h.z <= 0) { h.z = 0; h.vz = 0; h.set('landing'); this.slamFx(h.x, h.y, 1.1); this.quake = Math.max(this.quake, 11); sfx.play('slam'); this.dust(h.x, h.y, 10); rumble(h.device, 1, 220); }
+      return;
+    }
+    if (st === 'landing') { h.frame = h.h3 ? HX3.landing : h.hx ? HX.crouch : d.fr.idle; if (h.t > 0.5) h.set('idle'); return; }
+    // walking out of a doorway, or stepping off the top of a ladder, out of the dark
+    if (st === 'arrive') {
+      h.fadeOut = Math.max(0, 1 - h.t / 0.35);
+      if (h.arrive === 'door') { h.y += 50 * dt; h.frame = h.hw ? HX.walk[Math.floor(h.t * 14) % 8] : d.fr.walk[Math.floor(h.t * 9) % 4]; }
+      else if (h.arrive === 'walk') { this.tryMove(h, h.face * 200 * dt, 0); h.frame = h.hw ? HX.walk[Math.floor(h.t * 14) % 8] : d.fr.walk[Math.floor(h.t * 9) % 4]; }
+      else h.frame = h.t < 0.2 && h.hx ? HX.crouch : d.fr.idle;
+      if (h.t > 0.44) { h.fadeOut = 0; h.set('idle'); }
+      return;
+    }
     if (st === 'respawn') {
       h.vz -= GRAV * 0.6 * dt; h.z += h.vz * dt; h.frame = d.fr.jump;
       if (h.z <= 0) { h.z = 0; h.vz = 0; h.set('idle'); h.invuln = 2; this.dust(h.x, h.y, 6); }
@@ -382,7 +413,9 @@ export class Game {
       if (h.state === 'climb' && !stair && ladder) {
         // ladder: hand over hand (both arms up, then one), body pulled onto the rungs
         const lr = this.rectsAt(h.x, h.y).find((r) => r.ladder && !r.sx); if (lr) h.x += ((lr.x0 + lr.x1) / 2 - h.x) * Math.min(1, dt * 12);
-        h.frame = h.h2 ? (Math.floor(h.y / 26) & 1 ? HX.lift : HX2.victory) : d.fr.jump;
+        // with the new art: back to the camera, reaching up hand over hand (the pose mirrored on each pull)
+        if (h.h3) { const pull = Math.floor(h.y / 26) & 1; h.frame = HX3.climb[pull]; h.face = pull ? -1 : 1; }
+        else h.frame = h.h2 ? (Math.floor(h.y / 26) & 1 ? HX.lift : HX2.victory) : d.fr.jump;
       } else if (h.state === 'climb') h.frame = h.hw ? HX.walk[Math.floor(h.y / (stair ? 10 : 8)) & 7] : d.fr.walk[Math.floor(h.y / (stair ? 18 : 14)) & 3];
       else if (h.state === 'walk') h.frame = h.hw ? HX.walk[Math.floor(this.time * (d.id === 'kat' ? 15 : 12)) % 8] : d.fr.walk[Math.floor(this.time * (d.id === 'kat' ? 9 : 7)) % 4];
       else h.frame = d.fr.idle;
@@ -1196,7 +1229,7 @@ export class Game {
         const tg = this.pickTarget(e); if (tg) this.tryMove(e, clamp(tg.x - e.x, -150 * dt, 150 * dt), clamp(tg.y - e.y, -60 * dt, 60 * dt));
         if (Math.floor(e.t * 7) !== Math.floor((e.t - dt) * 7)) { sfx.play('swing'); e.hitIds.clear(); }
         for (const h of this.heroes) {
-          if (h.out || e.hitIds.has(h.id) || h.invuln > 0 || h.z > 70 || ['fall', 'bounce', 'down', 'getup', 'dead', 'respawn', 'special'].includes(h.state)) continue;
+          if (h.out || e.hitIds.has(h.id) || h.invuln > 0 || h.z > 70 || ['fall', 'bounce', 'down', 'getup', 'dead', 'respawn', 'dropin', 'landing', 'arrive', 'special'].includes(h.state)) continue;
           if (Math.abs(h.x - e.x) < a.reach && Math.abs(h.y - e.y) < 30) { e.hitIds.add(h.id); this.damage(h, a.dmg, e, !!a.kd, 50, 320); }
         }
       }
@@ -1304,7 +1337,7 @@ export class Game {
     for (let i = 0; i < 3; i++) this.fx.push({ kind: 'ring', x: e.x, y: e.y, z: 0, vx: 0, vy: 0, vz: 0, t: -i * 0.08, life: 0.5, s: a.reach * (0.6 + i * 0.25), c: i ? '#ff8a3a' : '#ffe0a0' });
     for (let i = 0; i < 14; i++) this.dust(e.x + rnd(-a.reach, a.reach), e.y + rnd(-20, 20), 1.4);
     for (const h of this.heroes) {
-      if (h.out || h.invuln > 0 || h.z > 24 || ['fall', 'bounce', 'down', 'getup', 'dead', 'respawn', 'special', 'super'].includes(h.state)) continue;
+      if (h.out || h.invuln > 0 || h.z > 24 || ['fall', 'bounce', 'down', 'getup', 'dead', 'respawn', 'dropin', 'landing', 'arrive', 'special', 'super'].includes(h.state)) continue;
       if (Math.abs(h.x - e.x) < a.reach && Math.abs(h.y - e.y) < 70) this.damage(h, a.dmg, e, true, 60, 380);
     }
   }
@@ -1357,7 +1390,7 @@ export class Game {
       f.t += dt;
       if (Math.random() < dt * 40) this.fx.push({ kind: 'flame', x: f.x + rnd(-60, 60), y: f.y + rnd(-14, 14), z: 0, vx: rnd(-10, 10), vy: 0, vz: rnd(60, 140), t: 0, life: rnd(0.35, 0.6), s: rnd(8, 15) });
       for (const h of this.heroes) {
-        if (h.out || h.invuln > 0 || h.z > 40 || ['fall', 'bounce', 'down', 'getup', 'dead', 'respawn', 'super', 'team'].includes(h.state)) continue;
+        if (h.out || h.invuln > 0 || h.z > 40 || ['fall', 'bounce', 'down', 'getup', 'dead', 'respawn', 'dropin', 'landing', 'arrive', 'super', 'team'].includes(h.state)) continue;
         if (Math.abs(h.x - f.x) < 72 && Math.abs(h.y - f.y) < 26) { this.damage(h, 8, null, true, 30, 330); h.invuln = 0.4; }
       }
     }
@@ -1365,7 +1398,7 @@ export class Game {
   }
   enemyStrike(e: Enemy, a: EnemyAttack, reach: number) {
     for (const h of this.heroes) {
-      if (h.out || e.hitIds.has(h.id) || h.invuln > 0 || ['fall', 'bounce', 'down', 'getup', 'dead', 'respawn', 'special'].includes(h.state)) continue;
+      if (h.out || e.hitIds.has(h.id) || h.invuln > 0 || ['fall', 'bounce', 'down', 'getup', 'dead', 'respawn', 'dropin', 'landing', 'arrive', 'special'].includes(h.state)) continue;
       const dx = (h.x - e.x) * e.face;
       if (dx < -20 || dx > reach) continue;
       if (Math.abs(h.y - e.y) > 24 || h.z > 80) continue;
@@ -1417,7 +1450,10 @@ export class Game {
         if (h.out || h.cpu || !['idle', 'walk', 'climb'].includes(h.state)) continue;
         if (!inR(ex.r, h.x, h.y)) continue;
         if (ex.mode === 'walk' || h.pad.upP || (ex.mode === 'up' && h.state === 'climb' && h.pad.y < 0) || (ex.mode === 'down' && h.pad.downP) || h.pad.attackP && false) {
-          this.nextRoom = { exit: ex }; this.fadeDir = 1; sfx.play(ex.sound || 'door'); return;
+          const kind = ex.fall ? 'fall' : ex.sound === 'climb' || this.onLadder(h) ? 'climb' : ex.mode === 'walk' ? 'walk' : 'door';
+          this.nextRoom = { exit: ex, t: 0, kind, glass: false }; this.fadeDir = 0; this.fade = 0;
+          for (const o of this.heroes) { o.exitX = ex.mark ? ex.mark[0] : (ex.r.x0 + ex.r.x1) / 2; o.vx = o.vy = 0; if (o.held) { o.held.set('idle'); o.held.holder = null; o.held = null; } }
+          sfx.play(kind === 'fall' ? 'jump' : ex.sound || 'door'); return;
         }
       }
     }
@@ -1425,6 +1461,39 @@ export class Game {
 
 
 
+  static EXIT_T: Record<string, number> = { fall: 0.95, door: 0.55, climb: 0.6, walk: 0.45 };
+  exitAnim(nr: { exit: Exit; t: number; kind: string; glass: boolean }, dt: number) {
+    const t = nr.t;
+    for (const h of this.heroes) {
+      if (h.out || h.state === 'dead') continue;
+      const d = h.def; h.state = 'exit'; h.t = t;
+      const walkF = h.hw ? HX.walk[Math.floor(t * 14) % 8] : d.fr.walk[Math.floor(t * 9) % 4];
+      if (nr.kind === 'door') {
+        // walk into the doorway with your back to us and fade into the dark inside
+        h.frame = h.h3 ? HX3.back[Math.floor(t * 9) % 4] : walkF;
+        h.x += (h.exitX - h.x) * Math.min(1, dt * 6); h.y -= 46 * dt; h.fadeOut = Math.min(1, t / 0.5);
+      } else if (nr.kind === 'climb') {
+        // hand over hand up the ladder with your back to us (the climb pose mirrored on alternate pulls)
+        const pull = Math.floor(t * 7) % 2; if (h.h3) { h.frame = HX3.climb[pull]; h.face = pull ? -1 : 1; } else h.frame = h.h2 ? (pull ? HX.lift : HX2.victory) : d.fr.jump;
+        h.x += (h.exitX - h.x) * Math.min(1, dt * 8); h.y -= 120 * dt; h.fadeOut = Math.max(0, Math.min(1, (t - 0.2) / 0.4));
+      } else if (nr.kind === 'walk') {
+        const dir = nr.exit.arrow === 'left' ? -1 : nr.exit.arrow === 'right' ? 1 : h.face; h.face = dir;
+        h.frame = walkF; h.x += dir * 260 * dt; h.fadeOut = Math.min(1, t / 0.45);
+      } else {
+        // the skylight: crouch, leap up and crash feet first through the glass
+        h.x += (h.exitX - h.x) * Math.min(1, dt * 3);
+        if (t < 0.16) { h.frame = h.hx ? HX.crouch : d.fr.idle; h.z = 0; }
+        else if (t < 0.55) { h.frame = d.fr.jump; h.z = 170 * Math.sin(((t - 0.16) / 0.39) * Math.PI / 2); }
+        else {
+          const q = (t - 0.55) / 0.4; h.z = 170 - q * q * 700; h.frame = h.h3 ? HX3.drop : d.fr.jump;
+          if (h.z <= 0 && !nr.glass) {
+            nr.glass = true; sfx.play('glass'); sfx.play('crash'); this.quake = Math.max(this.quake, 9);
+            for (let i = 0; i < 16; i++) this.fx.push({ kind: 'shard', x: h.x + rnd(-60, 60), y: h.y + rnd(-6, 6), z: rnd(0, 30), vx: rnd(-260, 260), vy: rnd(-20, 20), vz: rnd(200, 520), t: 0, life: 0.9, s: rnd(4, 9), c: i % 3 ? '#bfe6ff' : '#ffffff', rot: rnd(0, 6) });
+          }
+        }
+      }
+    }
+  }
   // ---------- where to go next ----------
   static ROUTE: Record<string, string> = { street: 'alley', diner: 'alley', basement: 'street', alley: 'roof', roof: 'cinema' };
   static HOWTO: Record<string, string> = { street: 'HEAD UP THE ALLEY: PRESS UP AT THE ARROW', diner: 'OUT THROUGH THE KITCHEN DOOR: PRESS UP', basement: 'BACK UP THE LADDER TO THE STREET', alley: 'CLIMB TO THE TOP: PRESS UP AT THE ROOF LADDER', roof: 'SMASH IN THROUGH THE SKYLIGHT: PRESS UP ON IT' };
@@ -1743,6 +1812,10 @@ export class Game {
     g.restore();
   }
   drawActor(g: CanvasRenderingContext2D, a: Actor, cx: number, cy: number) {
+    if (a.z < 0) { g.save(); g.beginPath(); g.rect(-4000, -4000, 9000, a.y - cy + 4000); g.clip(); this.drawActorBody(g, a, cx, cy); g.restore(); return; }
+    this.drawActorBody(g, a, cx, cy);
+  }
+  drawActorBody(g: CanvasRenderingContext2D, a: Actor, cx: number, cy: number) {
     let x = a.x - cx, y = a.y - a.z - cy;
     if (x < -300 || x > VW + 300 || y < -100 || y > VH + 400) return;
     if (a.shake > 0) x += this.hitstop > 0 ? (this.drawN & 1 ? 3 : -3) : Math.sin(a.shake * 90) * 3;
@@ -1750,6 +1823,7 @@ export class Game {
     if (a.invuln > 0 && a.kind === 'hero' && a.state !== 'special' && a.state !== 'dash') alpha = Math.floor(this.time * 20) % 2 ? 0.35 : 1;
     if (a.kind === 'enemy' && a.hp <= 0 && a.state === 'down' && a.t > 0.5) alpha = Math.floor(this.time * 18) % 2 ? 0 : 1;
     if (a.kind === 'enemy' && (a as Enemy).state === 'door') alpha = Math.min(1, a.t * 2);
+    if (a.fadeOut > 0.6) alpha *= Math.max(0, 1 - (a.fadeOut - 0.6) / 0.4);
     if (a.kind === 'prop') { const p = a as Prop; if (p.type === 'wall') { this.drawWall(g, p, x, y); return; } drawFrame(g, a.atlas, ART.propFrame[p.type], x, y, false, 1, 1); return; }
     if (a.kind === 'item' && WEAPONS[(a as Item).type]) {
       const it = a as Item; if (it.life < 3 && Math.floor(this.time * 10) % 2) return;
@@ -1797,6 +1871,7 @@ export class Game {
     drawFrameX(g, a.atlas, a.frame, x, y, a.face < 0, sx, sy, rot, alpha, piv);
     if (st === 'dizzy') this.drawStars(g, x, y - a.height - 6, a.t);
     if ((a as Enemy).rage && a.hp > 0) drawFrameX(g, silhouette(a.atlas, '#ff2a1a'), a.frame, x, y, a.face < 0, sx, sy, rot, alpha * (0.22 + 0.14 * Math.sin(this.time * 9)), piv);
+    if (a.fadeOut > 0) drawFrameX(g, silhouette(a.atlas, '#07030e'), a.frame, x, y, a.face < 0, sx, sy, rot, Math.min(1, a.fadeOut * 1.5) * alpha, piv);
     if (a.flash > 0) { if (a.flashN < 0) a.flashN = this.drawN; if (this.drawN - a.flashN <= 1) drawFrameX(g, silhouette(a.atlas, '#ffffff'), a.frame, x, y, a.face < 0, sx, sy, rot, alpha * 0.9, piv); }
   }
   // a weapon sprite (sheet 'weapons': pipe, bat, knife, bottle lying flat, handle on the left) rotated about a point

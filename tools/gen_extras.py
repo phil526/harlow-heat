@@ -2,7 +2,7 @@
 """Write src/extras.ts: extra animation sheets (if cut) appended to each character's atlas, in order."""
 import os
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-ORDER = {'kat': ['kat_walk', 'kat_act', 'kat_x2'], 'brick': ['brick_walk', 'brick_act', 'brick_x2'], 'rivet': ['rivet_x', 'rivet_t'], 'strobe': ['strobe_x', 'strobe_t'], 'spoke': ['spoke_x', 'spoke_t'], 'bulkhead': ['bulkhead_x'],
+ORDER = {'kat': ['kat_walk', 'kat_act', 'kat_x2', 'kat_x3'], 'brick': ['brick_walk', 'brick_act', 'brick_x2', 'brick_x3'], 'rivet': ['rivet_x', 'rivet_t'], 'strobe': ['strobe_x', 'strobe_t'], 'spoke': ['spoke_x', 'spoke_t'], 'bulkhead': ['bulkhead_x'],
          # new characters: the first sheet is the base sheet
          'vixie': ['vixie', 'vixie_x'], 'static': ['static', 'static_x'], 'grease': ['grease', 'grease_x'], 'mama': ['mama', 'mama_x'], 'weapons': ['weapons']}
 imp, rows = [], []

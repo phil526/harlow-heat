@@ -5,12 +5,16 @@ import kat_actP from '../assets/sprites/kat_act.png';
 import kat_actJ from '../assets/sprites/kat_act.json';
 import kat_x2P from '../assets/sprites/kat_x2.png';
 import kat_x2J from '../assets/sprites/kat_x2.json';
+import kat_x3P from '../assets/sprites/kat_x3.png';
+import kat_x3J from '../assets/sprites/kat_x3.json';
 import brick_walkP from '../assets/sprites/brick_walk.png';
 import brick_walkJ from '../assets/sprites/brick_walk.json';
 import brick_actP from '../assets/sprites/brick_act.png';
 import brick_actJ from '../assets/sprites/brick_act.json';
 import brick_x2P from '../assets/sprites/brick_x2.png';
 import brick_x2J from '../assets/sprites/brick_x2.json';
+import brick_x3P from '../assets/sprites/brick_x3.png';
+import brick_x3J from '../assets/sprites/brick_x3.json';
 import rivet_xP from '../assets/sprites/rivet_x.png';
 import rivet_xJ from '../assets/sprites/rivet_x.json';
 import rivet_tP from '../assets/sprites/rivet_t.png';
@@ -41,12 +45,14 @@ import mamaP from '../assets/sprites/mama.png';
 import mamaJ from '../assets/sprites/mama.json';
 import mama_xP from '../assets/sprites/mama_x.png';
 import mama_xJ from '../assets/sprites/mama_x.json';
+import weaponsP from '../assets/sprites/weapons.png';
+import weaponsJ from '../assets/sprites/weapons.json';
 import comicJ from '../assets/ui/comic.jpg';
 import comic2J from '../assets/ui/comic2.jpg';
 import comic3J from '../assets/ui/comic3.jpg';
 export const EXTRAS: Record<string, [string, any][]> = {
-  kat: [[kat_walkP, kat_walkJ], [kat_actP, kat_actJ], [kat_x2P, kat_x2J]],
-  brick: [[brick_walkP, brick_walkJ], [brick_actP, brick_actJ], [brick_x2P, brick_x2J]],
+  kat: [[kat_walkP, kat_walkJ], [kat_actP, kat_actJ], [kat_x2P, kat_x2J], [kat_x3P, kat_x3J]],
+  brick: [[brick_walkP, brick_walkJ], [brick_actP, brick_actJ], [brick_x2P, brick_x2J], [brick_x3P, brick_x3J]],
   rivet: [[rivet_xP, rivet_xJ], [rivet_tP, rivet_tJ]],
   strobe: [[strobe_xP, strobe_xJ], [strobe_tP, strobe_tJ]],
   spoke: [[spoke_xP, spoke_xJ], [spoke_tP, spoke_tJ]],
@@ -55,6 +61,7 @@ export const EXTRAS: Record<string, [string, any][]> = {
   static: [[staticP, staticJ], [static_xP, static_xJ]],
   grease: [[greaseP, greaseJ], [grease_xP, grease_xJ]],
   mama: [[mamaP, mamaJ], [mama_xP, mama_xJ]],
+  weapons: [[weaponsP, weaponsJ]],
 };
 export const COMIC: string | null = comicJ;
 export const PAGES: Record<string, string> = {comic2: comic2J, comic3: comic3J};
