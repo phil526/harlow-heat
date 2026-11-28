@@ -43,7 +43,7 @@ export interface Rider {
   celebrate: number; wheelie: number; bubble: { text: string; t: number } | null; tauntCool: number; sx: number; sy: number; unit: number;
   // ride 2: nitro, slipstream, shoves, crash style, auto-aim target, grabs, rocket start, boss, weapon wear
   nitro: number; boostT: number; slipT: number; pushX: number; crashKind: string; crashVX: number; lastHitT: number; target: Rider | null; grabFoe: Rider | null;
-  gasAt: number; rev: number; revCool: number; closeT: number; siren: boolean; startDone: boolean; bogT: number; whooshCool: number; boss: boolean; wuses: number; bigAir: boolean; bottleCool: number;
+  gasAt: number; rev: number; revCool: number; closeT: number; siren: boolean; stunT: number; bumpCool: number; startDone: boolean; bogT: number; whooshCool: number; boss: boolean; wuses: number; bigAir: boolean; bottleCool: number;
 }
 interface Car { z: number; x: number; speed: number; k: string; w: number; wrong?: [number, number] }
 
@@ -100,7 +100,7 @@ export class Ride {
     return { id: Math.random(), kind, name, atlas, frBase, z: 0, x: 0, speed: 0, maxSpeed: MAXS, accel: MAXS / 5, hp: 100, maxHp: 100, act: 'ride', actT: 0, actSide: 1, crashT: 0, out: false, hitDone: false, place: 0,
       weapon: null, cpu: true, device: '', pad: blankPad(), slot: -1, cash: 0, kos: 0, finished: false, finishT: 0, aiLane: rnd(-0.7, 0.7), aiCool: rnd(1, 3), aggro: 1, gang: '', lastHit: null, flash: 0, lean: 0, crashSide: 1, steerS: 0, combo: 0, comboT: -9,
       ay: 0, vAir: 0, air: 0, inAir: false, airT: 0, wob: 0, tuckT: 0, oilT: 0, alley: 0, usedShortcut: false, celebrate: 0, wheelie: 0, bubble: null, tauntCool: rnd(2, 6), sx: -999, sy: -999, unit: 0,
-      nitro: 0, boostT: 0, slipT: 0, pushX: 0, crashKind: 'tumble', crashVX: 0, lastHitT: -9, target: null, grabFoe: null, gasAt: 99, rev: 0, revCool: 0, closeT: 0, siren: false, startDone: true, bogT: 0, whooshCool: 0, boss: false, wuses: 8, bigAir: false, bottleCool: rnd(6, 10) };
+      nitro: 0, boostT: 0, slipT: 0, pushX: 0, crashKind: 'tumble', crashVX: 0, lastHitT: -9, target: null, grabFoe: null, gasAt: 99, rev: 0, revCool: 0, closeT: 0, siren: false, stunT: 0, bumpCool: 0, startDone: true, bogT: 0, whooshCool: 0, boss: false, wuses: 8, bigAir: false, bottleCool: rnd(6, 10) };
   }
   spawnCar(z: number) {
     const kinds: [string, number][] = [['taxi', 720], ['sedan', 700], ['truck', 900], ['bus', 980], ['taxi', 720]];
@@ -357,7 +357,7 @@ export class Ride {
         const sizing = r.kind === 'rival' && !r.boss && near.kind === 'hero' && r.closeT < SIZE_UP;
         if (r.kind === 'rival' && !r.boss) { const dz = Math.abs(near.z - r.z); if (dz < SEG * 1.3 && Math.abs(near.x - r.x) < 0.7) r.closeT += dt; else if (dz > SEG * 5) r.closeT = 0; }
         if (sizing && Math.abs(near.z - r.z) < SEG * 1.3) { r.z += (near.z + SEG * 0.1 - r.z) * Math.min(1, dt * 3); r.speed = near.speed; }
-        if (!sizing && Math.abs(near.x - r.x) < 0.55 && Math.abs(near.z - r.z) < SEG * 1.3 && r.aiCool <= 0 && r.act === 'ride') { (Math.random() < 0.6 ? (punch = true) : (kick = true)); r.aiCool = rnd(0.8, 2.2) / r.aggro; }
+        if (!sizing && !(r.stunT > 0) && Math.abs(near.x - r.x) < 0.55 && Math.abs(near.z - r.z) < SEG * 1.3 && r.aiCool <= 0 && r.act === 'ride') { (Math.random() < 0.6 ? (punch = true) : (kick = true)); r.aiCool = rnd(0.8, 2.2) / r.aggro; }
         // match the target's speed while fighting; rivals behind put the throttle down to catch up
         if (r.z > near.z + SEG * 0.3) gas = false;
         if (r.kind === 'rival' && r.z < near.z - SEG * 0.5) r.speed = Math.min(r.speed + r.accel * 0.6 * dt, r.maxSpeed * 1.15);
@@ -382,7 +382,7 @@ export class Ride {
           for (let q = 1; q < 16; q++) { const sq = this.seg(r.z + SEG * q); const lanes = sq.spikes ? [-0.66, 0, 0.66].filter((l) => !sq.spikes!.includes(l)) : sq.block !== undefined ? [-0.66, 0, 0.66].filter((l) => Math.abs(l - sq.block!) > 0.5) : null; if (lanes && lanes.length) { r.aiLane = lanes.sort((m, n) => Math.abs(m - r.x) - Math.abs(n - r.x))[0]; break; } }   // he knows where the spikes and roadblocks are
           const want = ahead < -SEG * 0.5 ? MAXS * 1.12 : alongside ? Math.max(tg.speed * 0.97, MAXS * 0.86) : ahead > SEG * 8 ? Math.min(MAXS * 0.9, tg.speed * 0.75) : MAXS * 0.9;
           r.speed += clamp(want - r.speed, -MAXS * 0.6 * dt, MAXS * 0.8 * dt) + MAXS * 0.25 * dt; gas = false; steer = clamp((r.aiLane - r.x) * 4, -1, 1);
-          if (alongside && r.aiCool <= 0 && Math.abs(tg.x - r.x) < 0.55 && r.act === 'ride') { (Math.random() < 0.5 ? (punch = true) : (kick = true)); r.aiCool = rnd(1.0, 1.8); }
+          if (alongside && !(r.stunT > 0) && r.aiCool <= 0 && Math.abs(tg.x - r.x) < 0.55 && r.act === 'ride') { (Math.random() < 0.5 ? (punch = true) : (kick = true)); r.aiCool = rnd(1.0, 1.8); }
         }
       }
       if (r.kind === 'hero' && r.nitro >= 60 && r.boostT <= 0 && racing && !this.cars.some((c) => c.z > r.z && c.z - r.z < SEG * 20)) this.fireNitro(r);
@@ -423,6 +423,10 @@ export class Ride {
     r.x = human ? clamp(r.x, -EDGE, EDGE) : clamp(r.x, -1.9, 1.9);
     if (sg.tunnel && Math.abs(r.x) > 1.02) { r.x = Math.sign(r.x) * 1.02; r.speed *= 1 - dt * 1.5; r.wob = Math.max(r.wob, 0.3); if (r.sx > -900 && Math.random() < 0.6) for (let i = 0; i < 2; i++) this.sparks.push({ x: r.sx + Math.sign(r.x) * r.unit * 0.3, y: r.sy - r.unit * 0.3, vx: -Math.sign(r.x) * rnd(60, 240), vy: -rnd(60, 260), t: 0, life: rnd(0.2, 0.4) }); }
     const before = r.z; r.z += r.speed * dt;
+    // shoulder barge: steer into a rider alongside and the bikes knock together, a small shove that leaves him wobbling for a moment, open to a punch or kick
+    if (r.stunT > 0) r.stunT -= dt; if (r.bumpCool > 0) r.bumpCool -= dt;
+    if (human && racing && r.act === 'ride' && r.bumpCool <= 0 && Math.abs(steer) > 0.3) { const o = this.riders.find((q) => q.kind === 'rival' && !q.out && q.act === 'ride' && Math.abs(q.z - r.z) < SEG * 0.6 && Math.abs(q.x - r.x) < 0.3 && (q.x - r.x) * steer > 0);
+      if (o) { const side = Math.sign(o.x - r.x) || 1; o.pushX += side * (o.boss ? 0.35 : 0.6); o.wob = Math.max(o.wob, 0.5); o.stunT = o.boss ? 0.6 : 1.0; r.pushX -= side * 0.25; r.bumpCool = 0.6; this.shake = Math.max(this.shake, 2); sfx.play('thud'); rumble(r.device, 0.3, 80); if (o.sx > -900) this.impacts.push({ x: (o.sx + r.sx) / 2, y: o.sy - o.unit * 0.45, t: 0, big: false }); } }
     // a gang rider sat right in front of you won't let you through: you get stuck on his back wheel until you go round or knock him off
     if (human && racing) { const wall = this.riders.find((o) => o.kind === 'rival' && !o.out && o.act !== 'crash' && o.z > before && o.z - r.z < SEG * 0.35 && Math.abs(o.x - r.x) < 0.2); if (wall && r.speed > wall.speed) { r.z = Math.min(r.z, wall.z - SEG * 0.35); r.speed = wall.speed; if (r.wob <= 0) { r.wob = 0.3; sfx.play('thud'); this.say(wall, pick(TAUNTS[wall.name] || ['HA!'])); } } }
     if (r.z >= this.len - SEG * 2) r.z = this.len - SEG * 2;
