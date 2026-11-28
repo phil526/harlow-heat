@@ -4,7 +4,7 @@ Music: loudness -16 LUFS, stereo 96k. Effects and voices: trim silence, peak -1 
 import json, os, re, subprocess, glob
 R = os.path.join(os.path.dirname(__file__), '..')
 RAW, OUT = f'{R}/audio/raw', f'{R}/audio/out'
-MUSIC = ['title', 'street', 'inside', 'night', 'boss', 'ride', 'clear', 'over']
+MUSIC = ['title', 'diner', 'street', 'inside', 'night', 'boss', 'ride', 'clear', 'over']
 for d in ('music', 'sfx', 'vo'): os.makedirs(f'{OUT}/{d}', exist_ok=True)
 
 def run(*a): subprocess.run(a, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

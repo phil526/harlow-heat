@@ -165,6 +165,7 @@ export function music(name: string) {
   startSynth(name);
 }
 function startSynth(name: string) {
+  if (!SONGS[name] && SONGS.inside && name === 'diner') name = 'inside';
   if (!SONGS[name]) { synthSong = ''; return; }
   synthSong = name; step = 0; if (ac) nextT = ac.currentTime + 0.05;
   if (!musTimer) musTimer = window.setInterval(tick, 25);
