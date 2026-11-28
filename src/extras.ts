@@ -9,20 +9,44 @@ import brick_walkP from '../assets/sprites/brick_walk.png';
 import brick_walkJ from '../assets/sprites/brick_walk.json';
 import brick_actP from '../assets/sprites/brick_act.png';
 import brick_actJ from '../assets/sprites/brick_act.json';
+import brick_x2P from '../assets/sprites/brick_x2.png';
+import brick_x2J from '../assets/sprites/brick_x2.json';
 import rivet_xP from '../assets/sprites/rivet_x.png';
 import rivet_xJ from '../assets/sprites/rivet_x.json';
+import rivet_tP from '../assets/sprites/rivet_t.png';
+import rivet_tJ from '../assets/sprites/rivet_t.json';
 import strobe_xP from '../assets/sprites/strobe_x.png';
 import strobe_xJ from '../assets/sprites/strobe_x.json';
+import strobe_tP from '../assets/sprites/strobe_t.png';
+import strobe_tJ from '../assets/sprites/strobe_t.json';
 import spoke_xP from '../assets/sprites/spoke_x.png';
 import spoke_xJ from '../assets/sprites/spoke_x.json';
+import spoke_tP from '../assets/sprites/spoke_t.png';
+import spoke_tJ from '../assets/sprites/spoke_t.json';
 import bulkhead_xP from '../assets/sprites/bulkhead_x.png';
 import bulkhead_xJ from '../assets/sprites/bulkhead_x.json';
+import vixieP from '../assets/sprites/vixie.png';
+import vixieJ from '../assets/sprites/vixie.json';
+import vixie_xP from '../assets/sprites/vixie_x.png';
+import vixie_xJ from '../assets/sprites/vixie_x.json';
+import staticP from '../assets/sprites/static.png';
+import staticJ from '../assets/sprites/static.json';
+import static_xP from '../assets/sprites/static_x.png';
+import static_xJ from '../assets/sprites/static_x.json';
+import greaseP from '../assets/sprites/grease.png';
+import greaseJ from '../assets/sprites/grease.json';
+import grease_xP from '../assets/sprites/grease_x.png';
+import grease_xJ from '../assets/sprites/grease_x.json';
+import comicJ from '../assets/ui/comic.jpg';
 export const EXTRAS: Record<string, [string, any][]> = {
   kat: [[kat_walkP, kat_walkJ], [kat_actP, kat_actJ], [kat_x2P, kat_x2J]],
-  brick: [[brick_walkP, brick_walkJ], [brick_actP, brick_actJ]],
-  rivet: [[rivet_xP, rivet_xJ]],
-  strobe: [[strobe_xP, strobe_xJ]],
-  spoke: [[spoke_xP, spoke_xJ]],
+  brick: [[brick_walkP, brick_walkJ], [brick_actP, brick_actJ], [brick_x2P, brick_x2J]],
+  rivet: [[rivet_xP, rivet_xJ], [rivet_tP, rivet_tJ]],
+  strobe: [[strobe_xP, strobe_xJ], [strobe_tP, strobe_tJ]],
+  spoke: [[spoke_xP, spoke_xJ], [spoke_tP, spoke_tJ]],
   bulkhead: [[bulkhead_xP, bulkhead_xJ]],
+  vixie: [[vixieP, vixieJ], [vixie_xP, vixie_xJ]],
+  static: [[staticP, staticJ], [static_xP, static_xJ]],
+  grease: [[greaseP, greaseJ], [grease_xP, grease_xJ]],
 };
-export const COMIC: string | null = null;
+export const COMIC: string | null = comicJ;

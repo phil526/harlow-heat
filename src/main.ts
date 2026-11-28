@@ -35,7 +35,13 @@ function text(s: string, x: number, y: number, size = 16, col = '#fff', align: C
   g.fillStyle = col; g.fillText(s, x, y);
 }
 function face(k: string, x: number, y: number, s: number, dim = false) {
-  const r = ART.faceRects[k]; if (!r) return;
+  const r = ART.faceRects[k];
+  if (!r) { // no portrait yet: crop the head from the character's idle frame
+    const at = ART.atlas[k]; const f = at?.frames?.[0]; if (!f) return;
+    const sw = Math.min(f[2], f[3] * 0.3); g.fillStyle = '#1a0d2a'; g.fillRect(x - 3, y - 3, s + 6, s + 6);
+    g.globalAlpha = dim ? 0.35 : 1; g.drawImage(at.img, f[0] + f[4] - sw / 2, f[1], sw, sw, x, y, s, s); g.globalAlpha = 1;
+    g.strokeStyle = '#ffe14a'; g.lineWidth = 2; g.strokeRect(x - 1, y - 1, s + 2, s + 2); return;
+  }
   g.fillStyle = '#1a0d2a'; g.fillRect(x - 3, y - 3, s + 6, s + 6);
   g.globalAlpha = dim ? 0.35 : 1; g.drawImage(ART.faces, r[0], r[1], r[2], r[3], x, y, s, s); g.globalAlpha = 1;
   g.strokeStyle = '#ffe14a'; g.lineWidth = 2; g.strokeRect(x - 1, y - 1, s + 2, s + 2);
@@ -127,7 +133,7 @@ function drawSelect() {
     const o = p1 ? sel.o1 : p2 ? sel.o2 : 0;
     const a = ART.heroAtlas(id, o); const fr = (p1 && sel.p1ok) || (p2 && sel.p2ok) ? d.fr.special : d.fr.idle;
     drawFrame(g, a, fr, cx, 380, false, 1.25);
-    if (p1 || p2) text('▲ ' + OUTFITS[o].name + ' ▼', cx, 400, 10, '#ffe14a');
+    if (p1 || p2) text('▲ OUTFIT: ' + OUTFITS[o].name + ' ▼', cx, 486, 10, '#ffe14a');
     text(d.name, cx, 420, 22, d.colour);
     text(d.full, cx, 446, 10, '#e8e0ff');
     text(id === 'brick' ? 'POWER ★★★  SPEED ★' : 'POWER ★★  SPEED ★★★', cx, 462, 9, '#c9bde8', 'center', '');
@@ -135,7 +141,7 @@ function drawSelect() {
     if (p2) text(sel.p2ok ? 'P2 READY' : 'P2', cx + 110, 120, 14, '#ff4a5a');
   });
   const two = mode === 2;
-  if (two && !sel.p2dev) text('PLAYER 2: PRESS ATTACK ON ANOTHER CONTROLLER OR KEYBOARD', VW / 2, VH - 40, 10, Math.floor(t * 3) % 2 ? '#ff4a5a' : '#ffb0b8');
+  if (two && !sel.p2dev) text('PLAYER 2: PRESS ATTACK ON ANOTHER CONTROLLER OR KEYBOARD', VW / 2, VH - 34, 10, Math.floor(t * 3) % 2 ? '#ff4a5a' : '#ffb0b8');
   text('LEFT / RIGHT: FIGHTER  ·  UP / DOWN: OUTFIT  ·  ATTACK: CONFIRM  ·  JUMP: BACK', VW / 2, VH - 16, 9, '#a89cc8');
 }
 function startGame(given?: { hero: 'brick' | 'kat'; device: string; outfit?: number }[]) {
@@ -264,7 +270,7 @@ function drawHUD(gm: Game) {
     g.fillStyle = '#fff'; g.fillRect(tx + 130, 50, 2, 8);
     if (full) text('SUPER!', tx + 262, 48, 8, '#ff9af0', 'right');
     text('×' + h.lives, tx + 262, 72, 11, '#ffe14a', 'right');
-    if (h.weapon && !h.out) text(WEAPONS[h.weapon].label + ' ' + '|'.repeat(Math.max(0, h.wuses)), tx + 140, 72, 8, '#ffd27a', 'right');
+    if (h.weapon && !h.out) text(WEAPONS[h.weapon].label + ' ' + '|'.repeat(Math.max(0, h.wuses)), tx, 96, 9, '#ffd27a', 'left');
     if (h.out) { text(h.continueT > 0 ? 'CONTINUE? ' + Math.ceil(h.continueT) : 'GAME OVER', tx + 120, 72, 11, '#ff6a7a'); }
     else if (h.foe && h.foeT > 0) {
       face(h.foe.def.id, tx, 62, 24);
@@ -303,7 +309,7 @@ function drawHUD(gm: Game) {
 let comicT = 0;
 const PANELS: { cap: string; bub?: [string, number, number] }[] = [
   { cap: 'HARLOW CITY, 1987. AFTER DARK, THE GANGS RUN THE SOUTHSIDE.' },
-  { cap: 'VICTOR CRANE WANTS THE WHOLE BLOCK. HE IS PAYING THE GANGS TO CLEAR IT.', bub: ['BURN IT ALL DOWN.', 0.62, 0.3] },
+  { cap: 'VICTOR CRANE WANTS THE WHOLE BLOCK. HE IS PAYING THE GANGS TO CLEAR IT.', bub: ['BURN IT ALL DOWN.', 0.34, 0.5] },
   { cap: "TONIGHT THEY HIT DOT'S DINER.", bub: ['SOMEBODY HELP!', 0.66, 0.34] },
   { cap: 'BUT DOT HAS FRIENDS.', bub: ["NOBODY TOUCHES DOT'S!", 0.3, 0.22] },
 ];
@@ -320,7 +326,7 @@ function drawComic() {
   const i = Math.min(PANELS.length - 1, Math.floor(comicT / PANEL_T)), u = (comicT - i * PANEL_T) / PANEL_T;
   const pw = img.width / 2, ph = img.height / 2, sx = (i % 2) * pw, sy = Math.floor(i / 2) * ph;
   // slow push-in on the current panel
-  const z = 1 + u * 0.08, cw = pw / z, ch = ph / z, cx = sx + (pw - cw) * 0.5, cy = sy + (ph - ch) * 0.5;
+  const z = 1 + u * 0.05, cw = pw / z, ch = ph / z, cx = sx + (pw - cw) * 0.5, cy = sy + (ph - ch) * 0.15;
   const sc = Math.max(VW / cw, VH / ch);
   g.globalAlpha = Math.min(1, (comicT - i * PANEL_T) * 3);
   g.drawImage(img, cx, cy, cw, ch, (VW - cw * sc) / 2, (VH - ch * sc) / 2, cw * sc, ch * sc);
@@ -363,7 +369,7 @@ function frame(now: number) {
   tap = null;
   requestAnimationFrame(frame);
 }
-(window as any).__hh = { testInput, get scene() { return scene; }, set scene(s: any) { scene = s; }, game: null as Game | null, ride: null as Ride | null, startRide: (p: any[]) => startRide(p, null), start: (p: any[]) => { startGame(p); return game; } };
+(window as any).__hh = { ART, testInput, get scene() { return scene; }, set scene(s: any) { scene = s; }, game: null as Game | null, ride: null as Ride | null, startRide: (p: any[]) => startRide(p, null), start: (p: any[]) => { startGame(p); return game; } };
 loadAll((f) => (loadF = f)).then(() => { scene = TEST ? 'title' : 'title'; });
 requestAnimationFrame(frame);
 void touch;

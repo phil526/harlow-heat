@@ -27,8 +27,8 @@ room({
   props: [{ type: 'crate', x: 380, y: 720, drop: 'burger' }, { type: 'bin', x: 1010, y: 690, drop: 'soda' }, { type: 'crate', x: 1600, y: 860, drop: 'pipe' }, { type: 'drum', x: 2120, y: 700, drop: 'chicken' }],
   waves: [
     { trigger: R(330, 0, 3000, 2000), cam: [120, 365], spawns: [{ type: 'rivet', x: 0, y: 740, enter: 'right' }, { type: 'rivet', x: 0, y: 820, enter: 'left', delay: 0.8, v: 1 }, { type: 'strobe', x: 0, y: 860, enter: 'right', delay: 2.5 }] },
-    { trigger: R(1150, 0, 3000, 2000), cam: [880, 365], spawns: [{ type: 'spoke', x: 0, y: 760, enter: 'right' }, { type: 'rivet', x: 0, y: 840, enter: 'left', delay: 1, v: 2 }, { type: 'strobe', x: 0, y: 700, enter: 'right', delay: 2.5, v: 1 }, { type: 'rivet', x: 0, y: 880, enter: 'right', delay: 4 }] },
-    { trigger: R(1700, 0, 3000, 2000), cam: [1755, 365], say: 'ROAD BLOCKED!', spawns: [{ type: 'spoke', x: 0, y: 740, enter: 'left', v: 1 }, { type: 'strobe', x: 0, y: 850, enter: 'left', delay: 1 }, { type: 'rivet', x: 0, y: 800, enter: 'left', delay: 2.5, v: 3 }, { type: 'spoke', x: 0, y: 880, enter: 'left', delay: 4.5 }] },
+    { trigger: R(1150, 0, 3000, 2000), cam: [880, 365], spawns: [{ type: 'spoke', x: 0, y: 760, enter: 'right' }, { type: 'rivet', x: 0, y: 840, enter: 'left', delay: 1, v: 2 }, { type: 'vixie', x: 0, y: 700, enter: 'right', delay: 2.5, v: 1 }, { type: 'rivet', x: 0, y: 880, enter: 'right', delay: 4 }] },
+    { trigger: R(1700, 0, 3000, 2000), cam: [1755, 365], say: 'ROAD BLOCKED!', spawns: [{ type: 'spoke', x: 0, y: 740, enter: 'left', v: 1 }, { type: 'strobe', x: 0, y: 850, enter: 'left', delay: 1 }, { type: 'rivet', x: 0, y: 800, enter: 'left', delay: 2.5, v: 3 }, { type: 'static', x: 0, y: 880, enter: 'left', delay: 4.5 }] },
   ],
   exits: [
     { r: R(470, 664, 585, 705), to: 'basement', spawn: [180, 640], mode: 'up', arrow: 'up', mark: [527, 585], label: 'PAWN SHOP', always: true, sound: 'door' },
@@ -44,7 +44,7 @@ room({
   props: [{ type: 'bin', x: 520, y: 470, drop: 'soda' }, { type: 'crate', x: 1080, y: 630, drop: 'chicken' }],
   waves: [
     { trigger: R(260, 0, 3000, 2000), cam: [120, 125], spawns: [{ type: 'rivet', x: 0, y: 520, enter: 'right', v: 2 }, { type: 'strobe', x: 0, y: 610, enter: 'right', delay: 1 }, { type: 'rivet', x: 0, y: 560, enter: 'left', delay: 2.5, v: 1 }] },
-    { trigger: R(700, 0, 3000, 2000), cam: [370, 125], spawns: [{ type: 'spoke', x: 1250, y: 470, enter: 'door', v: 2 }, { type: 'rivet', x: 1250, y: 470, enter: 'door', delay: 1.8, v: 3 }, { type: 'strobe', x: 0, y: 600, enter: 'left', delay: 3, v: 2 }, { type: 'spoke', x: 0, y: 540, enter: 'right', delay: 4.5 }] },
+    { trigger: R(700, 0, 3000, 2000), cam: [370, 125], spawns: [{ type: 'grease', x: 1250, y: 470, enter: 'door', v: 2 }, { type: 'rivet', x: 1250, y: 470, enter: 'door', delay: 1.8, v: 3 }, { type: 'strobe', x: 0, y: 600, enter: 'left', delay: 3, v: 2 }, { type: 'spoke', x: 0, y: 540, enter: 'right', delay: 4.5 }] },
   ],
   exits: [
     { r: R(0, 448, 120, 520), to: 'street', spawn: [1147, 715], mode: 'up', arrow: 'up', mark: [75, 330], label: 'STREET', always: true, face: 1 },
@@ -81,7 +81,7 @@ room({
   waves: [
     { trigger: R(220, 1340, 1100, 1600), cam: [32, 996], spawns: [{ type: 'rivet', x: 620, y: 1430, enter: 'drop' }, { type: 'strobe', x: 0, y: 1470, enter: 'right', delay: 1.2, v: 1 }, { type: 'rivet', x: 0, y: 1400, enter: 'left', delay: 2.6, v: 2 }] },
     { trigger: R(0, 880, 1024, 925), cam: [32, 538], say: 'WATCH YOUR STEP!', spawns: [{ type: 'spoke', x: 720, y: 904, enter: 'drop', v: 1 }, { type: 'rivet', x: 470, y: 900, enter: 'drop', delay: 1.4, v: 3 }, { type: 'rivet', x: 850, y: 908, enter: 'drop', delay: 3 }] },
-    { trigger: R(0, 522, 1024, 565), cam: [32, 178], spawns: [{ type: 'strobe', x: 300, y: 545, enter: 'drop', v: 2 }, { type: 'spoke', x: 640, y: 545, enter: 'drop', delay: 1, v: 3 }, { type: 'rivet', x: 200, y: 548, enter: 'drop', delay: 2.8, v: 1 }] },
+    { trigger: R(0, 522, 1024, 565), cam: [32, 178], spawns: [{ type: 'vixie', x: 300, y: 545, enter: 'drop', v: 2 }, { type: 'spoke', x: 640, y: 545, enter: 'drop', delay: 1, v: 3 }, { type: 'rivet', x: 200, y: 548, enter: 'drop', delay: 2.8, v: 1 }] },
   ],
   exits: [
     { r: R(0, 1360, 34, 1530), to: 'street', spawn: [822, 715], mode: 'walk', arrow: 'left', mark: [60, 1330], label: 'STREET', always: true, face: 1 },
@@ -97,7 +97,7 @@ room({
   props: [{ type: 'bin', x: 560, y: 790, drop: 'burger' }, { type: 'drum', x: 1180, y: 640, drop: 'chicken' }, { type: 'crate', x: 1500, y: 860, drop: 'cash' }],
   waves: [
     { trigger: R(520, 0, 3000, 2000), cam: [330, 365], spawns: [{ type: 'strobe', x: 0, y: 700, enter: 'right', v: 3 }, { type: 'rivet', x: 700, y: 820, enter: 'drop', delay: 0.8, v: 2 }, { type: 'spoke', x: 0, y: 860, enter: 'right', delay: 2.4, v: 2 }] },
-    { trigger: R(1500, 0, 3000, 2000), cam: [1755, 365], say: 'NO WAY DOWN!', spawns: [{ type: 'spoke', x: 0, y: 720, enter: 'right', v: 3 }, { type: 'strobe', x: 0, y: 860, enter: 'left', delay: 0.6, v: 1 }, { type: 'rivet', x: 2300, y: 800, enter: 'drop', delay: 2, v: 3 }, { type: 'strobe', x: 0, y: 760, enter: 'right', delay: 3.6, v: 2 }, { type: 'spoke', x: 0, y: 840, enter: 'left', delay: 5 }] },
+    { trigger: R(1500, 0, 3000, 2000), cam: [1755, 365], say: 'NO WAY DOWN!', spawns: [{ type: 'spoke', x: 0, y: 720, enter: 'right', v: 3 }, { type: 'strobe', x: 0, y: 860, enter: 'left', delay: 0.6, v: 1 }, { type: 'rivet', x: 2300, y: 800, enter: 'drop', delay: 2, v: 3 }, { type: 'static', x: 0, y: 760, enter: 'right', delay: 3.6, v: 2 }, { type: 'grease', x: 0, y: 840, enter: 'left', delay: 5 }] },
   ],
   exits: [
     { r: R(2150, 662, 2560, 700), to: 'cinema', spawn: [760, 770], mode: 'up', arrow: 'down', mark: [2345, 520], label: 'JUMP IN!', sound: 'crash', fall: true },
@@ -117,7 +117,7 @@ room({
   props: [{ type: 'crate', x: 250, y: 700, drop: 'chicken' }, { type: 'bin', x: 1120, y: 880, drop: 'soda' }, { type: 'crate', x: 1480, y: 700, drop: 'burger' }],
   waves: [
     { trigger: R(0, 600, 1700, 1000), cam: [330, -1], say: 'WELCOME TO THE ROXY', spawns: [{ type: 'rivet', x: 160, y: 340, enter: 'here', delay: 1, v: 1 }, { type: 'rivet', x: 330, y: 345, enter: 'here', delay: 1.6, v: 3 }, { type: 'strobe', x: 0, y: 820, enter: 'right', delay: 3, v: 2 }] },
-    { trigger: R(0, 0, 1700, 1000), cam: [330, -1], boss: true, spawns: [{ type: 'bulkhead', x: 918, y: 662, enter: 'door' }, { type: 'rivet', x: 200, y: 340, enter: 'here', delay: 9, v: 2 }, { type: 'spoke', x: 0, y: 860, enter: 'right', delay: 14, v: 1 }, { type: 'strobe', x: 420, y: 345, enter: 'here', delay: 20, v: 3 }, { type: 'spoke', x: 0, y: 760, enter: 'left', delay: 28, v: 3 }] },
+    { trigger: R(0, 0, 1700, 1000), cam: [330, -1], boss: true, spawns: [{ type: 'bulkhead', x: 918, y: 662, enter: 'door' }, { type: 'rivet', x: 200, y: 340, enter: 'here', delay: 9, v: 2 }, { type: 'spoke', x: 0, y: 860, enter: 'right', delay: 14, v: 1 }, { type: 'vixie', x: 420, y: 345, enter: 'here', delay: 20, v: 3 }, { type: 'spoke', x: 0, y: 760, enter: 'left', delay: 28, v: 3 }] },
   ],
   exits: [],
 });
