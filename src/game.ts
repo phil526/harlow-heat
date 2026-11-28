@@ -14,7 +14,10 @@ const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 // stairs: a ladder rect with sx = [x at bottom (y1), x at top (y0)]; you stand within 26px of that diagonal line
 const cyOf = (r: Rect) => (r.y0 + r.y1) / 2;
 const stairX = (r: Rect, y: number) => r.sx![0] + (r.sx![1] - r.sx![0]) * (r.y1 - y) / (r.y1 - r.y0);
-const inR = (r: Rect, x: number, y: number) => y >= r.y0 && y <= r.y1 && (r.sx ? Math.abs(x - stairX(r, y)) <= 26 : x >= r.x0 && x <= r.x1);
+// a sloping floor (sk) shifts its y band by sk per pixel left of its right edge
+const skOff = (r: Rect, x: number) => r.sk ? r.sk * (Math.min(r.x1, Math.max(r.x0, x)) - r.x1) : 0;
+const skTop = (r: Rect) => r.y0 + Math.min(0, skOff(r, r.x0));
+const inR = (r: Rect, x: number, y: number) => r.sx ? y >= r.y0 && y <= r.y1 && Math.abs(x - stairX(r, y)) <= 26 : x >= r.x0 && x <= r.x1 && y >= r.y0 + skOff(r, x) && y <= r.y1 + skOff(r, x);
 
 // a thug's front hand on a frame, found from the sprite itself: the furthest-forward solid pixel in the arm band
 const handCache = new Map<Atlas, Map<number, [number, number]>>();
@@ -59,6 +62,7 @@ export class Actor {
 
 export class Hero extends Actor {
   kind: Kind = 'hero'; def: HeroDef; slot: number; device: string; pad: Pad = blankPad();
+  cheerT = 0;   // Brick's mid-fight brags
   lives = 3; score = 0; step = 0; chainT = 0; landed = false; buffered = false; hitIds = new Set<number>();
   held: Enemy | null = null; grabHits = 0; contactT = 0; contactWith = 0;
   foe: Enemy | null = null; foeT = 0; out = false; continueT = 0; respawnT = 0; downT = 0;
@@ -118,7 +122,7 @@ export const ITEM_INFO: Record<string, { heal: number; score: number; label: str
 export const LINES: Record<string, string> = {
   k_special: 'WHIRLWIND KICK!', k_throw: 'GET OUTTA HERE!', k_win: 'THAT ALL YOU GOT?', k_start: "LET'S CLEAN UP THESE STREETS.", k_super: 'TIGER STORM!', k_team: 'NOW, BRICK!', k_taunt: 'TOO SLOW!',
   b_special: 'SPINNING LARIAT!', b_throw: 'OUTTA MY WAY, FOOL!', b_throw2: 'HEAVE HO!', b_throw3: 'UP YOU GO, SUCKA!', b_win: "HAH! DON'T MESS WITH BRICK!", b_start: "ALRIGHT, FOOL. LET'S GO TO WORK!", b_super: 'WRECKING BALL!', b_team: 'KAT! NOW!',
-  b_taunt: 'COME ON, SUCKA! BRING IT!', b_taunt2: 'THAT ALL YOU GOT, CHUMP?', b_taunt3: 'YOU BEST STEP OFF!',
+  b_taunt: 'COME ON, SUCKA! BRING IT!', b_taunt2: 'THAT ALL YOU GOT, CHUMP?', b_taunt3: 'YOU BEST STEP OFF!', b_like: 'LIKE IT! LOVE IT!', b_ooh: 'OOH YEAH, BABY!',
   t_taunt1: "GET 'EM, BOYS!", t_taunt2: "YOU'RE DEAD MEAT!", t_taunt3: 'THIS IS OUR TURF!', t_taunt4: 'COME HERE, HERO!',
   bh_intro: 'NOBODY WALKS OUT OF HERE.', bh_taunt1: 'IS THAT IT?', bh_taunt2: "I'LL CRUSH YOU FLAT!", bh_ko: 'IMPOSSIBLE!',
   v_taunt: 'HEY SUGAR, WANNA DANCE?', st_taunt: 'CHECK THIS OUT!', g_taunt: 'BURN, BABY, BURN!', g_ko: 'MY BIKE...',
@@ -215,13 +219,16 @@ export class Game {
   snapToFloor(a: Actor) {
     if (this.walkable(a.x, a.y)) return;
     let best: [number, number] | null = null, bd = Infinity;
-    for (const r of this.room.floors) { if (r.ladder) continue; const x = clamp(a.x, r.x0 + 4, r.x1 - 4), y = clamp(a.y, r.y0 + 4, r.y1 - 4); const d = Math.hypot(x - a.x, y - a.y); if (d < bd) { bd = d; best = [x, y]; } }
+    for (const r of this.room.floors) { if (r.ladder) continue; const x = clamp(a.x, r.x0 + 4, r.x1 - 4), o = skOff(r, x), y = clamp(a.y, r.y0 + o + 4, r.y1 + o - 4); const d = Math.hypot(x - a.x, y - a.y); if (d < bd) { bd = d; best = [x, y]; } }
     if (best) { a.x = best[0]; a.y = best[1]; }
   }
   walkable(x: number, y: number) { return this.room.floors.some((r) => inR(r, x, y)); }
   onLadder(a: Actor) { const rs = this.rectsAt(a.x, a.y); return rs.length > 0 && rs.every((r) => r.ladder); }
   tryMove(a: Actor, dx: number, dy: number, free = false) {
     let moved = false;
+    // walking along a sloping floor follows the slope
+    const sr = dx && !free ? this.room.floors.find((r) => r.sk && inR(r, a.x, a.y)) : undefined;
+    if (sr && this.walkable(a.x + dx, a.y + sr.sk! * dx)) { a.x += dx; a.y += sr.sk! * dx; moved = true; dx = 0; }
     if (dx && (free || this.walkable(a.x + dx, a.y))) { a.x += dx; moved = true; }
     if (dy && (free || this.walkable(a.x, a.y + dy))) { a.y += dy; moved = true; }
     if (moved && !free) { const rs = this.rectsAt(a.x, a.y); if (rs.length && rs.every((r) => r.ladder)) { const st = rs.find((r) => r.sx); if (st) a.x = stairX(st, a.y); } }
@@ -240,18 +247,21 @@ export class Game {
     if (g < 0) {
       // target is off the floor (a hover spot above the stalls, past a landing edge): aim for the nearest floor point instead
       let bd = Infinity;
-      for (const r of F) { if (r.ladder) continue; const cx = clamp(tx, r.x0 + 4, r.x1 - 4), cy = clamp(ty, r.y0 + 2, r.y1 - 2), dd = Math.hypot(cx - tx, (cy - ty) * 2); if (dd < bd) { bd = dd; tx = cx; ty = cy; } }
+      for (const r of F) { if (r.ladder) continue; const cx = clamp(tx, r.x0 + 4, r.x1 - 4), co = skOff(r, cx), cy = clamp(ty, r.y0 + co + 2, r.y1 + co - 2), dd = Math.hypot(cx - tx, (cy - ty) * 2); if (dd < bd) { bd = dd; tx = cx; ty = cy; } }
       g = idx(tx, ty);
     }
     if (s < 0 || g < 0 || s === g || inR(F[s], tx, ty)) return { x: tx, y: ty };
-    const touch = (p: Rect, q: Rect) => p.x0 <= q.x1 + 2 && q.x0 <= p.x1 + 2 && p.y0 <= q.y1 + 2 && q.y0 <= p.y1 + 2;
+    const touch = (p: Rect, q: Rect) => p.x0 <= q.x1 + 2 && q.x0 <= p.x1 + 2 && skTop(p) <= q.y1 + 2 && skTop(q) <= p.y1 + 2;
     const prev = new Map<number, number>([[s, -1]]); const q = [s];
     while (q.length) { const c = q.shift()!; if (c === g) break; F.forEach((r, i) => { if (!prev.has(i) && touch(F[c], r)) { prev.set(i, c); q.push(i); } }); }
     if (!prev.has(g)) return { x: tx, y: a.y };
     let n = g; while (prev.get(n) !== s) n = prev.get(n)!;
     const A = F[s], B = F[n];
-    const ox0 = Math.max(A.x0, B.x0), ox1 = Math.min(A.x1, B.x1), oy0 = Math.max(A.y0, B.y0), oy1 = Math.min(A.y1, B.y1);
-    let px = clamp(a.x, ox0 + 6, ox1 - 6), py = clamp(a.y, oy0 + 2, oy1 - 2);
+    const ox0 = Math.max(A.x0, B.x0), ox1 = Math.min(A.x1, B.x1);
+    let px = clamp(a.x, ox0 + 6, ox1 - 6);
+    if (ox1 - ox0 < 12) px = (ox0 + ox1) / 2;
+    const oy0 = Math.max(A.y0 + skOff(A, px), B.y0 + skOff(B, px)), oy1 = Math.min(A.y1 + skOff(A, px), B.y1 + skOff(B, px));
+    let py = clamp(a.y, oy0 + 2, oy1 - 2);
     if (ox1 - ox0 < 12) px = (ox0 + ox1) / 2; if (oy1 - oy0 < 4) py = (oy0 + oy1) / 2;
     const S = A.sx ? A : B.sx ? B : null;
     if (S) {
@@ -465,7 +475,7 @@ export class Game {
         if (h.h4) this.ladderFrame(h, -h.y / 26);
         else if (h.h3) { const pull = Math.floor(h.y / 26) & 1; h.frame = HX3.climb[pull]; h.face = pull ? -1 : 1; }
         else h.frame = h.h2 ? (Math.floor(h.y / 26) & 1 ? HX.lift : HX2.victory) : d.fr.jump;
-      } else if (h.state === 'climb') h.frame = this.stepFrame(h, 0.8);
+      } else if (h.state === 'climb') h.frame = this.stepFrame(h, 62 / (h.def.id === 'kat' ? 210 : 176));   // one footfall per step
       else if (h.state === 'walk') h.frame = this.stepFrame(h, 1);
       else h.frame = d.fr.idle;
       // grab: walk into a standing enemy
@@ -1054,6 +1064,7 @@ export class Game {
     this.impact(e, dir, dmg, kd, from, low);
     sfx.hit(this.hitStyle(from), kd);
     if (e instanceof Enemy) {
+      if (from instanceof Hero && from.def.id === 'brick' && !e.def.boss && this.time > from.cheerT && (e.hp <= 0 || from.combo + 1 === 5 || from.combo + 1 === 10) && Math.random() < 0.6) { from.cheerT = this.time + 7; this.speak(from, Math.random() < 0.5 ? 'b_like' : 'b_ooh', 2); }
       if (from instanceof Hero) { from.combo++; from.comboT = 1.4; from.comboPop = 0.2; from.comboBest = Math.max(from.comboBest, from.combo); from.foe = e; from.foeT = 3; from.score += dmg * 10; e.lastHitBy = from; this.addHeat(from, dmg * 1.15); }
       if (e.state === 'hold' || e.state === 'bgrab') this.releaseHold(e, false);
       e.hurtCount++; e.hurtWindow = 1.1; if (e.dizzyCool <= 0) e.stun += dmg;
@@ -2493,7 +2504,7 @@ export class Game {
         // hand over hand: hold on a rung, then a quick pull up to the next one, swaying to the side of the hand that's reaching
         const q = -a.y / 26, k = Math.floor(q), f = q - k, e = f < 0.3 ? 0 : (f - 0.3) / 0.7, ez = e * e * (3 - 2 * e);
         y -= (ez - f) * 26; x += (k & 1 ? 3 : -3) * (1 - Math.abs(ez - 0.5) * 2);
-      } else { const ph = (a.walkD / 22) % 1; y -= Math.abs(Math.sin(ph * Math.PI)) * 6; }   // a step up each stair
+      } else { const ph = ((a.y % 19.5) + 19.5) % 19.5 / 19.5; y -= Math.abs(Math.sin(ph * Math.PI)) * 5; }   // a lift onto each step (the steps are ~19.5px apart)
     }
     if (st === 'run' && a.kind === 'hero') { const h4 = (a as Hero).h4 && !(a as Hero).weapon; if (!h4) { rot += a.face * 0.1; piv = 0; } y -= Math.abs(Math.sin(a.walkD / ((a as Hero).def.id === 'kat' ? 357 : 282) * 8 * Math.PI / 2)) * (h4 ? 2 : 5); }
     if (st === 'walk' && a.kind === 'hero') y -= Math.abs(Math.sin(a.walkD / ((a as Hero).def.id === 'kat' ? 210 : 176) * 8 * Math.PI / 2)) * 2.5;

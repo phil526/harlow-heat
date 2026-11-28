@@ -1,5 +1,6 @@
 // Stage 1 layout: Kessler Avenue. Coordinates are world pixels (background image pixels × room.scale).
-export interface Rect { x0: number; y0: number; x1: number; y1: number; ladder?: boolean; sx?: [number, number] }
+// sk: a floor that slopes up to the left (y0/y1 hold at x1 and shift by sk per pixel to the left), e.g. a curved balcony seen at an angle
+export interface Rect { x0: number; y0: number; x1: number; y1: number; ladder?: boolean; sx?: [number, number]; sk?: number }
 export interface Spawn { type: string; x: number; y: number; delay?: number; enter?: 'left' | 'right' | 'drop' | 'door' | 'here'; v?: number }
 export interface Wave { trigger: Rect; cam?: [number, number]; spawns: Spawn[]; say?: string; boss?: boolean }
 export interface Exit { r: Rect; to: string; spawn: [number, number]; spawnDX?: number; mode: 'walk' | 'up' | 'down'; label?: string; arrow?: 'up' | 'down' | 'left' | 'right'; mark?: [number, number]; always?: boolean; afterWave?: number; hidden?: boolean; face?: number; sound?: string; fall?: boolean }
@@ -127,15 +128,16 @@ room({
   breaks: [{ x0: 10, x1: 170, y0: 490, y1: 630, kind: 'wood' }, { x0: 680, x1: 775, y0: 540, y1: 600, kind: 'wood' }, { x0: 1425, x1: 1510, y0: 570, y1: 635, kind: 'wood' }],   // flight cases and crates
   floors: [
     R(20, 652, 1650, 930),             // stalls floor (seats ripped out)
-    ST(468, 654, 704, 378),            // stairs up to the balcony
+    ST(447, 652, 650, 378),            // stairs up to the balcony (down the middle of the steps)
     R(636, 360, 800, 392),             // stair landing
-    R(20, 318, 660, 372),              // balcony
+    R(612, 326, 668, 372),             // landing onto the balcony
+    { x0: 20, y0: 329, x1: 660, y1: 347, sk: 0.188 },   // balcony: along the front edge, rising to the left with the curve
   ],
   start: [760, 770],
   props: [{ type: 'crate', x: 250, y: 700, drop: 'chicken' }, { type: 'bin', x: 1120, y: 880, drop: 'soda' }, { type: 'crate', x: 1480, y: 700, drop: 'burger' }],
   waves: [
-    { trigger: R(0, 600, 1700, 1000), cam: [330, -1], say: 'WELCOME TO THE ROXY', spawns: [{ type: 'rivet', x: 160, y: 340, enter: 'here', delay: 1, v: 1 }, { type: 'rivet', x: 330, y: 345, enter: 'here', delay: 1.6, v: 3 }, { type: 'strobe', x: 0, y: 820, enter: 'right', delay: 3, v: 2 }] },
-    { trigger: R(0, 0, 1700, 1000), cam: [330, -1], boss: true, spawns: [{ type: 'bulkhead', x: 918, y: 662, enter: 'door' }, { type: 'rivet', x: 200, y: 340, enter: 'here', delay: 9, v: 2 }, { type: 'spoke', x: 0, y: 860, enter: 'right', delay: 14, v: 1 }, { type: 'vixie', x: 420, y: 345, enter: 'here', delay: 20, v: 3 }, { type: 'spoke', x: 0, y: 760, enter: 'left', delay: 28, v: 3 }] },
+    { trigger: R(0, 600, 1700, 1000), cam: [330, -1], say: 'WELCOME TO THE ROXY', spawns: [{ type: 'rivet', x: 160, y: 244, enter: 'here', delay: 1, v: 1 }, { type: 'rivet', x: 330, y: 276, enter: 'here', delay: 1.6, v: 3 }, { type: 'strobe', x: 0, y: 820, enter: 'right', delay: 3, v: 2 }] },
+    { trigger: R(0, 0, 1700, 1000), cam: [330, -1], boss: true, spawns: [{ type: 'bulkhead', x: 918, y: 662, enter: 'door' }, { type: 'rivet', x: 200, y: 252, enter: 'here', delay: 9, v: 2 }, { type: 'spoke', x: 0, y: 860, enter: 'right', delay: 14, v: 1 }, { type: 'vixie', x: 420, y: 345, enter: 'here', delay: 20, v: 3 }, { type: 'spoke', x: 0, y: 760, enter: 'left', delay: 28, v: 3 }] },
   ],
   exits: [],
 });

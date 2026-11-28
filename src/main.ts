@@ -345,24 +345,35 @@ function drawVS(gm: Game) {
 // lights down with a spotlight on the boss (entrance) or on the heroes (after the boss falls)
 function drawDim(gm: Game) {
   const I = gm.intro, sp = gm.spot; if (!I && !sp) return;
-  let k = 0; const pts: [number, number, number][] = [];
+  // each spotlit person: feet x, feet y, height, pool radius
+  let k = 0; const pts: [number, number, number, number][] = [];
   if (I) {
     const L = I.landed ? I.t - I.landT : 0; k = Math.min(1, I.t / 0.5) * (I.landed && L > 3.1 ? Math.max(0, 1 - (L - 3.1) / 0.4) : 1);
-    const b = I.boss; pts.push([b.x - gm.cam.x, b.y - b.z - gm.cam.y - b.height * 0.5, 190]);
-    if (I.lineT) pts.push([I.hero.x - gm.cam.x, I.hero.y - gm.cam.y - I.hero.height * 0.5, 150]);
+    const b = I.boss; pts.push([b.x - gm.cam.x, b.y - gm.cam.y, b.height, 150]);
+    if (I.lineT) pts.push([I.hero.x - gm.cam.x, I.hero.y - gm.cam.y, I.hero.height, 120]);
   } else if (sp) {
     k = Math.min(1, sp.t / 0.3) * Math.max(0, Math.min(1, (2.8 - sp.t) / 0.5));
-    for (const h of gm.heroes) if (!h.out) pts.push([h.x - gm.cam.x, h.y - gm.cam.y - h.height * 0.5, 170]);
+    for (const h of gm.heroes) if (!h.out) pts.push([h.x - gm.cam.x, h.y - gm.cam.y, h.height, 130]);
   }
   if (k <= 0) return;
-  // darkness everywhere except round the spotlit people (cut out with destination-out on an offscreen layer)
+  // a cone of light from a lamp high above: narrow at the top, spreading to a pool on the floor round their feet
+  const cone = (c: CanvasRenderingContext2D, x: number, fy: number, r: number) => { c.beginPath(); c.moveTo(x - 26, 0); c.lineTo(x + 26, 0); c.lineTo(x + r, fy); c.ellipse(x, fy, r, r * 0.3, 0, 0, Math.PI); c.lineTo(x - r, fy); c.closePath(); };
+  // darkness everywhere except inside the cones (cut out with destination-out on an offscreen layer)
   const c = dimCv || (dimCv = document.createElement('canvas')); c.width = VW; c.height = VH; const d = c.getContext('2d')!;
   d.fillStyle = `rgba(6,2,16,${0.66 * k})`; d.fillRect(0, 0, VW, VH); d.globalCompositeOperation = 'destination-out';
-  for (const [x, y, r] of pts) { const gr = d.createRadialGradient(x, y, r * 0.35, x, y, r); gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); d.fillStyle = gr; d.beginPath(); d.ellipse(x, y, r * 0.8, r * 1.25, 0, 0, Math.PI * 2); d.fill(); }
+  d.filter = 'blur(10px)';
+  for (const [x, fy, , r] of pts) { d.fillStyle = 'rgba(0,0,0,0.55)'; cone(d, x, fy, r); d.fill(); d.fillStyle = 'rgba(0,0,0,1)'; d.beginPath(); d.ellipse(x, fy, r, r * 0.3, 0, 0, Math.PI * 2); d.fill(); }
+  d.filter = 'none';
+  for (const [x, fy, hgt, r] of pts) { const gr = d.createRadialGradient(x, fy - hgt * 0.5, hgt * 0.2, x, fy - hgt * 0.5, hgt * 0.75); gr.addColorStop(0, 'rgba(0,0,0,0.9)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); d.fillStyle = gr; cone(d, x, fy, r); d.fill(); }
   g.drawImage(c, 0, 0);
-  // the beam coming down from above
-  g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.1 * k;
-  for (const [x, y, r] of pts) { const gr = g.createLinearGradient(0, 0, 0, y + r); gr.addColorStop(0, '#fff6d0'); gr.addColorStop(1, 'rgba(255,240,200,0)'); g.fillStyle = gr; g.beginPath(); g.moveTo(x - 30, 0); g.lineTo(x + 30, 0); g.lineTo(x + r * 0.75, y + r); g.lineTo(x - r * 0.75, y + r); g.closePath(); g.fill(); }
+  // the beam itself, faint at the lamp and brightest where it spreads over the floor, plus the pool of light
+  g.save(); g.globalCompositeOperation = 'lighter';
+  for (const [x, fy, , r] of pts) {
+    const gr = g.createLinearGradient(0, 0, 0, fy); gr.addColorStop(0, `rgba(255,246,208,${0.04 * k})`); gr.addColorStop(1, `rgba(255,240,200,${0.14 * k})`);
+    g.fillStyle = gr; cone(g, x, fy, r); g.fill();
+    const pg = g.createRadialGradient(x, fy, 4, x, fy, r); pg.addColorStop(0, `rgba(255,244,205,${0.22 * k})`); pg.addColorStop(1, 'rgba(255,240,200,0)');
+    g.fillStyle = pg; g.beginPath(); g.ellipse(x, fy, r, r * 0.3, 0, 0, Math.PI * 2); g.fill();
+  }
   g.restore();
 }
 let dimCv: HTMLCanvasElement | null = null;

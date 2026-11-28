@@ -49,6 +49,16 @@
   "b_ko": [
    "arc/b_ko.mp3"
   ],
+  "b_like": [
+   "arc/b_like.mp3",
+   "arc/b_like_v2.mp3",
+   "arc/b_like_v3.mp3"
+  ],
+  "b_ooh": [
+   "arc/b_ooh.mp3",
+   "arc/b_ooh_v2.mp3",
+   "arc/b_ooh_v3.mp3"
+  ],
   "b_special": [
    "arc/b_special.mp3"
   ],
