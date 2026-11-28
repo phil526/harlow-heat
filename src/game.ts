@@ -3,7 +3,7 @@ import { HEROES, ENEMIES, HeroDef, EnemyDef, Hit, EnemyAttack, HX, EX, HX2, HX3,
 import { Atlas, drawFrame, drawFrameX, silhouette, battered } from './sprites';
 import { Ambient } from './ambient';
 import { Pad, blankPad, rumble } from './input';
-import { STAGE, Room, Rect, Wave, Exit } from './stage';
+import { STAGE, Room, Rect, Wave, Exit, Spawn } from './stage';
 import { ART } from './assets';
 import * as sfx from './audio';
 
@@ -145,6 +145,7 @@ export class Game {
   // God mode: endless health, heat and lives, no clock; freeze = every enemy just stands there
   god = false; godFreeze = false;
   goT = 0; banner = ''; bannerT = 0; result: '' | 'clear' | 'over' = ''; resultT = 0; slow = 1; slowT = 0; bossDead = false;
+  pre: { room: string; wave: number; idx: Set<number> } | null = null;   // a gang already hanging about where the next wave starts
   waveProg: Record<string, number> = {}; visited = new Set<string>(); roomsDone = new Set<string>(); stats = { kos: 0, items: 0, secrets: 0 };
   onEvent: (e: string, data?: any) => void = () => {};
   autoGoal: { x: number; y: number } | null = null;
@@ -173,7 +174,7 @@ export class Game {
   enterRoom(id: string, exit: Exit | null) {
     this.skyHole = null;
     const room = STAGE.rooms[id];
-    this.room = room; this.enemies = []; this.items = []; this.fx = []; this.pending = []; this.shots = []; this.fires = []; this.bubbles = []; this.hazards = []; sfx.intense(false); this.lock = null; this.waveLive = false;
+    this.room = room; this.pre = null; this.enemies = []; this.items = []; this.fx = []; this.pending = []; this.shots = []; this.fires = []; this.bubbles = []; this.hazards = []; sfx.intense(false); this.lock = null; this.waveLive = false;
     const done = this.roomsDone.has(id);
     this.waveI = done ? room.waves.length : this.waveProg[id] || 0;
     this.props = this.visited.has(id) ? [] : room.props.map((p) => { const o = new Prop(p.type, p.drop); o.x = p.x; o.y = p.y; o.atlas = ART.atlas.props; return o; });
@@ -1284,12 +1285,41 @@ export class Game {
     const e = new Enemy(ENEMIES[type], variant); e.wave = wave; e.y = y; e.x = x;
     if (enter === 'left') { e.x = this.lockX() - 80; e.entering = true; e.face = 1; }
     else if (enter === 'right') { e.x = this.lockX() + VW + 80; e.entering = true; e.face = -1; }
-    else if (enter === 'drop') { e.z = 520; e.set('drop'); }
+    else if (enter === 'drop') { const tx = this.landX(x, y); if (tx !== null) e.x = tx; e.z = 520; e.set('drop'); }
+    else if (enter === 'leap') {
+      // a running jump in from the side of the screen, landing in the fight
+      const tx = this.landX(x, y), side = Math.random() < 0.5 ? -1 : 1;
+      if (tx === null) { e.x = side < 0 ? this.lockX() - 80 : this.lockX() + VW + 80; e.entering = true; e.face = -side; }
+      else { e.x = side < 0 ? this.lockX() - 70 : this.lockX() + VW + 70; e.face = -side; e.z = 90; const g = GRAV * 0.7, vz = 640, T = (vz + Math.sqrt(vz * vz + 2 * g * 90)) / g; e.vz = vz; e.vx = (tx - e.x) / T; e.set('drop'); sfx.play('jump'); }
+    }
     else if (enter === 'door') { e.set('door'); e.invuln = 0.6; this.doorBurst(x, y); }
     if (ARMABLE.has(type) && !e.def.boss && Math.random() < 0.3) { e.weapon = Math.random() < 0.7 ? 'pipe' : 'bat'; e.wuses = 5; }
     this.enemies.push(e);
     if (e.def.boss) this.startIntro(e);
     return e;
+  }
+  // somewhere on the floor inside the fight's view to land: the authored spot if it is in view, otherwise a random one
+  landX(x: number, y: number): number | null {
+    const L = this.lockX();
+    if (x > L + 60 && x < L + VW - 60 && this.walkable(x, y)) return x;
+    for (let i = 0; i < 10; i++) { const tx = L + VW * rnd(0.22, 0.78); if (this.walkable(tx, y)) return tx; }
+    return null;
+  }
+  // how a wave's thug arrives: walking on from either side, a running jump in, or dropping from above outdoors (the rooftop mostly jumps)
+  entryMode(s: Spawn, w: Wave): string {
+    if (ENEMIES[s.type]?.boss || s.enter === 'door' || s.enter === 'here' || w.boss || this.room.id === 'test') return s.enter || 'here';
+    const r = Math.random(), out = ['street', 'alley', 'roof'].includes(this.room.id);
+    if (this.room.id === 'roof') return r < 0.38 ? 'leap' : r < 0.6 ? 'drop' : r < 0.8 ? 'left' : 'right';
+    if (r < 0.2) return 'leap';
+    if (out && r < 0.32) return 'drop';
+    return r < 0.66 ? 'left' : 'right';
+  }
+  wakeGang(wave: number) {
+    let first = true;
+    for (const o of this.enemies) if (o.state === 'loiter' && o.wave === wave) {
+      o.set('idle'); o.cool = rnd(0.1, 0.6);
+      if (first) { first = false; this.bubbles = this.bubbles.filter((b) => b.a !== o); this.bubbles.push({ a: o, text: ["GET 'EM, BOYS!", 'LOOK WHO IT IS...', 'WRONG STREET, PAL!'][Math.floor(Math.random() * 3)], t: 0, life: 1.3 }); }
+    }
   }
   // ---------- boss entrance ----------
   startIntro(b: Enemy) {
@@ -1475,7 +1505,13 @@ export class Game {
       if (e.x > this.lockX() + 40 && e.x < this.lockX() + VW - 40 && this.walkable(e.x, e.y)) e.entering = false;
       return;
     }
-    if (st === 'drop') { e.frame = e.ex && e.vz < -500 ? EX.knee : d.fr.walk[0]; e.vz -= GRAV * 0.7 * dt; e.z += e.vz * dt; if (e.z <= 0) { e.z = 0; e.vz = 0; e.set('land'); this.dust(e.x, e.y, 6); sfx.play('thud'); this.quake = Math.max(this.quake, 3); } return; }
+    if (st === 'loiter') {
+      // hanging about with the gang until you get close, or one of them gets hit, or the fight starts
+      e.frame = d.fr.idle;
+      if (this.waveLive || this.heroes.some((h) => !h.out && Math.abs(h.x - e.x) < 340 && Math.abs(h.y - e.y) < 220) || this.enemies.some((o) => o.wave === e.wave && o.state !== 'loiter' && o.hp > 0)) this.wakeGang(e.wave);
+      return;
+    }
+    if (st === 'drop') { e.frame = e.ex && e.vz < -500 ? EX.knee : d.fr.walk[0]; e.vz -= GRAV * 0.7 * dt; e.z += e.vz * dt; if (e.vx) e.x += e.vx * dt; if (e.z <= 0) { e.z = 0; e.vz = 0; e.vx = 0; if (!this.walkable(e.x, e.y)) this.snapToFloor(e); e.set('land'); this.dust(e.x, e.y, 6); sfx.play('thud'); this.quake = Math.max(this.quake, 3); } return; }
     if (st === 'land') { e.frame = e.ex ? EX.knee : d.fr.idle; this.faceTarget(e, this.pickTarget(e)); if (e.t > 0.3) e.set('idle'); return; }
     if (st === 'door') { this.faceTarget(e, this.pickTarget(e)); e.frame = e.t < 0.32 ? d.attacks[0].frStrike : d.fr.idle; if (e.t < 0.32) this.tryMove(e, 0, 160 * dt); if (e.t > 0.55) e.set('idle'); return; }
     if (st === 'hurt') { e.frame = (e.hitLow || e.hurtAlt) && e.ex ? EX.hurtLow : d.fr.hurt; this.slide(e, dt, 9); if (e.t > (d.boss ? 0.25 : 0.38)) e.set('idle'); return; }
@@ -1974,9 +2010,23 @@ export class Game {
     }
     if (this.waveI < W.length) {
       const w = W[this.waveI];
+      // sometimes part of the next wave is already standing about in a gang, out of sight up ahead
+      if ((!this.pre || this.pre.room !== this.room.id || this.pre.wave !== this.waveI) && w.cam && !w.boss && this.room.id !== 'test') {
+        const pre = this.pre = { room: this.room.id, wave: this.waveI, idx: new Set<number>() };
+        const gx = clamp(w.cam[0], 0, this.room.w - VW) + VW * rnd(0.62, 0.76);
+        if (Math.random() < 0.45 && gx - 130 > this.cam.x + VW + 30) {
+          const cand = w.spawns.map((s, i) => ({ s, i })).filter(({ s }) => !ENEMIES[s.type]?.boss && (s.delay || 0) <= 1.5 && s.enter !== 'door').slice(0, 3);
+          if (cand.length >= 2) cand.forEach(({ s, i }, k) => {
+            const x = gx + (k - (cand.length - 1) / 2) * 75 + rnd(-12, 12); if (!this.walkable(x, s.y)) return;
+            const e = this.spawnEnemy(s.type, x, s.y, 'here', this.waveI, s.v || 0); e.set('loiter'); e.face = Math.sign(gx - x) || -1; pre.idx.add(i);
+          });
+        }
+      }
       if (this.heroes.some((h) => !h.out && inR(w.trigger, h.x, h.y))) {
         this.waveLive = true; this.lock = w.cam ? { x: clamp(w.cam[0], 0, this.room.w - VW), y: w.cam[1] < 0 ? -1 : clamp(w.cam[1], 0, this.room.h - VH) } : null;
-        w.spawns.forEach((s) => this.pending.push({ at: s.delay || 0, s, wave: this.waveI }));
+        const pre = this.pre && this.pre.room === this.room.id && this.pre.wave === this.waveI ? this.pre.idx : null;
+        w.spawns.forEach((s, i) => { if (!pre?.has(i)) this.pending.push({ at: s.delay || 0, s: { ...s, enter: this.entryMode(s, w) }, wave: this.waveI }); });
+        this.wakeGang(this.waveI);
         if (w.say) { this.banner = w.say; this.bannerT = 2; }
       }
     }
@@ -2419,7 +2469,7 @@ export class Game {
     let sx = 1, sy = 1, rot = a.lean, piv = 0;
     const hero = a.kind === 'hero' ? a as Hero : null, low = !!hero && hero.hp > 0 && hero.hp < hero.maxHp * 0.25;
     if (st === 'idle' && low) { const b = Math.sin(this.time * 2.2 + a.seedA * 6); sy = 1 + 0.034 * b; sx = 1 - 0.014 * b; rot += a.face * 0.05; }   // hunched over, heaving for breath
-    else if (st === 'idle') { const b = Math.sin(this.time * 3.3 + a.seedA * 6); sy = 1 + 0.016 * b; sx = 1 - 0.008 * b; }
+    else if (st === 'idle' || st === 'loiter') { const b = Math.sin(this.time * 3.3 + a.seedA * 6); sy = 1 + 0.016 * b; sx = 1 - 0.008 * b; }
     // idle personality after a few seconds standing about: Kat bounces on her toes, Brick rolls his shoulders
     if (st === 'idle' && hero && !low && a.idleT > 3) { const u = (a.idleT - 3) % 4.5; if (u < 1.3) { const w = Math.sin(u / 1.3 * Math.PI);
       if (hero.def.id === 'kat') y -= Math.abs(Math.sin(u * Math.PI * 3.1)) * 6 * w;
