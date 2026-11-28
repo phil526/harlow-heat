@@ -24,7 +24,7 @@ export function defineRooms(dims: Record<string, [number, number]>) {
 room({
   id: 'street', name: 'KESSLER AVENUE', bg: 'street', scale: 1.25, w: 2715, h: 905,
   floors: [R(0, 668, 2222, 898)], start: [150, 770],
-  props: [{ type: 'crate', x: 380, y: 720, drop: 'burger' }, { type: 'bin', x: 1010, y: 690, drop: 'soda' }, { type: 'crate', x: 1600, y: 860, drop: 'cash' }, { type: 'drum', x: 2120, y: 700, drop: 'chicken' }],
+  props: [{ type: 'crate', x: 380, y: 720, drop: 'burger' }, { type: 'bin', x: 1010, y: 690, drop: 'soda' }, { type: 'crate', x: 1600, y: 860, drop: 'pipe' }, { type: 'drum', x: 2120, y: 700, drop: 'chicken' }],
   waves: [
     { trigger: R(330, 0, 3000, 2000), cam: [120, 365], spawns: [{ type: 'rivet', x: 0, y: 740, enter: 'right' }, { type: 'rivet', x: 0, y: 820, enter: 'left', delay: 0.8, v: 1 }, { type: 'strobe', x: 0, y: 860, enter: 'right', delay: 2.5 }] },
     { trigger: R(1150, 0, 3000, 2000), cam: [880, 365], spawns: [{ type: 'spoke', x: 0, y: 760, enter: 'right' }, { type: 'rivet', x: 0, y: 840, enter: 'left', delay: 1, v: 2 }, { type: 'strobe', x: 0, y: 700, enter: 'right', delay: 2.5, v: 1 }, { type: 'rivet', x: 0, y: 880, enter: 'right', delay: 4 }] },
@@ -33,7 +33,7 @@ room({
   exits: [
     { r: R(470, 664, 585, 705), to: 'basement', spawn: [180, 640], mode: 'up', arrow: 'up', mark: [527, 585], label: 'PAWN SHOP', always: true, sound: 'door' },
     { r: R(760, 664, 885, 700), to: 'alley', spawn: [110, 1440], mode: 'up', arrow: 'up', mark: [822, 620], label: 'ALLEY', face: 1, afterWave: 0 },
-    { r: R(1085, 664, 1210, 705), to: 'diner', spawn: [150, 700], mode: 'up', arrow: 'up', mark: [1147, 585], label: "DOT'S DINER", face: 1, afterWave: 0 },
+    { r: R(1085, 664, 1210, 705), to: 'diner', spawn: [150, 560], mode: 'up', arrow: 'up', mark: [1147, 585], label: "DOT'S DINER", face: 1, afterWave: 0 },
   ],
 });
 
@@ -56,7 +56,7 @@ room({
 room({
   id: 'basement', name: 'PAWN SHOP BASEMENT', bg: 'basement', scale: 0.75, w: 1254, h: 706,
   floors: [R(30, 482, 1240, 700), R(95, 186, 215, 490, true)], start: [150, 200],
-  props: [{ type: 'crate', x: 1080, y: 520, drop: 'gold' }, { type: 'crate', x: 1160, y: 600, drop: 'cash' }, { type: 'drum', x: 520, y: 500, drop: 'chicken' }, { type: 'bin', x: 760, y: 660, drop: 'cash' }],
+  props: [{ type: 'crate', x: 1080, y: 520, drop: 'gold' }, { type: 'crate', x: 1160, y: 600, drop: 'cash' }, { type: 'drum', x: 520, y: 500, drop: 'chicken' }, { type: 'bin', x: 760, y: 660, drop: 'pipe' }],
   waves: [
     { trigger: R(250, 470, 3000, 2000), cam: [150, 166], say: 'STOLEN GOODS!', spawns: [{ type: 'rivet', x: 0, y: 560, enter: 'right', v: 3 }, { type: 'spoke', x: 0, y: 640, enter: 'right', delay: 0.8, v: 3 }, { type: 'rivet', x: 0, y: 520, enter: 'right', delay: 2.4, v: 1 }] },
   ],
@@ -77,7 +77,7 @@ room({
     R(818, 172, 868, 552, true),       // ladder to the roof
   ],
   start: [110, 1440],
-  props: [{ type: 'bin', x: 340, y: 1395, drop: 'soda' }, { type: 'crate', x: 700, y: 1420, drop: 'burger' }, { type: 'crate', x: 250, y: 904, drop: 'chicken' }, { type: 'drum', x: 420, y: 545, drop: 'cash' }],
+  props: [{ type: 'bin', x: 340, y: 1395, drop: 'soda' }, { type: 'crate', x: 700, y: 1420, drop: 'pipe' }, { type: 'crate', x: 250, y: 904, drop: 'chicken' }, { type: 'drum', x: 420, y: 545, drop: 'cash' }],
   waves: [
     { trigger: R(220, 1340, 1100, 1600), cam: [32, 996], spawns: [{ type: 'rivet', x: 620, y: 1430, enter: 'drop' }, { type: 'strobe', x: 0, y: 1470, enter: 'right', delay: 1.2, v: 1 }, { type: 'rivet', x: 0, y: 1400, enter: 'left', delay: 2.6, v: 2 }] },
     { trigger: R(0, 880, 1024, 925), cam: [32, 538], say: 'WATCH YOUR STEP!', spawns: [{ type: 'spoke', x: 720, y: 904, enter: 'drop', v: 1 }, { type: 'rivet', x: 470, y: 900, enter: 'drop', delay: 1.4, v: 3 }, { type: 'rivet', x: 850, y: 908, enter: 'drop', delay: 3 }] },

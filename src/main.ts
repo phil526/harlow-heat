@@ -20,7 +20,7 @@ addEventListener('resize', resize); resize();
 initTouch(document.getElementById('touch')!);
 
 const FONT = '"Press Start 2P", monospace';
-type Scene = 'loading' | 'title' | 'select' | 'game' | 'help' | 'ride';
+type Scene = 'loading' | 'title' | 'select' | 'game' | 'help' | 'ride' | 'comic';
 let scene: Scene = 'loading'; let loadF = 0; let t = 0;
 let game: Game | null = null; let paused = false; let pauseSel = 0;
 let menuSel = 0; const MENU = ['1 PLAYER', '1 PLAYER + CPU PARTNER', '2 PLAYERS', 'SKIP TO THE RIDE', 'CONTROLS'];
@@ -112,7 +112,7 @@ function updateSelect(devs: Device[]) {
   }
   if (sel.p1ok && sel.p2ok && sel.p2 === sel.p1) sel.p2 = 1 - sel.p1;
   const ready = sel.p1ok && (!two || sel.p2ok);
-  if (ready) startGame();
+  if (ready) { if (ART.comic && !rideOnly) { scene = 'comic'; comicT = 0; sfx.music('title'); } else startGame(); }
 }
 const IDS: ('brick' | 'kat')[] = ['brick', 'kat'];
 function drawSelect() {
@@ -155,6 +155,24 @@ function startGame(given?: { hero: 'brick' | 'kat'; device: string; outfit?: num
   (window as any).__hh.game = game;
 }
 
+// pause menu: big tappable boxes (RESUME / QUIT TO TITLE) for touch screens
+const PAUSE_ITEMS = ['RESUME', 'QUIT TO TITLE'];
+function pauseTap() {
+  if (!tap) return -1; const p = tap; tap = null;
+  for (let i = 0; i < PAUSE_ITEMS.length; i++) { const y = 262 + i * 64; if (Math.abs(p.x - VW / 2) < 190 && p.y > y - 30 && p.y < y + 26) return i; }
+  return -1;
+}
+function drawPause() {
+  g.fillStyle = 'rgba(10,4,25,0.75)'; g.fillRect(0, 0, VW, VH);
+  text('PAUSED', VW / 2, 190, 30, '#ffe14a');
+  PAUSE_ITEMS.forEach((s, i) => {
+    const y = 262 + i * 64, on = pauseSel === i;
+    g.fillStyle = on ? 'rgba(255,225,74,0.22)' : 'rgba(255,255,255,0.08)'; g.fillRect(VW / 2 - 190, y - 30, 380, 52);
+    g.strokeStyle = on ? '#ffe14a' : 'rgba(255,255,255,0.35)'; g.lineWidth = 3; g.strokeRect(VW / 2 - 190, y - 30, 380, 52);
+    text(s, VW / 2, y + 8, 16, on ? '#ffe14a' : '#e8e0ff');
+  });
+  if (touch.active) text('TAP AN OPTION', VW / 2, 420, 10, '#a89cc8');
+}
 function updateGame(devs: Device[], dt: number) {
   const gm = game!;
   // bind pads
@@ -163,6 +181,7 @@ function updateGame(devs: Device[], dt: number) {
   const owner = devs.find((d) => d.pad.startP && gm.heroes.some((h) => h.device === d.id));
   if (owner && !gm.result) { paused = !paused; pauseSel = 0; sfx.play('select'); }
   if (paused) {
+    const ti = pauseTap(); if (ti === 0) { paused = false; sfx.play('confirm'); return; } if (ti === 1) { scene = 'title'; game = null; sfx.play('confirm'); return; }
     for (const d of devs) {
       if (d.pad.upP || d.pad.downP) { pauseSel = 1 - pauseSel; sfx.play('select'); }
       if (d.pad.attackP || d.pad.jumpP) { if (pauseSel === 0) paused = false; else { scene = 'title'; game = null; } sfx.play('confirm'); return; }
@@ -194,7 +213,6 @@ function updateGame(devs: Device[], dt: number) {
   if (gm.result === 'over' && gm.resultT > 5) {
     if (tap || devs.some((d) => d.pad.attackP || d.pad.startP)) { scene = 'title'; game = null; }
   }
-  if (paused && tap) { tap = null; }
 }
 function startRide(players: { hero: 'brick' | 'kat'; device: string; score?: number }[], snap: HTMLCanvasElement | null) {
   ride = new Ride(players); game = null; paused = false; scene = 'ride';
@@ -213,7 +231,7 @@ function updateRide(devs: Device[], dt: number) {
       if (d.pad.upP || d.pad.downP) { pauseSel = 1 - pauseSel; sfx.play('select'); }
       if (d.pad.attackP || d.pad.jumpP) { if (pauseSel === 0) paused = false; else { scene = 'title'; ride = null; sfx.stopMusic(); sfx.engine(0); } sfx.play('confirm'); return; }
     }
-    if (tap) { paused = false; tap = null; }
+    const ti = pauseTap(); if (ti === 0) { paused = false; sfx.play('confirm'); } if (ti === 1) { scene = 'title'; ride = null; sfx.stopMusic(); sfx.engine(0); sfx.play('confirm'); }
     return;
   }
   const pads: Record<string, any> = {}; for (const d of devs) pads[d.id] = d.pad;
@@ -224,11 +242,7 @@ function updateRide(devs: Device[], dt: number) {
 function drawRide() {
   const r = ride!; r.draw(g);
   if (trans) { g.globalAlpha = Math.max(0, 1 - trans.t / 1.2); g.drawImage(trans.img, 0, 0, VW, VH); g.globalAlpha = 1; }
-  if (paused) {
-    g.fillStyle = 'rgba(10,4,25,0.7)'; g.fillRect(0, 0, VW, VH);
-    text('PAUSED', VW / 2, 200, 30, '#ffe14a');
-    ['RESUME', 'QUIT TO TITLE'].forEach((s, i) => text((pauseSel === i ? '> ' : '  ') + s, VW / 2, 270 + i * 40, 16, pauseSel === i ? '#ffe14a' : '#e8e0ff'));
-  }
+  if (paused) drawPause();
 }
 function drawHUD(gm: Game) {
   // top bar
@@ -280,13 +294,49 @@ function drawHUD(gm: Game) {
     text('GAME OVER', VW / 2, VH / 2, 36, '#ff4a5a');
     if (gm.resultT > 5) text('PRESS ATTACK', VW / 2, VH / 2 + 60, 12, '#ffe14a');
   }
-  if (paused) {
-    g.fillStyle = 'rgba(10,4,25,0.7)'; g.fillRect(0, 0, VW, VH);
-    text('PAUSED', VW / 2, 200, 30, '#ffe14a');
-    ['RESUME', 'QUIT TO TITLE'].forEach((s, i) => text((pauseSel === i ? '> ' : '  ') + s, VW / 2, 270 + i * 40, 16, pauseSel === i ? '#ffe14a' : '#e8e0ff'));
-  }
+  if (paused) drawPause();
   // fade
   if (gm.fade > 0) { g.fillStyle = `rgba(0,0,0,${gm.fade})`; g.fillRect(0, 0, VW, VH); }
+}
+
+// ---------------- comic-panel story intro (skippable) ----------------
+let comicT = 0;
+const PANELS: { cap: string; bub?: [string, number, number] }[] = [
+  { cap: 'HARLOW CITY, 1987. AFTER DARK, THE GANGS RUN THE SOUTHSIDE.' },
+  { cap: 'VICTOR CRANE WANTS THE WHOLE BLOCK. HE IS PAYING THE GANGS TO CLEAR IT.', bub: ['BURN IT ALL DOWN.', 0.62, 0.3] },
+  { cap: "TONIGHT THEY HIT DOT'S DINER.", bub: ['SOMEBODY HELP!', 0.66, 0.34] },
+  { cap: 'BUT DOT HAS FRIENDS.', bub: ["NOBODY TOUCHES DOT'S!", 0.3, 0.22] },
+];
+const PANEL_T = 3.6;
+function updateComic(devs: Device[], dt: number) {
+  comicT += dt;
+  const skip = comicT > 0.6 && (tap || devs.some((d) => d.pad.attackP || d.pad.startP || d.pad.jumpP));
+  if (skip && comicT < PANELS.length * PANEL_T - 0.4) { comicT = Math.ceil(comicT / PANEL_T) * PANEL_T; sfx.play('select'); }
+  if (comicT >= PANELS.length * PANEL_T) startGame();
+}
+function wrap(s: string, max: number) { const out: string[] = []; let line = ''; for (const w of s.split(' ')) { if ((line + ' ' + w).trim().length > max) { out.push(line); line = w; } else line = (line + ' ' + w).trim(); } if (line) out.push(line); return out; }
+function drawComic() {
+  const img = ART.comic!; g.fillStyle = '#000'; g.fillRect(0, 0, VW, VH);
+  const i = Math.min(PANELS.length - 1, Math.floor(comicT / PANEL_T)), u = (comicT - i * PANEL_T) / PANEL_T;
+  const pw = img.width / 2, ph = img.height / 2, sx = (i % 2) * pw, sy = Math.floor(i / 2) * ph;
+  // slow push-in on the current panel
+  const z = 1 + u * 0.08, cw = pw / z, ch = ph / z, cx = sx + (pw - cw) * 0.5, cy = sy + (ph - ch) * 0.5;
+  const sc = Math.max(VW / cw, VH / ch);
+  g.globalAlpha = Math.min(1, (comicT - i * PANEL_T) * 3);
+  g.drawImage(img, cx, cy, cw, ch, (VW - cw * sc) / 2, (VH - ch * sc) / 2, cw * sc, ch * sc);
+  g.globalAlpha = 1;
+  const P = PANELS[i];
+  const lines = wrap(P.cap, 34); g.fillStyle = '#ffe14a'; g.fillRect(18, 18, 560, 22 + lines.length * 22); g.strokeStyle = '#1a0d2a'; g.lineWidth = 4; g.strokeRect(18, 18, 560, 22 + lines.length * 22);
+  lines.forEach((l, k) => text(l, 34, 44 + k * 22, 12, '#1a0d2a', 'left', ''));
+  if (P.bub && u > 0.3) {
+    const [bt, bx, by] = P.bub; const w = bt.length * 13 + 36, x = VW * bx - w / 2, y = VH * by;
+    g.fillStyle = '#fff'; g.strokeStyle = '#1a0d2a'; g.lineWidth = 4;
+    g.beginPath(); g.ellipse(x + w / 2, y, w / 2, 30, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.beginPath(); g.moveTo(x + w * 0.45, y + 24); g.lineTo(x + w * 0.5, y + 58); g.lineTo(x + w * 0.6, y + 24); g.fill(); g.stroke();
+    g.fillStyle = '#fff'; g.fillRect(x + w * 0.45 + 3, y + 18, w * 0.15 - 4, 10);
+    text(bt, x + w / 2, y + 6, 13, '#1a0d2a', 'center', '');
+  }
+  if (comicT > 0.6) text('ATTACK: NEXT', VW - 16, VH - 14, 9, '#fff', 'right');
 }
 
 // ---------------- loop ----------------
@@ -302,6 +352,7 @@ function frame(now: number) {
     text('HARLOW HEAT', VW / 2, VH / 2 - 20, 28, '#ff7a20'); bar(VW / 2 - 200, VH / 2 + 10, 400, 10, loadF, '#ffe14a', '#2a1840');
   } else if (scene === 'title') { updateTitle(devs); if (scene === 'title') drawTitle(); }
   else if (scene === 'help') { updateHelp(devs); drawHelp(); }
+  else if (scene === 'comic') { updateComic(devs, dt); if (scene === 'comic') drawComic(); }
   else if (scene === 'select') { updateSelect(devs); if (scene === 'select') drawSelect(); }
   else if (scene === 'game' && game) {
     updateGame(devs, dt);

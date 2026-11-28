@@ -115,6 +115,7 @@ export class Game {
     this.heroes.forEach((h, i) => {
       h.x = sx + (i === 0 ? 0 : (exit && exit.spawnDX ? exit.spawnDX : -60)); h.y = sy + (i === 0 ? 0 : 16); h.z = 0; h.vx = h.vy = h.vz = 0;
       if (!this.walkable(h.x, h.y)) { h.x = sx; h.y = sy; }
+      this.snapToFloor(h);
       if (h.held) { h.held = null; }
       h.grabbedBy = null; h.team = null;
       if (h.state !== 'dead' && !h.out) h.set('idle');
@@ -139,6 +140,13 @@ export class Game {
     return { x: clamp(x, 0, this.room.w - VW), y: clamp(y, 0, this.room.h - VH) };
   }
   rectsAt(x: number, y: number) { return this.room.floors.filter((r) => inR(r, x, y)); }
+  /** if an actor ends up off every floor (bad spawn, knocked through a gap), put it on the nearest walkable floor */
+  snapToFloor(a: Actor) {
+    if (this.walkable(a.x, a.y)) return;
+    let best: [number, number] | null = null, bd = Infinity;
+    for (const r of this.room.floors) { if (r.ladder) continue; const x = clamp(a.x, r.x0 + 4, r.x1 - 4), y = clamp(a.y, r.y0 + 4, r.y1 - 4); const d = Math.hypot(x - a.x, y - a.y); if (d < bd) { bd = d; best = [x, y]; } }
+    if (best) { a.x = best[0]; a.y = best[1]; }
+  }
   walkable(x: number, y: number) { return this.room.floors.some((r) => inR(r, x, y)); }
   onLadder(a: Actor) { const rs = this.rectsAt(a.x, a.y); return rs.length > 0 && rs.every((r) => r.ladder); }
   tryMove(a: Actor, dx: number, dy: number, free = false) {
@@ -266,6 +274,7 @@ export class Game {
     if (h.chainT > 0) h.chainT -= dt;
     if (h.hurtWindow > 0) h.hurtWindow -= dt; else h.hurtCount = 0;
     if (h.out) { if (h.continueT > 0) { h.continueT -= dt; } return; }
+    if (h.z === 0 && (h.state === 'idle' || h.state === 'walk')) this.snapToFloor(h);
     const st = h.state;
     if (st === 'respawn') {
       h.vz -= GRAV * 0.6 * dt; h.z += h.vz * dt; h.frame = d.fr.jump;

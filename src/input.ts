@@ -33,22 +33,33 @@ const KB_B: () => Raw = () => ({
 // ---- touch ----
 export const touch = { active: false, x: 0, y: 0, attack: false, jump: false, special: false, start: false, dash: false };
 export function initTouch(root: HTMLElement) {
+  const zone = root.querySelector('.zone') as HTMLElement;
   const stick = root.querySelector('.stick') as HTMLElement;
   const knob = root.querySelector('.knob') as HTMLElement;
-  let stickId = -1;
+  let stickId = -1, ox = 0, oy = 0;
+  const R = 62;                       // stick radius in CSS px
   const show = () => { if (!touch.active) { touch.active = true; root.hidden = false; } };
   addEventListener('touchstart', show, { passive: true });
+  // floating stick: it appears under the thumb wherever it lands on the left of the screen,
+  // reads as true analogue with a small radial dead zone, reaches full speed well before the rim,
+  // and drags its centre along when the thumb goes past the rim so turning round is instant
   const setStick = (t: Touch) => {
-    const r = stick.getBoundingClientRect();
-    const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
-    let dx = (t.clientX - cx) / (r.width / 2), dy = (t.clientY - cy) / (r.height / 2);
-    const m = Math.hypot(dx, dy); if (m > 1) { dx /= m; dy /= m; }
-    touch.x = Math.abs(dx) > 0.3 ? dx : 0; touch.y = Math.abs(dy) > 0.3 ? dy : 0;
-    knob.style.transform = `translate(${dx * 38}px, ${dy * 38}px)`;
+    let dx = t.clientX - ox, dy = t.clientY - oy;
+    const d = Math.hypot(dx, dy);
+    if (d > R) { ox = t.clientX - dx / d * R; oy = t.clientY - dy / d * R; dx = dx / d * R; dy = dy / d * R; placeStick(); }
+    const m = Math.hypot(dx, dy) / R, dead = 0.14;
+    if (m < dead) { touch.x = touch.y = 0; }
+    else { const k = Math.min(1, (m - dead) / 0.5) / m; touch.x = (dx / R) * k; touch.y = (dy / R) * k; }
+    knob.style.transform = `translate(${dx * 0.62}px, ${dy * 0.62}px)`;
   };
-  stick.addEventListener('touchstart', (e) => { e.preventDefault(); const t = e.changedTouches[0]; stickId = t.identifier; setStick(t); }, { passive: false });
+  const placeStick = () => { const r = stick.getBoundingClientRect(); stick.style.left = (ox - r.width / 2) + 'px'; stick.style.top = (oy - r.height / 2) + 'px'; stick.style.bottom = 'auto'; };
+  zone.addEventListener('touchstart', (e) => {
+    e.preventDefault(); if (stickId >= 0) return;
+    const t = e.changedTouches[0]; stickId = t.identifier; ox = t.clientX; oy = t.clientY;
+    placeStick(); stick.style.opacity = '1'; setStick(t);
+  }, { passive: false });
   addEventListener('touchmove', (e) => { for (const t of Array.from(e.changedTouches)) if (t.identifier === stickId) setStick(t); }, { passive: true });
-  const endStick = (e: TouchEvent) => { for (const t of Array.from(e.changedTouches)) if (t.identifier === stickId) { stickId = -1; touch.x = touch.y = 0; knob.style.transform = ''; } };
+  const endStick = (e: TouchEvent) => { for (const t of Array.from(e.changedTouches)) if (t.identifier === stickId) { stickId = -1; touch.x = touch.y = 0; knob.style.transform = ''; stick.style.left = ''; stick.style.top = ''; stick.style.bottom = ''; stick.style.opacity = ''; } };
   addEventListener('touchend', endStick); addEventListener('touchcancel', endStick);
   root.querySelectorAll<HTMLElement>('[data-btn]').forEach((b) => {
     const k = b.dataset.btn as 'attack' | 'jump' | 'special' | 'start' | 'dash';
@@ -63,9 +74,10 @@ export function initTouch(root: HTMLElement) {
 function padRaw(gp: Gamepad): Raw {
   const b = (i: number) => !!gp.buttons[i]?.pressed;
   let x = gp.axes[0] || 0, y = gp.axes[1] || 0;
-  if (Math.abs(x) < 0.35) x = 0; if (Math.abs(y) < 0.35) y = 0;
+  const m = Math.hypot(x, y), dead = 0.18;
+  if (m < dead) { x = y = 0; } else { const k = Math.min(1, (m - dead) / 0.55) / m; x *= k; y *= k; }
   if (b(14)) x = -1; if (b(15)) x = 1; if (b(12)) y = -1; if (b(13)) y = 1;
-  return { x: Math.sign(x) * Math.min(1, Math.abs(x) * 1.3), y: Math.sign(y) * Math.min(1, Math.abs(y) * 1.3),
+  return { x, y,
     attack: b(2) || b(3), jump: b(0), special: b(1) || b(5) || b(7), dash: b(4) || b(6) || b(10), start: b(9) };
 }
 
