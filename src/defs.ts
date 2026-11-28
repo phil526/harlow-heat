@@ -52,6 +52,7 @@ export interface EnemyDef {
   fr: { idle: number; walk: number[]; hurt: number; down: number };
   attacks: EnemyAttack[]; boss?: boolean; armour?: number; skates?: boolean; aggression: number;
   block?: number; drops?: string; voice?: string; spin?: boolean;
+  fall?: number[]; // bosses: falling over backwards (stagger, tip, airborne, slam, flat) when the frames are loaded
   rage?: EnemyAttack[]; title?: string; // phase-2 moves once a boss drops under half health; VS card subtitle
 }
 
@@ -107,7 +108,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
   mama: {
     id: 'mama', name: 'MAMA RUST', gang: 'RUST DOGS', hp: 170, speed: 112, speedY: 74, score: 3000, height: 228, aggression: 0.75, boss: true, armour: 22, block: 0.2, voice: 'v',
     title: 'LEADER OF THE RUST DOGS',
-    fr: { idle: 0, walk: [1, 2], hurt: 6, down: 7 },
+    fr: { idle: 0, walk: [1, 2], hurt: 6, down: 7 }, fall: [19, 20, 21, 22, 23],
     attacks: [
       { kind: 'melee', wind: 0.55, strike: 0.26, recover: 0.6, reach: 240, dmg: 13, kd: true, frWind: 3, frStrike: 4, weight: 3 },
       { kind: 'smash', wind: 0.6, strike: 0.3, recover: 0.7, reach: 170, dmg: 15, kd: true, frWind: 3, frStrike: 5, weight: 2 },
@@ -124,7 +125,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
   },
   bulkhead: {
     id: 'bulkhead', name: 'BULKHEAD', gang: 'RUST DOGS', hp: 220, speed: 105, speedY: 70, score: 5000, height: 245, aggression: 0.8, boss: true, armour: 28,
-    fr: { idle: 0, walk: [1, 2], hurt: 6, down: 7 },
+    fr: { idle: 0, walk: [1, 2], hurt: 6, down: 7 }, fall: [16, 17, 18, 19, 20],
     attacks: [
       { kind: 'smash', wind: 0.6, strike: 0.3, recover: 0.7, reach: 150, dmg: 16, kd: true, frWind: 3, frStrike: 4, weight: 3 },
       { kind: 'dash', wind: 0.7, strike: 0.9, recover: 1.1, reach: 600, dmg: 14, kd: true, frWind: 0, frStrike: 5, dashSpeed: 560, weight: 1 },

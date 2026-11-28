@@ -1426,18 +1426,26 @@ export class Game {
     if (e.holdHero) this.releaseHold(e, false);
     e.set('bossdie'); e.atk = null; e.vx = dir * 90; e.kneeDone = false; this.hazards = [];
   }
+  // a boss's falling-over frames, if her sheet has them
+  fallF(e: Enemy) { const F = e.def.fall; return F && e.atlas && e.atlas.frames.length > F[4] ? F : null; }
   updateBossDie(e: Enemy, dt: number) {
     if (e.z > 0) { e.vz -= GRAV * dt; e.z = Math.max(0, e.z + e.vz * dt); }
-    const T = e.t, d = e.def;
+    const T = e.t, d = e.def, F = this.fallF(e);
     if (T < 0.9) {
       // staggering back, a heavy step at a time
-      e.frame = e.ex ? EX.hurtLow : d.fr.hurt; this.tryMove(e, e.vx * dt, 0); e.vx *= Math.exp(-2.5 * dt);
+      e.frame = F ? F[0] : e.ex ? EX.hurtLow : d.fr.hurt; this.tryMove(e, e.vx * dt, 0); e.vx *= Math.exp(-2.5 * dt);
       if (Math.floor(T / 0.3) !== Math.floor((T - dt) / 0.3)) { sfx.play('thud'); this.dust(e.x, e.y, 2); }
+    } else if (F) {
+      // toppling over backwards: tipping, off the ground, then the back hits the floor and the boots bounce up
+      const k = T - 0.9; e.frame = k < 0.32 ? F[1] : k < 0.48 ? F[2] : F[3]; this.tryMove(e, -e.face * (k < 0.48 ? 150 : 20) * dt, 0);
+      if (k >= 0.48 && k - dt < 0.48) { this.dust(e.x, e.y, 18); this.quake = Math.max(this.quake, 15); sfx.play('slam'); sfx.play('drum'); this.fx.push({ kind: 'crack', x: e.x, y: e.y, z: 0, vx: 0, vy: 0, vz: 0, t: 0, life: 6, s: 1.6, rot: Math.random() * 1000 }); }
+      if (k >= 0.95) { e.set('down'); e.t = 0; e.invuln = 9; e.frame = F[4]; this.gangFlee(e); this.victorySpot(); }
     } else if (T < 1.85) {
       // down on one knee, reaching out
       e.frame = e.ex ? EX.knee : d.fr.hurt;
       if (!e.kneeDone) { e.kneeDone = true; sfx.play('thud'); this.quake = Math.max(this.quake, 5); this.dust(e.x, e.y, 5); }
-    } else if (T < 2.2) e.frame = d.fr.hurt;   // toppling over
+    }
+    else if (T < 2.2) e.frame = d.fr.hurt;   // toppling over
     else {
       // flat on the floor: dust, a big shake, and the rest of the gang legs it
       e.set('down'); e.t = 0; e.invuln = 9; e.frame = d.fr.down;
@@ -1543,7 +1551,7 @@ export class Game {
     }
     if (st === 'fall' || st === 'thrown') {
       this.checkBreak(e);
-      e.frame = e.ex ? EX.tumble : d.fr.hurt; e.vz -= GRAV * dt; e.z += e.vz * dt;
+      { const F = this.fallF(e); e.frame = F ? (e.vz > 120 ? F[1] : F[2]) : e.ex ? EX.tumble : d.fr.hurt; } e.vz -= GRAV * dt; e.z += e.vz * dt;
       // knocked flying into a crate / bin / drum smashes it
       if (st === 'fall' && Math.abs(e.vx) > 150) for (const pr of this.props) if (!pr.gone && Math.abs(pr.x - e.x) < 46 && Math.abs(pr.y - e.y) < 26) { this.hitProp(pr, e.lastHitBy, 3); this.spark(pr.x, pr.y, 40, 1.2); e.vx *= 0.45; this.quake = Math.max(this.quake, 5); }
       const edge = !!this.lock && ((e.vx < 0 && e.x < this.lockX() + 24) || (e.vx > 0 && e.x > this.lockX() + VW - 24));
@@ -1574,12 +1582,12 @@ export class Game {
       return;
     }
     if (st === 'bounce') {
-      e.frame = e.ex ? EX.bounce : d.fr.down; e.vz -= GRAV * dt; e.z += e.vz * dt; this.tryMove(e, e.vx * dt, 0);
+      { const F = this.fallF(e); e.frame = F ? F[3] : e.ex ? EX.bounce : d.fr.down; } e.vz -= GRAV * dt; e.z += e.vz * dt; this.tryMove(e, e.vx * dt, 0);
       if (e.z <= 0) { e.z = 0; e.vz = 0; e.set('down'); this.puff(e.x, e.y, 1.2); }
       return;
     }
     if (st === 'down') {
-      e.frame = d.fr.down; this.slide(e, dt, 4.5);
+      { const F = this.fallF(e); e.frame = F ? F[4] : d.fr.down; } this.slide(e, dt, 4.5);
       if (e.hp <= 0) { if (e.t > 1.4) { e.gone = true; } if (e.t > 0.2 && !e.invuln) { e.invuln = 9; } return; }
       if (e.t > (d.boss ? 0.6 : 0.75)) { e.set('getup'); }
       return;
@@ -2496,7 +2504,7 @@ export class Game {
     if (a.squash > 0) { const k = a.squash / 0.16; sx *= 1 + 0.12 * k; sy *= 1 - 0.1 * k; }
     if (a.turnT > 0) sx *= 1 - 0.5 * (a.turnT / 0.09);   // turning round: a quick pinch rather than an instant flip
     if (a.snap > 0 && st === 'hurt') { const k = a.snap / 0.18; rot += -a.face * 0.2 * k * k; piv = a.height * 0.45; }
-    if (st === 'fall') { rot = -a.face * Math.min(1, a.t * 4) * (a.hx || a.ex ? 0.5 : 0.35); piv = a.height * 0.45; if (a.t < a.spinFall) sx *= Math.cos(a.t / a.spinFall * Math.PI * 2); else a.spinFall = 0; }
+    if (st === 'fall') { rot = a.kind === 'enemy' && this.fallF(a as Enemy) ? 0 : -a.face * Math.min(1, a.t * 4) * (a.hx || a.ex ? 0.5 : 0.35); piv = a.height * 0.45; if (a.t < a.spinFall) sx *= Math.cos(a.t / a.spinFall * Math.PI * 2); else a.spinFall = 0; }
     if (st === 'thrown') { rot = -a.face * a.t * 12; piv = a.height * 0.4; }
     if (st === 'scissor' && a.t > 0.16 && a.t < 0.46) { rot = a.face * (a.t - 0.16) / 0.3 * Math.PI * 2; piv = a.height * 0.45; }
     if (st === 'suplex' && a.t > 0.2) { rot = -a.face * Math.min(0.45, (a.t - 0.2) * 2.4); piv = a.height * 0.2; }
@@ -2510,7 +2518,7 @@ export class Game {
     if (st === 'run' && a.kind === 'hero') { const h4 = (a as Hero).h4 && !(a as Hero).weapon; if (!h4) { rot += a.face * 0.1; piv = 0; } y -= Math.abs(Math.sin(a.walkD / ((a as Hero).def.id === 'kat' ? 357 : 282) * 8 * Math.PI / 2)) * (h4 ? 2 : 5); }
     if (st === 'walk' && a.kind === 'hero') y -= Math.abs(Math.sin(a.walkD / ((a as Hero).def.id === 'kat' ? 210 : 176) * 8 * Math.PI / 2)) * 2.5;
     if (st === 'intro' && this.intro && this.intro.boss === a && this.intro.landed && (a as Enemy).def.id === 'bulkhead') { const L = this.intro.t - this.intro.landT; if (L > 0.7 && L < 1.45) { rot = (L < 1.05 ? 1 : -1) * a.face * 0.09 * Math.sin(Math.min(1, ((L - 0.7) % 0.35) / 0.12) * Math.PI / 2); piv = a.height * 0.75; } }
-    if (st === 'bossdie') { const T = a.t; if (T < 0.9) { rot = -a.face * 0.1 * Math.sin(T * 10); piv = a.height * 0.05; } else if (T < 1.85) rot = a.face * 0.14; else { rot = -a.face * Math.min(1.45, (T - 1.85) / 0.35 * 1.45); piv = 0; } }
+    if (st === 'bossdie') { const T = a.t, F = a.kind === 'enemy' && this.fallF(a as Enemy); if (T < 0.9) { rot = -a.face * 0.1 * Math.sin(T * 10); piv = a.height * 0.05; } else if (F) rot = 0; else if (T < 1.85) rot = a.face * 0.14; else { rot = -a.face * Math.min(1.45, (T - 1.85) / 0.35 * 1.45); piv = 0; } }
     if (st === 'dizzy') { x += Math.sin(a.t * 5.5) * 7; rot = Math.sin(a.t * 5.5 + 1) * 0.07; piv = 2; }
     if (st === 'wind' && a.kind === 'enemy') x += Math.sin(a.t * 70) * 1.6; // shaking with effort
     if (st === 'attack' && a.kind === 'hero') { const h = a as Hero; const hit = h.def.combo[h.step]; if (a.t >= hit.at && a.t < hit.dur * 0.7) x += a.face * 6; }
@@ -2675,6 +2683,22 @@ export class Game {
     const moving = !I.landed ? Math.max(0, 1 - Math.min(1, (t - 0.1) / 2.0)) : I.t - I.landT > 0.6 ? 0.8 : 0, tilt = -0.1 * moving;
     g.save();
     const HS = 1.25, rot = (px: number, py: number): [number, number] => [x + HS * (px * Math.cos(tilt) - py * Math.sin(tilt)), y + HS * (px * Math.sin(tilt) + py * Math.cos(tilt))];
+    const A = ART.atlas.heli;
+    if (A) {
+      // the black federal helicopter, drawn in the game's art; the code adds the spinning blades and the lights
+      const f = A.frames[0], ox = -18 * HS - 234.2, oy = -43 * HS - 126.4 + 34; // placed so the winch hook sits where the chain starts
+      g.save(); g.translate(x, y); g.rotate(tilt);
+      g.drawImage(A.img, f[0], f[1], f[2], f[3], ox, oy, f[2], f[3]);
+      const tx = ox + 539.9, ty = oy + 27.7, ta = t * 50; g.strokeStyle = 'rgba(8,8,12,0.8)'; g.lineWidth = 4; g.lineCap = 'round';
+      for (let i = 0; i < 2; i++) { const a = ta + i * Math.PI / 2, c = Math.cos(a) * 30, sn = Math.sin(a) * 30; g.beginPath(); g.moveTo(tx - c, ty - sn); g.lineTo(tx + c, ty + sn); g.stroke(); }
+      if (Math.floor(t * 3) % 2 === 0) { g.fillStyle = '#ff3a2a'; g.fillRect(ox + 300, oy + 44, 6, 4); }
+      if (Math.floor(t * 5) % 5 === 0) { g.fillStyle = '#ffffff'; g.fillRect(tx - 3, ty - 12, 6, 4); }
+      const mx = ox + 215.9, my = oy + 9, R = 375;
+      g.fillStyle = 'rgba(14,14,22,0.28)'; g.beginPath(); g.ellipse(mx, my, R, 11, 0, 0, Math.PI * 2); g.fill();
+      const ra = t * 38;
+      for (let i = 0; i < 4; i++) { const c = Math.cos(ra + i * Math.PI / 2); g.fillStyle = 'rgba(4,4,8,0.85)'; g.fillRect(mx + Math.min(0, c * R), my - 3, Math.abs(c * R), 6); }
+      g.restore();
+    } else {
     g.save(); g.translate(x, y); g.rotate(tilt); g.scale(HS, HS);
     // an unmarked black government helicopter: gloss black, smoked glass, a thin grey pinstripe, no markings
     const ink = '#030305', rim = '#56607a', stripe = '#8a94a6';
@@ -2759,8 +2783,9 @@ export class Game {
     const ra = t * 38;
     for (let i = 0; i < 4; i++) { const c = Math.cos(ra + i * Math.PI / 2); g.fillStyle = 'rgba(4,4,8,0.85)'; g.fillRect(-4 + Math.min(0, c * 300), -97, Math.abs(c * 300), 5); }
     g.restore();
+    }
     // the chain from the winch: to her hands while she slides, then swinging free until it is gone
-    const [wx, wy] = rot(-18, -43);
+    const [wx, wy] = rot(-18, ART.atlas.heli ? -43 + 34 / HS : -43); // the new helicopter sits a little lower, with its hook in the door
     if (!I.landed && b.z < 2000) {
       const hx = b.x - cx - b.face * (b.ex ? 47 : -18), hy = b.y - b.z - cy - (b.ex ? 194 : b.height * 0.9);
       this.chainLinks(g, wx, wy, hx, hy);

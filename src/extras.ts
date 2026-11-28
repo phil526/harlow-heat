@@ -37,6 +37,8 @@ import spoke_tP from '../assets/sprites/spoke_t.png';
 import spoke_tJ from '../assets/sprites/spoke_t.json';
 import bulkhead_xP from '../assets/sprites/bulkhead_x.png';
 import bulkhead_xJ from '../assets/sprites/bulkhead_x.json';
+import bulkhead_fP from '../assets/sprites/bulkhead_f.png';
+import bulkhead_fJ from '../assets/sprites/bulkhead_f.json';
 import vixieP from '../assets/sprites/vixie.png';
 import vixieJ from '../assets/sprites/vixie.json';
 import vixie_xP from '../assets/sprites/vixie_x.png';
@@ -53,8 +55,14 @@ import mamaP from '../assets/sprites/mama.png';
 import mamaJ from '../assets/sprites/mama.json';
 import mama_xP from '../assets/sprites/mama_x.png';
 import mama_xJ from '../assets/sprites/mama_x.json';
+import mama_fP from '../assets/sprites/mama_f.png';
+import mama_fJ from '../assets/sprites/mama_f.json';
 import weaponsP from '../assets/sprites/weapons.png';
 import weaponsJ from '../assets/sprites/weapons.json';
+import dotP from '../assets/sprites/dot.png';
+import dotJ from '../assets/sprites/dot.json';
+import heliP from '../assets/sprites/heli.png';
+import heliJ from '../assets/sprites/heli.json';
 import comicJ from '../assets/ui/comic.jpg';
 import comic2J from '../assets/ui/comic2.jpg';
 import comic3J from '../assets/ui/comic3.jpg';
@@ -64,12 +72,14 @@ export const EXTRAS: Record<string, [string, any][]> = {
   rivet: [[rivet_xP, rivet_xJ], [rivet_tP, rivet_tJ]],
   strobe: [[strobe_xP, strobe_xJ], [strobe_tP, strobe_tJ]],
   spoke: [[spoke_xP, spoke_xJ], [spoke_tP, spoke_tJ]],
-  bulkhead: [[bulkhead_xP, bulkhead_xJ]],
+  bulkhead: [[bulkhead_xP, bulkhead_xJ], [bulkhead_fP, bulkhead_fJ]],
   vixie: [[vixieP, vixieJ], [vixie_xP, vixie_xJ]],
   static: [[staticP, staticJ], [static_xP, static_xJ]],
   grease: [[greaseP, greaseJ], [grease_xP, grease_xJ]],
-  mama: [[mamaP, mamaJ], [mama_xP, mama_xJ]],
+  mama: [[mamaP, mamaJ], [mama_xP, mama_xJ], [mama_fP, mama_fJ]],
   weapons: [[weaponsP, weaponsJ]],
+  dot: [[dotP, dotJ]],
+  heli: [[heliP, heliJ]],
 };
 export const COMIC: string | null = comicJ;
 export const PAGES: Record<string, string> = {comic2: comic2J, comic3: comic3J};

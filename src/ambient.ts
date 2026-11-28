@@ -2,6 +2,8 @@
 // Coordinates are world pixels for each room (see stage.ts).
 import type { Game, Enemy } from './game';
 import * as sfx from './audio';
+import { ART } from './assets';
+import { drawFrameX } from './sprites';
 
 type Glow = { x: number; y: number; r: number; c: string; f?: 'neon' | 'fire' | 'lamp' | 'tv' | 'juke'; w?: number; h?: number };
 interface Cfg { rain?: boolean; glows: Glow[]; steam?: [number, number, number][]; birds?: [number, number][]; projector?: boolean; motes?: boolean; windows?: number[][]; trash?: number; cat?: boolean; cars?: boolean; train?: boolean; phone?: boolean; dot?: boolean; film?: boolean; crowd?: boolean }
@@ -359,10 +361,21 @@ export class Ambient {
       const d = this.dot, x = 1094 - cx, top = 300 - cy; let rise = 1;
       if (d.pose === 'duck') rise = Math.max(0, 1 - d.t * 6); else if (d.pose === 'peek') rise = Math.min(0.35, d.t * 3); else rise = Math.min(1, (d.pose === 'throw' ? d.t * 8 : 1));
       if (rise > 0.01 && x > -60 && x < 1020) {
-        const [img, ox] = dotSprite(d.pose === 'throw' || (d.pose === 'cheer' && Math.floor(this.t * 6) % 2 === 0)), S = 5, H = 24 * S;
-        g.save(); g.beginPath(); g.rect(x - 80, top - 200, 160, 200); g.clip(); g.imageSmoothingEnabled = false;
-        g.drawImage(img, ox, 0, 20, 24, x - 10 * S, top - rise * (H - 18), 20 * S, H);
-        g.restore();
+        const a = ART.atlas.dot;
+        if (a) {
+          // Dot, drawn in the game's own art: idle at the counter, a wipe with her cloth now and then, the plate wind-up, a fist up for a knockout, a peek over the top
+          const f = d.pose === 'peek' ? 4 : d.pose === 'throw' ? 2 : d.pose === 'cheer' ? 3 : Math.floor(this.t / 2.6) % 3 === 2 ? 1 : 0;
+          const tg = d.pose === 'throw' ? game.enemies.find((e) => game.hittable(e) && !e.def.boss) : null, face = (tg ? tg.x : game.heroes[0]?.x ?? 1200) < 1094;
+          const hgt = a.frames[f][5], bob = d.pose === 'cheer' ? Math.abs(Math.sin(this.t * 9)) * 4 : 0;
+          g.save(); g.beginPath(); g.rect(x - 130, top - 260, 260, 260 + 12); g.clip();
+          drawFrameX(g, a, f, x, top + 12 + (1 - (d.pose === 'peek' ? Math.min(1, d.t * 4) : rise)) * hgt - bob, face, 1, 1, 0);
+          g.restore();
+        } else {
+          const [img, ox] = dotSprite(d.pose === 'throw' || (d.pose === 'cheer' && Math.floor(this.t * 6) % 2 === 0)), S = 5, H = 24 * S;
+          g.save(); g.beginPath(); g.rect(x - 80, top - 200, 160, 200); g.clip(); g.imageSmoothingEnabled = false;
+          g.drawImage(img, ox, 0, 20, 24, x - 10 * S, top - rise * (H - 18), 20 * S, H);
+          g.restore();
+        }
       }
     }
   }
