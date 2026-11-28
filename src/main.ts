@@ -64,12 +64,12 @@ function anyPressed(devs: Device[], k: 'attackP' | 'startP' | 'jumpP') { return 
 // ---------------- scenes ----------------
 function updateTitle(devs: Device[]) {
   sfx.music('title');
-  if (tap) { const i = Math.round((tap.y - MY0) / MDY); tap = null; if (i >= 0 && i < MENU.length) { menuSel = i; if (i >= 5) { openMenu(i); return; } if (i === 2 && touch.active) { menuSel = 1; } rideOnly = menuSel === 3; testStage = menuSel === 4; mode = rideOnly || testStage ? (testStage ? 0 : 1) : menuSel; sel = { p1dev: touch.active ? 'touch' : 'kbA', p1: 0, p2dev: '', p2: 1, p1ok: false, p2ok: false, o1: 0, o2: 0 }; scene = 'select'; sfx.play('confirm'); return; } }
+  if (tap) { const i = Math.round((tap.y - MY0) / MDY); tap = null; if (i >= 0 && i < MENU.length) { menuSel = i; if (i >= 5) { openMenu(i); return; } if (i === 2 && touch.active) { menuSel = 1; } rideOnly = menuSel === 3; testStage = menuSel === 4; mode = rideOnly || testStage ? (testStage ? 0 : 1) : menuSel; sel = { p1dev: touch.active ? 'touch' : 'kbA', p1: 0, p2dev: '', p2: 1, p1ok: false, p2ok: false, o1: 0, o2: 0 }; scene = 'select'; sfx.play('menuOk'); return; } }
   for (const d of devs) {
-    if (d.pad.upP) { menuSel = (menuSel + MENU.length - 1) % MENU.length; sfx.play('select'); }
-    if (d.pad.downP) { menuSel = (menuSel + 1) % MENU.length; sfx.play('select'); }
+    if (d.pad.upP) { menuSel = (menuSel + MENU.length - 1) % MENU.length; sfx.play('menuMove'); }
+    if (d.pad.downP) { menuSel = (menuSel + 1) % MENU.length; sfx.play('menuMove'); }
     if (d.pad.attackP || d.pad.startP || d.pad.jumpP) {
-      sfx.play('confirm');
+      sfx.play('menuOk');
       if (menuSel >= 5) { openMenu(menuSel); return; }
       rideOnly = menuSel === 3; testStage = menuSel === 4; mode = testStage ? 0 : rideOnly ? 1 : menuSel; sel = { p1dev: d.id, p1: 0, p2dev: '', p2: 1, p1ok: false, p2ok: false, o1: 0, o2: 0 }; scene = 'select'; return;
     }
@@ -84,7 +84,7 @@ function drawTitle() {
   });
   text('LEVEL 1  ·  ' + DIFFS[S.diff] + '  ·  2026', VW / 2, VH - 10, 8, '#a89cc8');
 }
-function updateHelp(devs: Device[]) { if (tap) { tap = null; scene = 'title'; return; } if (devs.some((d) => d.pad.attackP || d.pad.startP || d.pad.jumpP || d.pad.specialP)) { scene = 'title'; sfx.play('select'); } }
+function updateHelp(devs: Device[]) { if (tap) { tap = null; scene = 'title'; return; } if (devs.some((d) => d.pad.attackP || d.pad.startP || d.pad.jumpP || d.pad.specialP)) { scene = 'title'; sfx.play('menuMove'); } }
 function drawHelp() {
   g.fillStyle = '#140a24'; g.fillRect(0, 0, VW, VH);
   text('CONTROLS', VW / 2, 60, 24, '#ffe14a');
@@ -101,19 +101,19 @@ function drawHelp() {
 function updateSelect(devs: Device[]) {
   sfx.music('title');
   const two = mode === 2;
-  if (tap) { const i = tap.x < VW / 2 ? 0 : 1; tap = null; if (!sel.p1ok) { if (sel.p1 === i) { sel.p1ok = true; sfx.play('confirm'); } else { sel.p1 = i; sfx.play('select'); } } }
+  if (tap) { const i = tap.x < VW / 2 ? 0 : 1; tap = null; if (!sel.p1ok) { if (sel.p1 === i) { sel.p1ok = true; sfx.play('menuOk'); } else { sel.p1 = i; sfx.play('menuMove'); } } }
   for (const d of devs) {
     const isP1 = d.id === sel.p1dev, isP2 = d.id === sel.p2dev;
-    if (!isP1 && !isP2 && two && !sel.p2dev && d.pad.attackP) { sel.p2dev = d.id; sel.p2 = 1 - sel.p1; sfx.play('confirm'); continue; }
+    if (!isP1 && !isP2 && two && !sel.p2dev && d.pad.attackP) { sel.p2dev = d.id; sel.p2 = 1 - sel.p1; sfx.play('menuOk'); continue; }
     if (isP1 && !sel.p1ok) {
-      if (d.pad.leftP || d.pad.rightP) { sel.p1 = 1 - sel.p1; sfx.play('select'); }
-      if (d.pad.upP || d.pad.downP) { sel.o1 = (sel.o1 + (d.pad.downP ? 1 : OUTFITS.length - 1)) % OUTFITS.length; sfx.play('select'); }
-      if (d.pad.attackP || d.pad.startP) { sel.p1ok = true; sfx.play('confirm'); if (sel.p2dev && sel.p2 === sel.p1) sel.p2 = 1 - sel.p1; }
+      if (d.pad.leftP || d.pad.rightP) { sel.p1 = 1 - sel.p1; sfx.play('menuMove'); }
+      if (d.pad.upP || d.pad.downP) { sel.o1 = (sel.o1 + (d.pad.downP ? 1 : OUTFITS.length - 1)) % OUTFITS.length; sfx.play('menuMove'); }
+      if (d.pad.attackP || d.pad.startP) { sel.p1ok = true; sfx.play('menuOk'); if (sel.p2dev && sel.p2 === sel.p1) sel.p2 = 1 - sel.p1; }
       if (d.pad.jumpP) { scene = 'title'; return; }
     } else if (isP2 && !sel.p2ok) {
-      if (d.pad.leftP || d.pad.rightP) { if (!sel.p1ok) sel.p2 = 1 - sel.p2; sfx.play('select'); }
-      if (d.pad.upP || d.pad.downP) { sel.o2 = (sel.o2 + (d.pad.downP ? 1 : OUTFITS.length - 1)) % OUTFITS.length; sfx.play('select'); }
-      if (d.pad.attackP || d.pad.startP) { if (sel.p1ok && sel.p2 === sel.p1) sel.p2 = 1 - sel.p1; sel.p2ok = true; sfx.play('confirm'); }
+      if (d.pad.leftP || d.pad.rightP) { if (!sel.p1ok) sel.p2 = 1 - sel.p2; sfx.play('menuMove'); }
+      if (d.pad.upP || d.pad.downP) { sel.o2 = (sel.o2 + (d.pad.downP ? 1 : OUTFITS.length - 1)) % OUTFITS.length; sfx.play('menuMove'); }
+      if (d.pad.attackP || d.pad.startP) { if (sel.p1ok && sel.p2 === sel.p1) sel.p2 = 1 - sel.p1; sel.p2ok = true; sfx.play('menuOk'); }
     }
   }
   if (sel.p1ok && sel.p2ok && sel.p2 === sel.p1) sel.p2 = 1 - sel.p1;
@@ -185,10 +185,10 @@ function godChange(i: number, d: number) {
   if (i === 1) godRoom = (godRoom + d + GOD_ROOMS.length) % GOD_ROOMS.length;
   else if (i === 2) godFoe = (godFoe + d + GOD_FOES.length) % GOD_FOES.length;
   else { godDo(i); return; }
-  sfx.play('select');
+  sfx.play('menuMove');
 }
 function godDo(i: number) {
-  const gm = game!; sfx.play('confirm');
+  const gm = game!; sfx.play('menuOk');
   if (i === 0) gm.god = !gm.god;
   else if (i === 3) gm.godFreeze = !gm.godFreeze;
   else if (i === 4) { gm.enemies = []; gm.pending = []; gm.vs = null; gm.hazards = []; }
@@ -205,11 +205,11 @@ function updateGod(devs: Device[]) {
     for (let i = 0; i < GOD_ROWS; i++) { const y = GY0 + i * GDY; if (Math.abs(p.x - VW / 2) < 300 && p.y > y - 30 && p.y < y + 16) { godSel = i; if ((i === 1 || i === 2) && Math.abs(p.x - VW / 2) > 170) godChange(i, p.x < VW / 2 ? -1 : 1); else godDo(i); return; } }
   }
   for (const d of devs) {
-    if (d.pad.upP) { godSel = (godSel + GOD_ROWS - 1) % GOD_ROWS; sfx.play('select'); }
-    if (d.pad.downP) { godSel = (godSel + 1) % GOD_ROWS; sfx.play('select'); }
+    if (d.pad.upP) { godSel = (godSel + GOD_ROWS - 1) % GOD_ROWS; sfx.play('menuMove'); }
+    if (d.pad.downP) { godSel = (godSel + 1) % GOD_ROWS; sfx.play('menuMove'); }
     if (d.pad.leftP || d.pad.rightP) godChange(godSel, d.pad.leftP ? -1 : 1);
     if (d.pad.attackP) { godDo(godSel); return; }
-    if (d.pad.jumpP || d.pad.startP) { godOpen = false; sfx.play('select'); return; }
+    if (d.pad.jumpP || d.pad.startP) { godOpen = false; sfx.play('menuMove'); return; }
   }
 }
 function drawGod() {
@@ -249,17 +249,17 @@ function updateGame(devs: Device[], dt: number) {
   // pause
   const owner = devs.find((d) => d.pad.startP && gm.heroes.some((h) => h.device === d.id));
   if (godOpen && paused) { updateGod(devs); return; }
-  if (owner && !gm.result) { paused = !paused; pauseSel = 0; sfx.play('select'); }
+  if (owner && !gm.result) { paused = !paused; pauseSel = 0; sfx.play('menuMove'); }
   if (paused) {
-    const ti = pauseTap(); if (ti === 0) { paused = false; sfx.play('confirm'); return; } if (ti === 1) { godOpen = true; godSel = 0; sfx.play('confirm'); return; } if (ti === 2) { scene = 'title'; game = null; sfx.play('confirm'); return; }
+    const ti = pauseTap(); if (ti === 0) { paused = false; sfx.play('menuOk'); return; } if (ti === 1) { godOpen = true; godSel = 0; sfx.play('menuOk'); return; } if (ti === 2) { scene = 'title'; game = null; sfx.play('menuOk'); return; }
     for (const d of devs) {
-      if (d.pad.upP || d.pad.downP) { pauseSel = (pauseSel + (d.pad.downP ? 1 : PAUSE_ITEMS.length - 1)) % PAUSE_ITEMS.length; sfx.play('select'); }
-      if (d.pad.attackP || d.pad.jumpP) { if (pauseSel === 0 || d.pad.jumpP) paused = false; else if (pauseSel === 1) { godOpen = true; godSel = 0; } else { scene = 'title'; game = null; } sfx.play('confirm'); return; }
+      if (d.pad.upP || d.pad.downP) { pauseSel = (pauseSel + (d.pad.downP ? 1 : PAUSE_ITEMS.length - 1)) % PAUSE_ITEMS.length; sfx.play('menuMove'); }
+      if (d.pad.attackP || d.pad.jumpP) { if (pauseSel === 0 || d.pad.jumpP) paused = false; else if (pauseSel === 1) { godOpen = true; godSel = 0; } else { scene = 'title'; game = null; } sfx.play('menuOk'); return; }
     }
     return;
   }
   // continue
-  for (const h of gm.heroes) if (h.out && !h.cpu && h.continueT > 0 && (h.pad.startP || h.pad.attackP || tap)) { gm.continueHero(h); sfx.play('confirm'); tap = null; }
+  for (const h of gm.heroes) if (h.out && !h.cpu && h.continueT > 0 && (h.pad.startP || h.pad.attackP || tap)) { gm.continueHero(h); sfx.play('menuOk'); tap = null; }
   for (const h of gm.heroes) if (h.out && !h.cpu && h.continueT > 0 && Math.floor(h.continueT) !== Math.floor(h.continueT + dt)) sfx.play('beep');
   updateHints(gm, dt);
   // drop-in player 2
@@ -272,7 +272,7 @@ function updateGame(devs: Device[], dt: number) {
         const other = gm.heroes[0].def.id === 'brick' ? 'kat' : 'brick';
         const h = new Hero(HEROES[other], 1, d.id); gm.heroes.push(h); gm.respawn(h); h.lives = 3;
       }
-      sfx.play('confirm');
+      sfx.play('menuOk');
     }
   }
   gm.update(dt);
@@ -293,22 +293,22 @@ function updateGame(devs: Device[], dt: number) {
 function startRide(players: { hero: 'brick' | 'kat'; device: string; score?: number }[], snap: HTMLCanvasElement | null) {
   ride = new Ride(players); game = null; paused = false; scene = 'ride';
   if (snap) { trans = { img: snap, t: 0 }; ride.fade = 0; } else trans = null;
-  ride.onDone = () => { sfx.play('confirm'); sfx.music('clear'); };
+  ride.onDone = () => { sfx.play('menuOk'); sfx.music('clear'); };
   sfx.play('rev'); sfx.music('ride'); setTimeout(() => sfx.say('a_ride', 2), 600);
   (window as any).__hh.ride = ride;
 }
 function updateRide(devs: Device[], dt: number) {
   const r = ride!;
   const owner = devs.find((d) => d.pad.startP && r.heroes.some((h) => h.device === d.id));
-  if (owner && r.state !== 'done') { paused = !paused; pauseSel = 0; sfx.play('select'); }
+  if (owner && r.state !== 'done') { paused = !paused; pauseSel = 0; sfx.play('menuMove'); }
   if (paused) {
     sfx.engine(0);
     for (const d of devs) {
-      if (d.pad.upP || d.pad.downP) { pauseSel = (pauseSel + (d.pad.downP ? 1 : PAUSE_ITEMS.length - 1)) % PAUSE_ITEMS.length; sfx.play('select'); }
-      if (d.pad.attackP || d.pad.jumpP) { if (pauseSel === 0 || d.pad.jumpP) paused = false; else if (pauseSel === 1) r.god = !r.god; else { scene = 'title'; ride = null; sfx.stopMusic(); sfx.engine(0); } sfx.play('confirm'); return; }
+      if (d.pad.upP || d.pad.downP) { pauseSel = (pauseSel + (d.pad.downP ? 1 : PAUSE_ITEMS.length - 1)) % PAUSE_ITEMS.length; sfx.play('menuMove'); }
+      if (d.pad.attackP || d.pad.jumpP) { if (pauseSel === 0 || d.pad.jumpP) paused = false; else if (pauseSel === 1) r.god = !r.god; else { scene = 'title'; ride = null; sfx.stopMusic(); sfx.engine(0); } sfx.play('menuOk'); return; }
     }
     // on the ride, God mode is just endless health
-    const ti = pauseTap(); if (ti === 0) { paused = false; sfx.play('confirm'); } if (ti === 1) { r.god = !r.god; sfx.play('confirm'); } if (ti === 2) { scene = 'title'; ride = null; sfx.stopMusic(); sfx.engine(0); sfx.play('confirm'); }
+    const ti = pauseTap(); if (ti === 0) { paused = false; sfx.play('menuOk'); } if (ti === 1) { r.god = !r.god; sfx.play('menuOk'); } if (ti === 2) { scene = 'title'; ride = null; sfx.stopMusic(); sfx.engine(0); sfx.play('menuOk'); }
     return;
   }
   const pads: Record<string, any> = {}; for (const d of devs) pads[d.id] = d.pad;
@@ -446,7 +446,7 @@ function playComic(img: HTMLImageElement, panels: Panel[], then: () => void) { p
 function updateComic(devs: Device[], dt: number) {
   comicT += dt; const n = page.panels.length;
   const skip = comicT > 0.6 && (tap || devs.some((d) => d.pad.attackP || d.pad.startP || d.pad.jumpP));
-  if (skip && comicT < n * PANEL_T - 0.4) { comicT = Math.ceil(comicT / PANEL_T) * PANEL_T; sfx.play('select'); }
+  if (skip && comicT < n * PANEL_T - 0.4) { comicT = Math.ceil(comicT / PANEL_T) * PANEL_T; sfx.play('menuMove'); }
   if (comicT >= n * PANEL_T) page.then();
 }
 function wrap(s: string, max: number) { const out: string[] = []; let line = ''; for (const w of s.split(' ')) { if ((line + ' ' + w).trim().length > max) { out.push(line); line = w; } else line = (line + ' ' + w).trim(); } if (line) out.push(line); return out; }
@@ -515,16 +515,16 @@ function updateLevelEnd(devs: Device[], dt: number) {
   if (lv.entry) {
     // initials: up/down change the letter, attack moves on; tap the arrows on a touch screen
     for (const d of devs) {
-      if (d.pad.upP) { lv.name[lv.pos] = (lv.name[lv.pos] + 1) % ABC.length; sfx.play('select'); }
-      if (d.pad.downP) { lv.name[lv.pos] = (lv.name[lv.pos] + ABC.length - 1) % ABC.length; sfx.play('select'); }
-      if (d.pad.attackP || d.pad.startP) { lv.pos++; sfx.play('confirm'); }
-      if (d.pad.jumpP && lv.pos > 0) { lv.pos--; sfx.play('select'); }
+      if (d.pad.upP) { lv.name[lv.pos] = (lv.name[lv.pos] + 1) % ABC.length; sfx.play('menuMove'); }
+      if (d.pad.downP) { lv.name[lv.pos] = (lv.name[lv.pos] + ABC.length - 1) % ABC.length; sfx.play('menuMove'); }
+      if (d.pad.attackP || d.pad.startP) { lv.pos++; sfx.play('menuOk'); }
+      if (d.pad.jumpP && lv.pos > 0) { lv.pos--; sfx.play('menuMove'); }
     }
-    if (tap) { const p = tap; tap = null; for (let i = 0; i < 3; i++) { const x = VW / 2 - 70 + i * 70; if (Math.abs(p.x - x) < 30) { if (Math.abs(p.y - 330) < 26) { lv.pos = i; lv.name[i] = (lv.name[i] + 1) % ABC.length; sfx.play('select'); } if (Math.abs(p.y - 410) < 26) { lv.pos = i; lv.name[i] = (lv.name[i] + ABC.length - 1) % ABC.length; sfx.play('select'); } } } if (Math.abs(p.x - VW / 2) < 80 && Math.abs(p.y - 470) < 24) { lv.pos = 3; sfx.play('confirm'); } }
+    if (tap) { const p = tap; tap = null; for (let i = 0; i < 3; i++) { const x = VW / 2 - 70 + i * 70; if (Math.abs(p.x - x) < 30) { if (Math.abs(p.y - 330) < 26) { lv.pos = i; lv.name[i] = (lv.name[i] + 1) % ABC.length; sfx.play('menuMove'); } if (Math.abs(p.y - 410) < 26) { lv.pos = i; lv.name[i] = (lv.name[i] + ABC.length - 1) % ABC.length; sfx.play('menuMove'); } } } if (Math.abs(p.x - VW / 2) < 80 && Math.abs(p.y - 470) < 24) { lv.pos = 3; sfx.play('menuOk'); } }
     if (lv.pos >= 3) { lv.entry = false; lv.placed = addScore({ name: lv.name.map((i) => ABC[i]).join('').trim() || '???', score: lv.total, rank: lv.rank, hero: run.heroes[0] || 'kat' }); lv.t = Math.max(lv.t, rankT + 1.3); }
     return;
   }
-  if (lv.placed >= 0 && go && lv.t > rankT + 2) { scene = 'title'; sfx.play('confirm'); }
+  if (lv.placed >= 0 && go && lv.t > rankT + 2) { scene = 'title'; sfx.play('menuOk'); }
   tap = null;
 }
 function drawLevelEnd() {
@@ -560,7 +560,7 @@ function drawScores(hl: number) {
 
 // ---------------- options: difficulty, volumes, screen shake, hints, controls ----------------
 function padName(b: number) { return (['A / CROSS', 'B / CIRCLE', 'X / SQUARE', 'Y / TRIANGLE', 'LB / L1', 'RB / R1', 'LT / L2', 'RT / R2', 'BACK', 'START', 'L-STICK', 'R-STICK'] as string[])[b] || 'BUTTON ' + b; }
-function openMenu(i: number) { sfx.play('confirm'); if (MENU[i] === 'CONTROLS') scene = 'help'; else if (MENU[i] === 'HIGH SCORES') scene = 'scores'; else { scene = 'options'; optSel = 0; remap = null; } }
+function openMenu(i: number) { sfx.play('menuOk'); if (MENU[i] === 'CONTROLS') scene = 'help'; else if (MENU[i] === 'HIGH SCORES') scene = 'scores'; else { scene = 'options'; optSel = 0; remap = null; } }
 let optSel = 0; let remap: { dev: 'kbA' | 'kbB' | 'pad'; i: number; wait: number } | null = null;
 const OPT = ['DIFFICULTY', 'MUSIC', 'EFFECTS', 'VOICES', 'SHAKE + FLASHES', 'TUTORIAL HINTS', 'KEYBOARD 1 KEYS', 'KEYBOARD 2 KEYS', 'CONTROLLER BUTTONS', 'RESET CONTROLS', 'BACK'];
 function optValue(i: number) {
@@ -577,9 +577,9 @@ function optChange(i: number, d: number) {
   applyVolumes(); saveSettings(); sfx.play(i === 3 ? 'pickup' : 'select'); return true;
 }
 function optPick(i: number) {
-  if (i >= 6 && i <= 8) { remap = { dev: (['kbA', 'kbB', 'pad'] as const)[i - 6], i: 0, wait: 0.25 }; clearLast(); sfx.play('confirm'); }
-  else if (i === 9) { resetControls(); sfx.play('confirm'); }
-  else if (i === 10) { scene = 'title'; sfx.play('select'); }
+  if (i >= 6 && i <= 8) { remap = { dev: (['kbA', 'kbB', 'pad'] as const)[i - 6], i: 0, wait: 0.25 }; clearLast(); sfx.play('menuOk'); }
+  else if (i === 9) { resetControls(); sfx.play('menuOk'); }
+  else if (i === 10) { scene = 'title'; sfx.play('menuMove'); }
   else optChange(i, 1);
 }
 function updateOptions(devs: Device[]) {
@@ -590,7 +590,7 @@ function updateOptions(devs: Device[]) {
     if (remap.dev === 'pad' ? lastBtn >= 0 : !!lastKey) {
       if (lastKey === 'Escape') { remap = null; saveSettings(); return; }
       if (remap.dev === 'pad') S.pad[a] = lastBtn; else S.kb[remap.dev][a] = lastKey;
-      sfx.play('confirm'); remap.i++; remap.wait = 0.2; clearLast();
+      sfx.play('menuOk'); remap.i++; remap.wait = 0.2; clearLast();
       if (remap.i >= ACTIONS.length) { remap = null; saveSettings(); }
     }
     if (tap) { tap = null; remap = null; saveSettings(); }
@@ -602,11 +602,11 @@ function updateOptions(devs: Device[]) {
     return;
   }
   for (const d of devs) {
-    if (d.pad.upP) { optSel = (optSel + OPT.length - 1) % OPT.length; sfx.play('select'); }
-    if (d.pad.downP) { optSel = (optSel + 1) % OPT.length; sfx.play('select'); }
+    if (d.pad.upP) { optSel = (optSel + OPT.length - 1) % OPT.length; sfx.play('menuMove'); }
+    if (d.pad.downP) { optSel = (optSel + 1) % OPT.length; sfx.play('menuMove'); }
     if (d.pad.leftP) optChange(optSel, -1); if (d.pad.rightP) optChange(optSel, 1);
     if (d.pad.attackP || d.pad.startP) optPick(optSel);
-    if (d.pad.jumpP) { scene = 'title'; sfx.play('select'); saveSettings(); }
+    if (d.pad.jumpP) { scene = 'title'; sfx.play('menuMove'); saveSettings(); }
   }
 }
 function drawOptions() {
@@ -708,7 +708,7 @@ function updateHints(gm: Game, dt: number) {
   if (h.heat >= 100) once('super', `HEAT FULL! PRESS ${btn(h, 'special')} FOR YOUR SUPER MOVE`);
   if (gm.goT > 0) once('go', 'FOLLOW THE ARROWS. PRESS UP AT DOORS, STAIRS AND LADDERS');
   if (gm.items.some((it) => Math.abs(it.x - h.x) < 160 && Math.abs(it.y - h.y) < 40)) once('item', 'WALK OVER FOOD TO HEAL. WEAPONS SMASH HARDER BUT BREAK');
-  if (!hint && hintQ.length) { hint = { s: hintQ.shift()!, t: 5 }; sfx.play('select'); }
+  if (!hint && hintQ.length) { hint = { s: hintQ.shift()!, t: 5 }; sfx.play('menuMove'); }
 }
 function drawHint() {
   if (!hint) return;
@@ -744,7 +744,7 @@ function frame(now: number) {
   else if (scene === 'comic') { updateComic(devs, dt); if (scene === 'comic') drawComic(); }
   else if (scene === 'options') { updateOptions(devs); if (scene === 'options') drawOptions(); }
   else if (scene === 'levelend') { updateLevelEnd(devs, dt); if (scene === 'levelend') drawLevelEnd(); }
-  else if (scene === 'scores') { if (tap || devs.some((d) => d.pad.attackP || d.pad.startP || d.pad.jumpP)) { scene = 'title'; tap = null; sfx.play('select'); } else drawScores(-1); }
+  else if (scene === 'scores') { if (tap || devs.some((d) => d.pad.attackP || d.pad.startP || d.pad.jumpP)) { scene = 'title'; tap = null; sfx.play('menuMove'); } else drawScores(-1); }
   else if (scene === 'select') { updateSelect(devs); if (scene === 'select') drawSelect(); }
   else if (scene === 'game' && game) {
     updateGame(devs, dt);
