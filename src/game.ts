@@ -88,7 +88,7 @@ export class Enemy extends Actor {
   juggle = 0; wallB = false; stun = 0; dizzyCool = 0; stomps = 0; weapon: string | null = null; wuses = 0; slam = 0;
   // bosses: backup called, last stand, next arena hazard, the moves they've seen you spam, battle damage shown
   // the test stage's training dummy: never attacks, never goes down for good
-  dummy = false;
+  dummy = false; kneeDone = false;
   backup = false; last = false; hazT = rnd(5, 7); reads: [string, number][] = []; scar = 0;
   constructor(def: EnemyDef, variant = 0) {
     super(); this.def = def; this.hp = this.maxHp = Math.round(def.hp * diffK().hp); this.variant = variant; this.height = def.height;
@@ -147,7 +147,11 @@ export class Game {
   onEvent: (e: string, data?: any) => void = () => {};
   autoGoal: { x: number; y: number } | null = null;
   continues = 0; dmgTaken = 0; playT = 0; hintsShown = new Set<string>();
-  vs: { boss: Enemy; t: number } | null = null; flashT = 0; koT = 0; koAt = { x: 0, y: 0 };
+  vs: { boss: Enemy; t: number } | null = null;
+  // the boss's entrance (music cut, lights down, thugs line up, the arrival, a name card, the hero squares up)
+  intro: { boss: Enemy; t: number; flank: { e: Enemy; x: number; y: number }[]; landed: boolean; landT: number; slamT: number; lineT: number; hero: Hero; line: string; said: number } | null = null;
+  // after a boss goes down: a spotlight on the winners
+  spot: { t: number } | null = null; flashT = 0; koT = 0; koAt = { x: 0, y: 0 };
   zoom = 1; zoomAt = { x: 0, y: 0 }; amb = new Ambient();
   shots: Shot[] = []; fires: { x: number; y: number; t: number; life: number }[] = []; bubbles: { a: Actor; text: string; t: number; life: number }[] = [];
   freezeT = 0; superBy: Hero | null = null;
@@ -290,6 +294,8 @@ export class Game {
       if (this.timer <= 0) { this.timer = 99; for (const h of this.heroes) if (!h.out && h.state !== 'dead') { h.hp = 0; this.knock(h, h.face * -1, 10, 300); } this.banner = 'TIME OVER'; this.bannerT = 2; }
     }
     // the boss VS card holds the action until it has played
+    if (this.spot) { this.spot.t += dtReal; if (this.spot.t > 2.8) this.spot = null; }
+    if (this.intro) { this.updateIntro(dtReal); return; }
     if (this.vs) { this.vs.t += dtReal; if (this.vs.t > 2.6 || (this.vs.t > 0.8 && this.heroes.some((h) => !h.cpu && (h.pad.attackP || h.pad.startP)))) this.vs = null; else return; }
     // a super move freezes everyone else for a moment
     if (this.freezeT > 0) { this.freezeT -= dtReal; if (this.superBy) { this.updateHero(this.superBy, dt); this.tickAnim(this.superBy, dt); } this.updateFx(dt); this.zoom += (1.14 - this.zoom) * Math.min(1, dt * 10); if (this.superBy) { this.zoomAt.x = this.superBy.x; this.zoomAt.y = this.superBy.y - this.superBy.height * 0.5; } return; }
@@ -405,7 +411,7 @@ export class Game {
       if (h.z <= 0) { h.z = 0; h.vz = 0; h.set('idle'); h.invuln = 2; this.dust(h.x, h.y, 6); }
       return;
     }
-    if (st === 'victory') { h.frame = h.h2 ? HX2.victory : d.fr.special; h.z = 0; return; }
+    if (st === 'victory') { h.frame = h.h2 ? HX2.victory : d.fr.special; h.z = 0; if (!this.result && h.t > 2.2) h.set('idle'); return; }
     if (st === 'idle' || st === 'walk' || st === 'climb') {
       if (p.dashP && h.dashCool <= 0 && !this.onLadder(h)) { this.startDash(h, p); return; }
       if (p.specialP) { this.startSpecial(h); return; }
@@ -940,7 +946,7 @@ export class Game {
     // Brick has three takes of his throw and taunt lines
     return 'b_' + line + ((line === 'throw' || line === 'taunt') ? ['', '2', '3'][Math.floor(Math.random() * 3)] : '');
   }
-  hittable(e: Enemy) { return !e.gone && e.state !== 'dead' && e.state !== 'down' && e.state !== 'fall' && e.state !== 'bounce' && e.state !== 'getup' && e.state !== 'thrown' && e.invuln <= 0 && !e.entering; }
+  hittable(e: Enemy) { return !e.gone && e.state !== 'intro' && e.state !== 'bossdie' && e.state !== 'flee' && e.state !== 'dead' && e.state !== 'down' && e.state !== 'fall' && e.state !== 'bounce' && e.state !== 'getup' && e.state !== 'thrown' && e.invuln <= 0 && !e.entering; }
   heroStrike(h: Hero, hit: Hit, air: boolean) {
     let n = 0;
     for (const e of this.enemies) {
@@ -1032,7 +1038,7 @@ export class Game {
       if (e.def.boss && !e.last && e.hp > 0 && e.hp <= e.maxHp * 0.15) this.lastStand(e);
       if (e.def.boss) { const lv = e.hp <= e.maxHp * 0.33 ? 2 : e.hp <= e.maxHp * 0.66 ? 1 : 0; if (lv > e.scar) { e.scar = lv; this.bossTear(e, lv); } }
       if (e.def.boss && e.hp <= 0) this.bossKO(e, from);
-      if (e.def.boss && e.hp <= 0) { if (e.def.id !== 'bulkhead') { setTimeout(() => this.onEvent('bossdown', e.def.id), 2500); this.pending = this.pending.filter((p) => p.wave !== e.wave); } this.koT = 2.2; this.koAt = { x: e.x, y: e.y - e.height * 0.5 }; this.slow = 0.22; this.slowT = 2.2; this.hitstop = 0.35; this.quake = 14; this.flashT = 0.25; this.fx.push({ kind: 'ring', x: e.x, y: e.y, z: e.height * 0.5, vx: 0, vy: 0, vz: 0, t: 0, life: 0.6, s: 260, c: '#ffffff' }); }
+      if (e.def.boss && e.hp <= 0) { if (e.def.id !== 'bulkhead') { setTimeout(() => this.onEvent('bossdown', e.def.id), 2500); this.pending = this.pending.filter((p) => p.wave !== e.wave); } this.koT = 2.2; this.koAt = { x: e.x, y: e.y - e.height * 0.5 }; this.slow = 0.3; this.slowT = 0.9; this.bossFall(e, dir); this.hitstop = 0.35; this.quake = 14; this.flashT = 0.25; this.fx.push({ kind: 'ring', x: e.x, y: e.y, z: e.height * 0.5, vx: 0, vy: 0, vz: 0, t: 0, life: 0.6, s: 260, c: '#ffffff' }); }
       if (e.def.armour) {
         e.armourDmg += dmg;
         const attacking = e.state === 'wind' || e.state === 'strike';
@@ -1040,7 +1046,8 @@ export class Game {
         if (kd || e.armourDmg >= e.def.armour) { e.armourDmg = 0; kd = true; }
       }
       if (e.state === 'held') { if (e.hp <= 0) { if (e.holder) { e.holder.held = null; e.holder.set('idle'); } e.holder = null; this.knock(e, dir, 60, 300); } return; }
-      if (e.state === 'dizzy' && !kd && e.hp > 0) { e.vx = dir * 40; e.t = Math.min(e.t + 0.25, 2); e.hurtCount = 0; }
+      if (e.state === 'bossdie') { /* staggers and collapses by itself */ }
+      else if (e.state === 'dizzy' && !kd && e.hp > 0) { e.vx = dir * 40; e.t = Math.min(e.t + 0.25, 2); e.hurtCount = 0; }
       else if (e.hp <= 0 || kd || e.hurtCount >= 4) { e.hurtCount = 0; this.knock(e, dir, push, lift || 280); }
       else if (e.stun >= this.stunCap(e) && e.dizzyCool <= 0) { this.startDizzy(e); e.vx = dir * 60; }
       else { e.set('hurt'); e.hurtAlt = !e.hurtAlt; e.vx = dir * (push || 8) * 9; }
@@ -1242,9 +1249,127 @@ export class Game {
     else if (enter === 'drop') { e.z = 520; e.set('drop'); }
     else if (enter === 'door') { e.set('door'); e.invuln = 0.6; this.doorBurst(x, y); }
     if (ARMABLE.has(type) && !e.def.boss && Math.random() < 0.3) { e.weapon = Math.random() < 0.7 ? 'pipe' : 'bat'; e.wuses = 5; }
-    if (e.def.boss) { this.vs = { boss: e, t: 0 }; sfx.play('boss'); if (e.def.id === 'bulkhead') this.speak(e, 'bh_intro', 3); this.onEvent('boss', e); }
     this.enemies.push(e);
+    if (e.def.boss) this.startIntro(e);
     return e;
+  }
+  // ---------- boss entrance ----------
+  startIntro(b: Enemy) {
+    const tx = b.x, ty = b.y, mama = b.def.id === 'mama';
+    b.entering = false; b.set('intro'); b.z = mama ? 640 : 820; b.vz = 0; b.vx = 0; b.invuln = 0;
+    const hero = this.heroes.find((x) => !x.out && !x.cpu) || this.heroes.find((x) => !x.out) || this.heroes[0];
+    b.face = hero && hero.x < tx ? -1 : 1;
+    // two of the gang run in first and wait either side of where the boss will land
+    const flank = (mama ? ['rivet', 'rivet'] : ['strobe', 'spoke']).map((type, i) => {
+      const side = i ? 1 : -1; const e = this.spawnEnemy(type, 0, ty, side < 0 ? 'left' : 'right', b.wave, Math.floor(Math.random() * 4));
+      let x = tx + side * 190, y = ty + (i ? 34 : -34);
+      if (!this.walkable(x, y)) y = ty; if (!this.walkable(x, y)) x = tx - side * 190; if (!this.walkable(x, y)) x = tx + side * 110;
+      if (!this.walkable(x, y)) { x = tx; y = ty; }
+      e.y = y; e.entering = false; e.set('intro'); return { e, x, y };
+    });
+    for (const h of this.heroes) if (!h.out && !['dead', 'respawn'].includes(h.state)) { if (h.held) { h.held.set('idle'); h.held.holder = null; h.held = null; } h.grabbedBy = null; h.team = null; h.z = 0; h.vx = h.vy = 0; h.set('idle'); }
+    this.hazards = []; sfx.stopMusic(); sfx.intense(false);
+    this.intro = { boss: b, t: 0, flank, landed: false, landT: 0, slamT: 0, lineT: 0, hero, line: hero.def.id === 'kat' ? 'THIS ENDS NOW.' : "YOU'RE GOING DOWN!", said: 0 };
+  }
+  introLand(I: NonNullable<Game['intro']>) {
+    const b = I.boss; I.landed = true; I.landT = I.t; b.z = 0; b.vz = 0;
+    this.quake = Math.max(this.quake, 14); this.hitstop = Math.max(this.hitstop, 0.08); this.dust(b.x, b.y, 16);
+    this.fx.push({ kind: 'crack', x: b.x, y: b.y, z: 0, vx: 0, vy: 0, vz: 0, t: 0, life: 6, s: 1.5, rot: Math.random() * 1000 });
+    sfx.play('slam'); sfx.play('drum'); sfx.play('boss'); this.onEvent('boss', b);
+  }
+  updateIntro(dt: number) {
+    const I = this.intro!, b = I.boss, mama = b.def.id === 'mama'; I.t += dt; const t = I.t;
+    if (this.quake > 0) this.quake = Math.max(0, this.quake - dt * 30);
+    if (this.hitstop > 0) this.hitstop -= dt;
+    // the gang runs in and lines up
+    for (const f of I.flank) {
+      const e = f.e; if (e.gone) continue; const dx = f.x - e.x;
+      if (Math.abs(dx) > 6) { e.x += Math.sign(dx) * Math.min(Math.abs(dx), 360 * dt); e.y += (f.y - e.y) * Math.min(1, dt * 5); e.face = Math.sign(dx); e.frame = this.enemyWalk(e); }
+      else { e.frame = e.def.fr.idle; this.faceTarget(e, I.hero); }
+    }
+    // the boss arrives
+    const T0 = 0.8;
+    if (!I.landed) {
+      b.frame = b.def.fr.idle;
+      if (mama) {
+        // sliding down her anchor chain from above
+        if (t > T0) { b.z = Math.max(0, 640 * (1 - (t - T0) / 1.05)); if (Math.floor(t / 0.16) !== Math.floor((t - dt) / 0.16)) sfx.play('chain'); }
+        if (b.z <= 0 && t > T0) this.introLand(I);
+      } else {
+        // straight down through the cinema screen, the torn canvas raining after him
+        if (t > T0 && t - dt <= T0) {
+          sfx.play('rip'); sfx.play('crash'); this.quake = Math.max(this.quake, 6);
+          for (let i = 0; i < 22; i++) this.fx.push({ kind: 'shard', x: b.x + rnd(-150, 150), y: b.y + rnd(-30, 20), z: rnd(420, 760), vx: rnd(-80, 80), vy: 0, vz: rnd(-60, 120), t: 0, life: 2.4, s: rnd(8, 18), c: i % 3 ? '#e8e0cc' : '#b8b0a0', rot: rnd(0, 6) });
+        }
+        if (t > T0 + 0.2) { b.vz -= GRAV * 0.9 * dt; b.z = Math.max(0, b.z + b.vz * dt); if (b.z <= 0) this.introLand(I); }
+      }
+    } else {
+      const L = t - I.landT;
+      b.frame = L < 0.4 ? (b.ex ? EX.knee : b.def.fr.idle) : b.def.fr.idle; this.faceTarget(b, I.hero);
+      // signature taunt and the name card
+      if (L > 0.45 && !I.slamT) { I.slamT = t; sfx.play('slam'); this.quake = Math.max(this.quake, 8); sfx.say(mama ? 'v_taunt' : 'bh_intro', 3); }   // voice only: a bubble would sit under the name card
+      if (!mama && I.said < 2 && L > 0.75 + I.said * 0.32) { I.said++; sfx.play('thud'); }   // cracks his neck, one side then the other
+      if (mama && L > 0.45 && L < 1.9 && Math.floor(L / 0.25) !== Math.floor((L - dt) / 0.25)) sfx.play('swing');
+      // the hero squares up
+      if (L > 2.0 && !I.lineT) { I.lineT = t; this.bubbles = this.bubbles.filter((x) => x.a !== I.hero); this.bubbles.push({ a: I.hero, text: I.line, t: 0, life: 1.7 }); }
+      if (L > 3.5) this.endIntro();
+    }
+    for (const h of this.heroes) if (!h.out && h.state === 'idle') { h.face = Math.sign(b.x - h.x) || h.face; h.frame = h.def.fr.idle; }
+    // skip with ATTACK or START once it has started
+    if (t > 1 && this.heroes.some((h) => !h.cpu && (h.pad.attackP || h.pad.startP))) { if (!I.landed) this.introLand(I); this.endIntro(); return; }
+    for (const a of [...this.heroes, ...this.enemies]) this.tickAnim(a, dt);
+    for (const b2 of this.bubbles) b2.t += dt; this.bubbles = this.bubbles.filter((x) => x.t < x.life && !x.a.gone);
+    this.updateFx(dt); this.amb.update(dt, this);
+    const c = this.camTarget(); this.cam.x += (c.x - this.cam.x) * Math.min(1, dt * 6); this.cam.y += (c.y - this.cam.y) * Math.min(1, dt * 6);
+  }
+  endIntro() {
+    const I = this.intro!; this.intro = null;
+    I.boss.z = 0; I.boss.set('idle'); I.boss.cool = 0.9; I.boss.invuln = 0;
+    for (const f of I.flank) { if (f.e.gone) continue; f.e.x = f.x; f.e.y = f.y; f.e.set('idle'); f.e.cool = rnd(0.6, 1.4); }
+  }
+  // ---------- boss defeat ----------
+  bossFall(e: Enemy, dir: number) {
+    if (e.holdHero) this.releaseHold(e, false);
+    e.set('bossdie'); e.atk = null; e.vx = dir * 90; e.kneeDone = false; this.hazards = [];
+  }
+  updateBossDie(e: Enemy, dt: number) {
+    if (e.z > 0) { e.vz -= GRAV * dt; e.z = Math.max(0, e.z + e.vz * dt); }
+    const T = e.t, d = e.def;
+    if (T < 0.9) {
+      // staggering back, a heavy step at a time
+      e.frame = e.ex ? EX.hurtLow : d.fr.hurt; this.tryMove(e, e.vx * dt, 0); e.vx *= Math.exp(-2.5 * dt);
+      if (Math.floor(T / 0.3) !== Math.floor((T - dt) / 0.3)) { sfx.play('thud'); this.dust(e.x, e.y, 2); }
+    } else if (T < 1.85) {
+      // down on one knee, reaching out
+      e.frame = e.ex ? EX.knee : d.fr.hurt;
+      if (!e.kneeDone) { e.kneeDone = true; sfx.play('thud'); this.quake = Math.max(this.quake, 5); this.dust(e.x, e.y, 5); }
+    } else if (T < 2.2) e.frame = d.fr.hurt;   // toppling over
+    else {
+      // flat on the floor: dust, a big shake, and the rest of the gang legs it
+      e.set('down'); e.t = 0; e.invuln = 9; e.frame = d.fr.down;
+      this.dust(e.x, e.y, 18); this.quake = Math.max(this.quake, 15); sfx.play('slam'); sfx.play('drum');
+      this.fx.push({ kind: 'crack', x: e.x, y: e.y, z: 0, vx: 0, vy: 0, vz: 0, t: 0, life: 6, s: 1.6, rot: Math.random() * 1000 });
+      this.gangFlee(e); this.victorySpot();
+    }
+  }
+  gangFlee(boss: Enemy) {
+    this.pending = this.pending.filter((p) => p.wave !== boss.wave);
+    let first = true;
+    for (const e of this.enemies) {
+      if (e === boss || e.hp <= 0 || e.gone || e.dummy || ['fall', 'bounce', 'down', 'thrown'].includes(e.state)) continue;
+      if (e.holdHero) this.releaseHold(e, false);
+      if (e.state === 'held' && e.holder) { e.holder.held = null; e.holder.set('idle'); e.holder = null; }
+      if (e.weapon) { const it = new Item(e.weapon); it.x = e.x; it.y = e.y; it.z = 60; it.vz = 300; it.life = 16; it.atlas = ART.atlas.props; this.items.push(it); e.weapon = null; sfx.play('pipe'); }
+      e.set('flee'); e.atk = null; e.face = e.x < this.cam.x + VW / 2 ? -1 : 1;
+      if (first) { first = false; this.bubbles = this.bubbles.filter((x) => x.a !== e); this.bubbles.push({ a: e, text: 'RUN FOR IT!', t: 0, life: 1.4 }); }
+    }
+  }
+  victorySpot() {
+    this.spot = { t: 0 }; let said = false;
+    for (const h of this.heroes) if (!h.out && !['dead', 'respawn'].includes(h.state)) {
+      if (h.held) { h.held.set('idle'); h.held.holder = null; h.held = null; } h.grabbedBy = null; h.team = null; h.z = 0; h.vx = h.vy = 0; h.set('victory');
+      if (!said && !h.cpu) { said = true; setTimeout(() => this.speak(h, this.vo(h, 'win'), 3), 450); }
+    }
   }
   // God mode: drop any thug or boss in next to the first player (or a training dummy)
   godSpawn(type: string) {
@@ -1256,7 +1381,6 @@ export class Game {
       e.def = { ...e.def, name: 'TRAINING DUMMY' }; return e;
     }
     const e = this.spawnEnemy(type, x, y, ENEMIES[type].boss ? 'here' : 'drop', -1, Math.floor(Math.random() * 4));
-    if (e.def.boss) this.vs = null;
     return e;
   }
   // a thug kicks the door open: splinters, dust and a flash
@@ -1279,6 +1403,9 @@ export class Game {
     const st = e.state;
     if (e.last && (st === 'wind' || st === 'recover')) e.t += dt * 0.45;   // last stand: everything comes faster
     if (st === 'bgrab') { this.updateBossGrab(e, dt); return; }
+    if (st === 'bossdie') { this.updateBossDie(e, dt); return; }
+    if (st === 'flee') { e.frame = this.enemyWalk(e); e.x += e.face * d.speed * 1.9 * dt; if (e.x < this.cam.x - 160 || e.x > this.cam.x + VW + 160) { e.gone = true; e.hp = 0; } return; }
+    if (st === 'intro') return;
     if (st === 'haz') { this.updateBossHaz(e, dt); return; }
     if (e.dizzyCool > 0) e.dizzyCool -= dt;
     if (!['fall', 'bounce', 'down', 'getup', 'thrown', 'held', 'dizzy'].includes(st)) e.stun = Math.max(0, e.stun - 7 * dt);
@@ -1409,7 +1536,7 @@ export class Game {
     if (!tgt) { e.frame = d.fr.idle; return; }
     e.cool -= dt;
     // bosses use the arena against you every few seconds
-    if (d.boss && e.hp > 0 && !this.vs) { e.hazT -= dt; if (e.hazT <= 0 && !this.hazards.length && Math.abs(e.x - tgt.x) > 140) { e.hazT = e.rage ? rnd(4.5, 6) : rnd(6.5, 8.5); e.face = Math.sign(tgt.x - e.x) || e.face; e.atk = null; e.set('haz'); return; } }
+    if (d.boss && e.hp > 0 && !this.vs && !this.intro) { e.hazT -= dt; if (e.hazT <= 0 && !this.hazards.length && Math.abs(e.x - tgt.x) > 140) { e.hazT = e.rage ? rnd(4.5, 6) : rnd(6.5, 8.5); e.face = Math.sign(tgt.x - e.x) || e.face; e.atk = null; e.set('haz'); return; } }
     // attack tokens: at most 2 enemies pressing one hero (bosses always)
     if (e.token !== tgt) {
       const n = this.enemies.filter((o) => o !== e && o.token === tgt && o.state !== 'down' && !o.gone).length;
@@ -1777,12 +1904,12 @@ export class Game {
     }
     if (this.waveLive) {
       const cw = W[this.waveI];
-      if (cw.boss && !this.pending.some((p) => p.wave === this.waveI && ENEMIES[p.s.type]?.boss) && !this.enemies.some((e) => e.def.boss && e.hp > 0)) {
+      if (cw.boss && !this.pending.some((p) => p.wave === this.waveI && ENEMIES[p.s.type]?.boss) && !this.enemies.some((e) => e.def.boss && (e.hp > 0 || e.state === 'bossdie'))) {
         // the boss is down: the rest of the gang gives up
         this.pending = this.pending.filter((p) => p.wave !== this.waveI);
-        for (const e of this.enemies) if (e.hp > 0) { e.hp = 0; this.knock(e, e.x < this.cam.x + VW / 2 ? -1 : 1, 60, 260); }
+        for (const e of this.enemies) if (e.hp > 0 && e.state !== 'flee') { e.hp = 0; this.knock(e, e.x < this.cam.x + VW / 2 ? -1 : 1, 60, 260); }
       }
-      const left = this.enemies.filter((e) => e.wave === this.waveI && !(e.hp <= 0)).length + this.pending.filter((p) => p.wave === this.waveI).length;
+      const left = this.enemies.filter((e) => e.wave === this.waveI && (!(e.hp <= 0) || e.state === 'bossdie')).length + this.pending.filter((p) => p.wave === this.waveI).length;
       if (left === 0) {
         const w = W[this.waveI];
         this.waveLive = false; this.lock = null; this.waveI++; this.waveProg[this.room.id] = this.waveI;
@@ -1867,7 +1994,7 @@ export class Game {
   static HOWTO: Record<string, string> = { street: 'HEAD UP THE ALLEY: PRESS UP AT THE ARROW', diner: 'OUT THROUGH THE KITCHEN DOOR: PRESS UP', basement: 'BACK UP THE LADDER TO THE STREET', alley: 'CLIMB TO THE TOP: PRESS UP AT THE ROOF LADDER', roof: 'SMASH IN THROUGH THE SKYLIGHT: PRESS UP ON IT' };
   mainExit() { const to = Game.ROUTE[this.room.id]; return this.room.exits.find((e) => e.to === to) || null; }
   objective(): { text: string; target: { x: number; y: number } | null; exit: Exit | null; dir: string } | null {
-    if (this.result || this.vs || this.room.id === 'test') return null;
+    if (this.result || this.vs || this.intro || this.room.id === 'test') return null;
     const h = this.heroes.find((x) => !x.out && !x.cpu) || this.heroes.find((x) => !x.out); if (!h) return null;
     const R = this.room;
     if (this.waveLive) {
@@ -2083,6 +2210,7 @@ export class Game {
       if (sh.kind === 'molotov') this.drawWeapon(g, 'molotov', x, y, sh.rot, 1, 0.5); else this.drawWeapon(g, 'knife', x - Math.sign(sh.vx) * 20, y, 0, Math.sign(sh.vx), 0);
     }
     for (const f of this.fx) this.drawFx(g, f, cx, cy);
+    if (this.intro) this.drawIntroWorld(g, cx, cy);
     for (const b of this.bubbles) this.drawBubble(g, b, cx, cy);
     // foreground overlay (e.g. railings)
     if (room.fg && ART.bg[room.fg]) g.drawImage(ART.bg[room.fg], cx / s, cy / s, VW / s, VH / s, 0, 0, VW, VH);
@@ -2254,6 +2382,8 @@ export class Game {
     }
     if (st === 'run' && a.kind === 'hero') { const h4 = (a as Hero).h4 && !(a as Hero).weapon; if (!h4) { rot += a.face * 0.1; piv = 0; } y -= Math.abs(Math.sin(a.walkD / ((a as Hero).def.id === 'kat' ? 357 : 282) * 8 * Math.PI / 2)) * (h4 ? 2 : 5); }
     if (st === 'walk' && a.kind === 'hero') y -= Math.abs(Math.sin(a.walkD / ((a as Hero).def.id === 'kat' ? 210 : 176) * 8 * Math.PI / 2)) * 2.5;
+    if (st === 'intro' && this.intro && this.intro.boss === a && this.intro.landed && (a as Enemy).def.id === 'bulkhead') { const L = this.intro.t - this.intro.landT; if (L > 0.7 && L < 1.45) { rot = (L < 1.05 ? 1 : -1) * a.face * 0.09 * Math.sin(Math.min(1, ((L - 0.7) % 0.35) / 0.12) * Math.PI / 2); piv = a.height * 0.75; } }
+    if (st === 'bossdie') { const T = a.t; if (T < 0.9) { rot = -a.face * 0.1 * Math.sin(T * 10); piv = a.height * 0.05; } else if (T < 1.85) rot = a.face * 0.14; else { rot = -a.face * Math.min(1.45, (T - 1.85) / 0.35 * 1.45); piv = 0; } }
     if (st === 'dizzy') { x += Math.sin(a.t * 5.5) * 7; rot = Math.sin(a.t * 5.5 + 1) * 0.07; piv = 2; }
     if (st === 'wind' && a.kind === 'enemy') x += Math.sin(a.t * 70) * 1.6; // shaking with effort
     if (st === 'attack' && a.kind === 'hero') { const h = a as Hero; const hit = h.def.combo[h.step]; if (a.t >= hit.at && a.t < hit.dur * 0.7) x += a.face * 6; }
@@ -2384,6 +2514,16 @@ export class Game {
       g.fillStyle = '#2a7ad8'; g.beginPath(); g.moveTo(-6, 0); g.lineTo(-11, -3); g.lineTo(-10, 2); g.closePath(); g.fill();   // tail
       g.restore();
     }
+    g.restore();
+  }
+  // the chain Mama slides down on, and her anchor swung round her head once she lands
+  drawIntroWorld(g: CanvasRenderingContext2D, cx: number, cy: number) {
+    const I = this.intro!, b = I.boss; if (b.def.id !== 'mama') return;
+    const hx = b.x - cx + b.face * 18, hy = b.y - b.z - cy - b.height * 0.9;
+    const link = (x0: number, y0: number, x1: number, y1: number) => { const n = Math.max(2, Math.floor(Math.hypot(x1 - x0, y1 - y0) / 11)); for (let i = 0; i <= n; i++) { const k = i / n, x = x0 + (x1 - x0) * k, y = y0 + (y1 - y0) * k; g.fillStyle = '#1a0d2a'; g.beginPath(); g.ellipse(x, y, i % 2 ? 3 : 5.5, i % 2 ? 6 : 4, 0, 0, Math.PI * 2); g.fill(); g.fillStyle = i % 2 ? '#8a7a6a' : '#b0a090'; g.beginPath(); g.ellipse(x, y, i % 2 ? 1.8 : 4, i % 2 ? 4.5 : 2.6, 0, 0, Math.PI * 2); g.fill(); } };
+    g.save();
+    if (!I.landed) link(hx, -20, hx, hy);
+    else { const L = I.t - I.landT; if (L > 0.45 && L < 1.95) { const a = L * 11, r = 95, ax = b.x - cx + Math.cos(a) * r, ay = b.y - cy - b.height * 1.05 + Math.sin(a) * r * 0.28; link(hx, hy, ax, ay); g.fillStyle = '#3a2a22'; g.strokeStyle = '#1a0d2a'; g.lineWidth = 3; g.beginPath(); g.arc(ax, ay, 13, 0, Math.PI * 2); g.fill(); g.stroke(); g.fillStyle = '#8a4a2a'; g.fillRect(ax - 3, ay - 16, 6, 22); } }
     g.restore();
   }
   drawBubble(g: CanvasRenderingContext2D, b: { a: Actor; text: string; t: number; life: number }, cx: number, cy: number) {

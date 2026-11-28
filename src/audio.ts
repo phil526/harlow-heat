@@ -115,6 +115,9 @@ export function play(name: string) {
     case 'cheer': for (let i = 0; i < 6; i++) noise(t + i * 0.05, 0.9, 900 + i * 220, 2, 0.12); break;
     case 'select': tone(t, 0.07, 990, 990, 0.18, 'square'); break;
     case 'chirp': tone(t, 0.07, 3200, 4200, 0.07, 'sine'); tone(t + 0.09, 0.07, 3400, 4600, 0.07, 'sine'); tone(t + 0.2, 0.1, 4000, 3000, 0.06, 'sine'); break;
+    case 'rip': noise(t, 0.5, 1200, 0.8, 0.5, 'bandpass', sfxBus, 4200); noise(t + 0.1, 0.35, 2600, 1.2, 0.3, 'highpass'); break;
+    case 'chain': for (let i = 0; i < 3; i++) { tone(t + i * 0.07, 0.05, 2400 + i * 300, 2100, 0.08, 'square'); noise(t + i * 0.07, 0.04, 5000, 2, 0.12, 'highpass'); } break;
+    case 'drum': tone(t, 0.7, 70, 34, 1); noise(t, 0.4, 260, 0.5, 0.8, 'lowpass'); tone(t + 0.02, 0.3, 160, 60, 0.5, 'triangle'); break;
     case 'whistle': tone(t, 0.16, 2300, 2700, 0.16, 'sine'); tone(t + 0.2, 0.38, 2700, 2100, 0.16, 'sine'); break;
     case 'confirm': [523, 784, 1046].forEach((f, i) => tone(t + i * 0.05, 0.12, f, f, 0.22, 'square')); break;
   }

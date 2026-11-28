@@ -342,7 +342,61 @@ function drawVS(gm: Game) {
   if (v.t > 0.8) text('PRESS ATTACK', VW / 2, VH - 40, 10, Math.floor(t * 3) % 2 ? '#ffe14a' : '#8a7aa8');
   g.restore();
 }
+// lights down with a spotlight on the boss (entrance) or on the heroes (after the boss falls)
+function drawDim(gm: Game) {
+  const I = gm.intro, sp = gm.spot; if (!I && !sp) return;
+  let k = 0; const pts: [number, number, number][] = [];
+  if (I) {
+    const L = I.landed ? I.t - I.landT : 0; k = Math.min(1, I.t / 0.5) * (I.landed && L > 3.1 ? Math.max(0, 1 - (L - 3.1) / 0.4) : 1);
+    const b = I.boss; pts.push([b.x - gm.cam.x, b.y - b.z - gm.cam.y - b.height * 0.5, 190]);
+    if (I.lineT) pts.push([I.hero.x - gm.cam.x, I.hero.y - gm.cam.y - I.hero.height * 0.5, 150]);
+  } else if (sp) {
+    k = Math.min(1, sp.t / 0.3) * Math.max(0, Math.min(1, (2.8 - sp.t) / 0.5));
+    for (const h of gm.heroes) if (!h.out) pts.push([h.x - gm.cam.x, h.y - gm.cam.y - h.height * 0.5, 170]);
+  }
+  if (k <= 0) return;
+  // darkness everywhere except round the spotlit people (cut out with destination-out on an offscreen layer)
+  const c = dimCv || (dimCv = document.createElement('canvas')); c.width = VW; c.height = VH; const d = c.getContext('2d')!;
+  d.fillStyle = `rgba(6,2,16,${0.66 * k})`; d.fillRect(0, 0, VW, VH); d.globalCompositeOperation = 'destination-out';
+  for (const [x, y, r] of pts) { const gr = d.createRadialGradient(x, y, r * 0.35, x, y, r); gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); d.fillStyle = gr; d.beginPath(); d.ellipse(x, y, r * 0.8, r * 1.25, 0, 0, Math.PI * 2); d.fill(); }
+  g.drawImage(c, 0, 0);
+  // the beam coming down from above
+  g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.1 * k;
+  for (const [x, y, r] of pts) { const gr = g.createLinearGradient(0, 0, 0, y + r); gr.addColorStop(0, '#fff6d0'); gr.addColorStop(1, 'rgba(255,240,200,0)'); g.fillStyle = gr; g.beginPath(); g.moveTo(x - 30, 0); g.lineTo(x + 30, 0); g.lineTo(x + r * 0.75, y + r); g.lineTo(x - r * 0.75, y + r); g.closePath(); g.fill(); }
+  g.restore();
+}
+let dimCv: HTMLCanvasElement | null = null;
+// the boss's name slammed on screen, then a comic panel of the hero squaring up
+function drawIntroCards(gm: Game) {
+  const I = gm.intro; if (!I) return;
+  const b = I.boss;
+  if (I.slamT) {
+    const u = I.t - I.slamT, s = u < 0.14 ? 3 - 2 * (u / 0.14) : 1, out = Math.max(0, Math.min(1, (u - 2.6) / 0.3));
+    if (out < 1) {
+      g.save(); g.globalAlpha = 1 - out;
+      // on the half of the screen away from the boss, so it never covers their face
+      const left = b.x - gm.cam.x > VW / 2, x0 = left ? 0 : VW / 2 - 10, x1 = left ? VW / 2 + 10 : VW, cx = left ? VW / 4 + 10 : VW * 3 / 4 - 10;
+      g.fillStyle = 'rgba(20,4,30,0.88)'; g.beginPath(); g.moveTo(x0, 112); g.lineTo(x1, 98); g.lineTo(x1 - (left ? 36 : 0), 176); g.lineTo(x0 + (left ? 0 : 36), 190); g.fill();
+      g.fillStyle = '#ff2a3a'; g.fillRect(x0 + (left ? 0 : 36), 186, x1 - x0 - 36, 4);
+      g.translate(cx, 142); g.scale(s, s); g.rotate(-0.03);
+      text(b.def.name, 0, 8, b.def.name.length > 9 ? 30 : 36, '#ffe14a', 'center', '#7a0a1a');
+      g.restore();
+      if (u > 0.2) { g.save(); g.globalAlpha = (1 - out) * Math.min(1, (u - 0.2) * 5); text((b.def.title || b.def.gang || '').toUpperCase(), cx, 176, 10, '#e8e0ff'); g.restore(); }
+    }
+  }
+  if (I.lineT) {
+    const u = I.t - I.lineT, inK = Math.min(1, u / 0.2), x = -340 + 360 * (1 - (1 - inK) * (1 - inK)), y = VH - 190;
+    g.save(); g.fillStyle = '#1a0d2a'; g.fillRect(x - 6, y - 6, 332, 132); g.fillStyle = '#fff6e0'; g.fillRect(x, y, 320, 120);
+    g.fillStyle = I.hero.def.id === 'kat' ? '#c01a2a' : '#4a5a2a'; g.fillRect(x + 6, y + 6, 108, 108);
+    face(I.hero.def.id, x + 6, y + 6, 108);
+    g.strokeStyle = '#1a0d2a'; g.lineWidth = 3; g.strokeRect(x + 6, y + 6, 108, 108);
+    const words = wrap(I.line, 14); words.forEach((w, i) => text(w, x + 218, y + 52 + i * 22 - (words.length - 1) * 11, 13, '#1a0d2a', 'center', '#fff6e0'));
+    g.restore();
+  }
+  if (I.t > 1) text('ATTACK: SKIP', VW - 16, VH - 14, 8, '#a89cc8', 'right');
+}
 function drawHUD(gm: Game) {
+  drawDim(gm);
   // top bar
   const grd = g.createLinearGradient(0, 0, 0, 92); grd.addColorStop(0, 'rgba(8,2,20,0.75)'); grd.addColorStop(1, 'rgba(8,2,20,0)');
   g.fillStyle = grd; g.fillRect(0, 0, VW, 92);
@@ -413,6 +467,7 @@ function drawHUD(gm: Game) {
     text('GAME OVER', VW / 2, VH / 2, 36, '#ff4a5a');
     if (gm.resultT > 5) text('PRESS ATTACK', VW / 2, VH / 2 + 60, 12, '#ffe14a');
   }
+  drawIntroCards(gm);
   if (paused) { if (godOpen) drawGod(); else drawPause(); }
   // fade
   if (gm.fade > 0) { g.fillStyle = `rgba(0,0,0,${gm.fade})`; g.fillRect(0, 0, VW, VH); }
