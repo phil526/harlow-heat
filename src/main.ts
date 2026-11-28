@@ -271,6 +271,17 @@ function drawHUD(gm: Game) {
     if (full) text('SUPER!', tx + 262, 48, 8, '#ff9af0', 'right');
     text('×' + h.lives, tx + 262, 72, 11, '#ffe14a', 'right');
     if (h.weapon && !h.out) text(WEAPONS[h.weapon].label + ' ' + '|'.repeat(Math.max(0, h.wuses)), tx, 96, 9, '#ffd27a', 'left');
+    // combo counter: always on screen under the player's bar
+    if (!h.out) {
+      const cx = left ? 18 : VW - 18, al: CanvasTextAlign = left ? 'left' : 'right', n = h.combo, pop = Math.max(0, h.comboPop) / 0.2;
+      const col = n >= 20 ? '#ff4ad0' : n >= 12 ? '#ff6a3a' : n >= 8 ? '#ffb030' : n >= 3 ? '#ffe14a' : n > 0 ? '#ffffff' : '#8a7aa8';
+      const big = n > 0 ? 26 + Math.min(14, n) + pop * 10 : 18;
+      g.save(); g.translate(cx, 150); text(String(n), 0, 0, Math.round(big), col, al); g.restore();
+      text(n === 1 ? 'HIT' : 'HITS', cx + (left ? 1 : -1) * (String(n).length * big + 8), 150, 10, col, al);
+      text('COMBO  BEST ' + h.comboBest, cx, 168, 7, '#c9bde8', al);
+      if (n > 0) { g.fillStyle = '#1a0c2a'; g.fillRect(left ? cx : cx - 120, 174, 120, 4); g.fillStyle = col; const w = 120 * Math.max(0, h.comboT) / 1.4; g.fillRect(left ? cx : cx - w, 174, w, 4); }
+      if (h.comboMsgT > 0 && Math.floor(t * 10) % 3) text(h.comboMsg, cx, 196, 11, '#9dff7a', al);
+    }
     if (h.out) { text(h.continueT > 0 ? 'CONTINUE? ' + Math.ceil(h.continueT) : 'GAME OVER', tx + 120, 72, 11, '#ff6a7a'); }
     else if (h.foe && h.foeT > 0) {
       face(h.foe.def.id, tx, 62, 24);

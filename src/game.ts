@@ -41,6 +41,7 @@ export class Hero extends Actor {
   hurtCount = 0; hurtWindow = 0; cpu = false; cpuThink = 0; cpuGoal = { x: 0, y: 0 };
   // heat meter, weapons, running, Kat's air moves, being held from behind, team-ups
   heat = 0; weapon: string | null = null; wuses = 0; outfit = 0; tapDir = 0; tapT = -9; airDashed = false; walls = 0; superX = 0;
+  combo = 0; comboT = 0; comboBest = 0; comboPop = 0; comboMsg = ''; comboMsgT = 0;
   dashCool = 0; dvx = 0; dvy = 0; grabbedBy: Enemy | null = null; escape = 0; team: { mate: Hero; kind: 'launch' | 'drop' } | null = null;
   constructor(def: HeroDef, slot: number, device: string, outfit = 0) {
     super(); this.def = def; this.slot = slot; this.device = device; this.cpu = device === 'cpu'; this.outfit = outfit;
@@ -272,6 +273,8 @@ export class Game {
     const d = h.def; const p = h.cpu ? this.cpuPad(h, dt) : h.pad;
     h.t += dt; if (h.invuln > 0) h.invuln -= dt; if (h.dashCool > 0) h.dashCool -= dt; if (h.shake > 0) h.shake -= dt; if (h.foeT > 0) h.foeT -= dt;
     if (h.chainT > 0) h.chainT -= dt;
+    if (h.comboPop > 0) h.comboPop -= dt; if (h.comboMsgT > 0) h.comboMsgT -= dt;
+    if (h.combo > 0) { h.comboT -= dt; if (h.comboT <= 0) this.endCombo(h); }
     if (h.hurtWindow > 0) h.hurtWindow -= dt; else h.hurtCount = 0;
     if (h.out) { if (h.continueT > 0) { h.continueT -= dt; } return; }
     if (h.z === 0 && (h.state === 'idle' || h.state === 'walk')) this.snapToFloor(h);
@@ -511,7 +514,12 @@ export class Game {
     h.step = Math.min(h.step, h.def.combo.length - 1);
     this.beginAttack(h);
   }
-  beginAttack(h: Hero) { if (Math.random() < 0.55) sfx.say(this.vo(h, 'atk' + Math.min(3, h.step + 1)));
+  // the hit chain ends: long chains pay a bonus and get a shout-out
+  endCombo(h: Hero, broken = false) {
+    const n = h.combo; h.combo = 0; h.comboT = 0;
+    if (n >= 5 && !broken) { const b = n * 100; h.score += b; h.comboMsg = (n >= 20 ? 'INSANE! ' : n >= 12 ? 'AWESOME! ' : n >= 8 ? 'GREAT! ' : 'NICE! ') + '+' + b; h.comboMsgT = 1.6; }
+  }
+  beginAttack(h: Hero) { if (Math.random() < (h.step >= h.def.combo.length - 1 ? 0.7 : 0.15)) sfx.say(this.vo(h, 'atk' + Math.min(3, h.step + 1)));
     h.set('attack'); h.landed = false; h.buffered = false; h.hitIds.clear(); h.chainT = 0; }
   startDash(h: Hero, p: Pad) {
     let dx = p.x, dy = p.y; if (!dx && !dy) dx = h.face;
@@ -686,13 +694,14 @@ export class Game {
   }
   damage(e: Enemy | Hero, dmg: number, from: Hero | Enemy | null, kd: boolean, push: number, lift: number, low = false) {
     if (e.invuln > 0 || e.state === 'dead') return;
+    if (e instanceof Hero && e.combo) this.endCombo(e, true);
     const dir = from ? (Math.sign(e.x - from.x) || from.face) : 1;
     e.hp = Math.max(0, e.hp - dmg); e.shake = 0.18; e.flash = 0.09; e.squash = 0.16; e.hitLow = low;
     this.hitstop = kd ? 0.09 : 0.06;
     this.spark(e.x - dir * 18, e.y, e.z + e.height * 0.62, kd ? 1.4 : 1);
     sfx.play(kd ? 'hitHeavy' : 'hit');
     if (e instanceof Enemy) {
-      if (from instanceof Hero) { from.foe = e; from.foeT = 3; from.score += dmg * 10; e.lastHitBy = from; this.addHeat(from, dmg * 1.15); }
+      if (from instanceof Hero) { from.combo++; from.comboT = 1.4; from.comboPop = 0.2; from.comboBest = Math.max(from.comboBest, from.combo); from.foe = e; from.foeT = 3; from.score += dmg * 10; e.lastHitBy = from; this.addHeat(from, dmg * 1.15); }
       if (e.state === 'hold') this.releaseHold(e, false);
       e.hurtCount++; e.hurtWindow = 1.1;
       if (e.def.armour) {
