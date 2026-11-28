@@ -975,7 +975,7 @@ export class Game {
       if (e.hp <= 0 && from instanceof Hero) { from.score += e.def.score; this.stats.kos++; }
       if (e.hp <= 0 && e.def.drops && !e.dropped && Math.random() < (e.def.drops === 'bat' ? 0.75 : 0.45)) { e.dropped = true; const it = new Item(e.def.drops); it.x = e.x; it.y = e.y; it.z = 50; it.vz = 360; it.life = 16; it.atlas = ART.atlas.props; this.items.push(it); }
       const v = e.def.voice;
-      if (e.hp <= 0) { const k = e.def.id === 'bulkhead' ? 'bh_ko' : v === 'v' ? 'v_ko' : v === 'g' ? 'g_ko' : Math.random() < 0.5 ? 't_ko' : 't_ko2'; sfx.scream(k); this.bubble(e, k); }
+      if (e.hp <= 0) { const k = e.def.id === 'bulkhead' ? 'bh_ko' : v === 'v' ? 'v_ko' : v === 'g' ? 'g_ko' : Math.random() < 0.5 ? 't_ko' : 't_ko2'; if (e.def.boss) sfx.scream(k); this.bubble(e, k); }   // only bosses get the echoing death scream
       else if (Math.random() < (e.def.boss ? 0.15 : 0.25)) sfx.say(e.def.id === 'bulkhead' ? 'bh_hurt' : v === 'v' ? 'v_hurt' : ['t_hurt1', 't_hurt2', 't_hurt3'][Math.floor(Math.random() * 3)]);
     } else {
       const h = e as Hero;
