@@ -26,16 +26,24 @@
    "vo/a_ride.mp3"
   ],
   "b_atk1": [
-   "arc/b_atk1.mp3"
+   "arc/b_atk1.mp3",
+   "arc/b_atk1_v2.mp3",
+   "arc/b_atk1_v3.mp3"
   ],
   "b_atk2": [
-   "arc/b_atk2.mp3"
+   "arc/b_atk2.mp3",
+   "arc/b_atk2_v2.mp3",
+   "arc/b_atk2_v3.mp3"
   ],
   "b_atk3": [
-   "arc/b_atk3.mp3"
+   "arc/b_atk3.mp3",
+   "arc/b_atk3_v2.mp3",
+   "arc/b_atk3_v3.mp3"
   ],
   "b_hurt": [
-   "arc/b_hurt.mp3"
+   "arc/b_hurt.mp3",
+   "arc/b_hurt_v2.mp3",
+   "arc/b_hurt_v3.mp3"
   ],
   "b_ko": [
    "arc/b_ko.mp3"
@@ -52,11 +60,23 @@
   "b_taunt": [
    "arc/b_taunt.mp3"
   ],
+  "b_taunt2": [
+   "arc/b_taunt2.mp3"
+  ],
+  "b_taunt3": [
+   "arc/b_taunt3.mp3"
+  ],
   "b_team": [
    "arc/b_team.mp3"
   ],
   "b_throw": [
    "arc/b_throw.mp3"
+  ],
+  "b_throw2": [
+   "arc/b_throw2.mp3"
+  ],
+  "b_throw3": [
+   "arc/b_throw3.mp3"
   ],
   "b_win": [
    "arc/b_win.mp3"

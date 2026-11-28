@@ -103,7 +103,8 @@ export const ITEM_INFO: Record<string, { heal: number; score: number; label: str
 // words shown in a speech bubble when a voice line plays
 export const LINES: Record<string, string> = {
   k_special: 'WHIRLWIND KICK!', k_throw: 'GET OUTTA HERE!', k_win: 'THAT ALL YOU GOT?', k_start: "LET'S CLEAN UP THESE STREETS.", k_super: 'TIGER STORM!', k_team: 'NOW, BRICK!', k_taunt: 'TOO SLOW!',
-  b_special: 'SPINNING LARIAT!', b_throw: 'OUTTA MY WAY!', b_win: 'HA! TOO EASY.', b_start: "ALRIGHT. LET'S GO TO WORK.", b_super: 'WRECKING BALL!', b_team: 'KAT, NOW!', b_taunt: 'COME ON THEN!',
+  b_special: 'SPINNING LARIAT!', b_throw: 'OUTTA MY WAY, FOOL!', b_throw2: 'HEAVE HO!', b_throw3: 'UP YOU GO, SUCKA!', b_win: "HAH! DON'T MESS WITH BRICK!", b_start: "ALRIGHT, FOOL. LET'S GO TO WORK!", b_super: 'WRECKING BALL!', b_team: 'KAT! NOW!',
+  b_taunt: 'COME ON, SUCKA! BRING IT!', b_taunt2: 'THAT ALL YOU GOT, CHUMP?', b_taunt3: 'YOU BEST STEP OFF!',
   t_taunt1: "GET 'EM, BOYS!", t_taunt2: "YOU'RE DEAD MEAT!", t_taunt3: 'THIS IS OUR TURF!', t_taunt4: 'COME HERE, HERO!',
   bh_intro: 'NOBODY WALKS OUT OF HERE.', bh_taunt1: 'IS THAT IT?', bh_taunt2: "I'LL CRUSH YOU FLAT!", bh_ko: 'IMPOSSIBLE!',
   v_taunt: 'HEY SUGAR, WANNA DANCE?', st_taunt: 'CHECK THIS OUT!', g_taunt: 'BURN, BABY, BURN!', g_ko: 'MY BIKE...',
@@ -533,7 +534,7 @@ export class Game {
       }
       // JUMP: Brick back suplex / Kat scissor takedown; SPECIAL: Brick giant swing
       if (p.jumpP) { if (d.id === 'brick') { h.set('suplex'); sfx.play('grab'); } else { h.set('scissor'); sfx.play('jump'); } h.landed = false; return; }
-      if (p.specialP && d.id === 'brick') { h.set('gswing'); h.spinA = h.face > 0 ? 0 : Math.PI; h.spinSnd = 0; h.hitIds.clear(); e.heldT = 0; this.speak(h, 'b_throw', 2); return; }
+      if (p.specialP && d.id === 'brick') { h.set('gswing'); h.spinA = h.face > 0 ? 0 : Math.PI; h.spinSnd = 0; h.hitIds.clear(); e.heldT = 0; this.speak(h, this.vo(h, 'throw'), 2); return; }
       if (h.t > 2.4) { e.set('idle'); e.holder = null; h.held = null; h.set('idle'); }
       return;
     }
@@ -708,7 +709,7 @@ export class Game {
         const k = h.t / 0.2; e.x = h.x + h.face * (58 - 46 * k); e.y = h.y + 1; e.z = 150 * k; e.face = -h.face;
         return;
       }
-      if (!h.landed) { h.landed = true; if (e) { e.x = h.x - h.face * 6; fling(-h.face * 330, 420, 170, 12); } if (Math.random() < 0.6) this.speak(h, 'b_throw'); this.onEvent('throw'); }
+      if (!h.landed) { h.landed = true; if (e) { e.x = h.x - h.face * 6; fling(-h.face * 330, 420, 170, 12); } if (Math.random() < 0.6) this.speak(h, this.vo(h, 'throw')); this.onEvent('throw'); }
       h.frame = h.hx ? HX.hurtHigh : d.fr.throw;
       if (h.t > 0.62) h.set('idle');
       return;
@@ -857,7 +858,11 @@ export class Game {
     }
     for (const pr of this.props) if (Math.abs(pr.x - h.x) < c.radius && Math.abs(pr.y - h.y) < 40) this.hitProp(pr, h, 3);
   }
-  vo(h: Hero, line: string) { return (h.def.id === 'kat' ? 'k_' : 'b_') + line; }
+  vo(h: Hero, line: string) {
+    if (h.def.id === 'kat') return 'k_' + line;
+    // Brick has three takes of his throw and taunt lines
+    return 'b_' + line + ((line === 'throw' || line === 'taunt') ? ['', '2', '3'][Math.floor(Math.random() * 3)] : '');
+  }
   hittable(e: Enemy) { return !e.gone && e.state !== 'dead' && e.state !== 'down' && e.state !== 'fall' && e.state !== 'bounce' && e.state !== 'getup' && e.state !== 'thrown' && e.invuln <= 0 && !e.entering; }
   heroStrike(h: Hero, hit: Hit, air: boolean) {
     let n = 0;
