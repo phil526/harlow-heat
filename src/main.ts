@@ -397,6 +397,7 @@ function drawIntroCards(gm: Game) {
 }
 function drawHUD(gm: Game) {
   drawDim(gm);
+  gm.drawHeli(g);
   // top bar
   const grd = g.createLinearGradient(0, 0, 0, 92); grd.addColorStop(0, 'rgba(8,2,20,0.75)'); grd.addColorStop(1, 'rgba(8,2,20,0)');
   g.fillStyle = grd; g.fillRect(0, 0, VW, 92);
@@ -707,6 +708,7 @@ function drawObjective(gm: Game) {
     }
   }
   // little stage map under the timer: where you are, what's cleared, where to go next
+  if (gm.intro) return;
   const bw = 50, bh = 13, gx = 56, gy = 17, x0 = VW / 2 - (3 * gx + bw) / 2, y0 = 82;
   const pos = (k: string) => [x0 + MAP[k][0] * gx, y0 + MAP[k][1] * gy];
   g.save(); g.globalAlpha = 0.9;

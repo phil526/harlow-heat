@@ -149,7 +149,7 @@ export class Game {
   continues = 0; dmgTaken = 0; playT = 0; hintsShown = new Set<string>();
   vs: { boss: Enemy; t: number } | null = null;
   // the boss's entrance (music cut, lights down, thugs line up, the arrival, a name card, the hero squares up)
-  intro: { boss: Enemy; t: number; flank: { e: Enemy; x: number; y: number }[]; landed: boolean; landT: number; slamT: number; lineT: number; hero: Hero; line: string; said: number } | null = null;
+  intro: { boss: Enemy; t: number; flank: { e: Enemy; x: number; y: number }[]; landed: boolean; landT: number; slamT: number; lineT: number; hero: Hero; line: string; said: number; heli?: { x: number; y: number; x0: number; beat: number; vol: number } } | null = null;
   // after a boss goes down: a spotlight on the winners
   spot: { t: number } | null = null; flashT = 0; koT = 0; koAt = { x: 0, y: 0 };
   zoom = 1; zoomAt = { x: 0, y: 0 }; amb = new Ambient();
@@ -1292,9 +1292,18 @@ export class Game {
     if (!I.landed) {
       b.frame = b.def.fr.idle;
       if (mama) {
-        // sliding down her anchor chain from above
-        if (t > T0) { b.z = Math.max(0, 640 * (1 - (t - T0) / 1.05)); if (Math.floor(t / 0.16) !== Math.floor((t - dt) / 0.16)) sfx.play('chain'); }
-        if (b.z <= 0 && t > T0) this.introLand(I);
+        // a gang helicopter thunders in over the roof, searchlight on the landing spot, and she slides down her chain from its door
+        const Hl = I.heli || (I.heli = { x: this.cam.x + VW + 420, y: this.cam.y + 112, x0: this.cam.x + VW + 420, beat: 0, vol: 0 });
+        const k = clamp((t - 0.1) / 2.0, 0, 1), ez = 1 - (1 - k) * (1 - k) * (1 - k);
+        Hl.x = Hl.x0 + (b.x + 40 - Hl.x0) * ez; Hl.vol = Math.min(1, t / 1.6);
+        const DROP = 2.25, hands = Hl.y + 46 + Math.sin(t * 3) * 4;
+        const z0 = b.y - hands - 194;
+        if (b.ex) b.frame = 17;   // hanging off the chain slung over her shoulder
+        this.faceTarget(b, I.hero);
+        if (t < DROP) b.z = 3000;
+        else { b.z = Math.max(0, z0 * (1 - (t - DROP) / 1.0)); if (Math.floor(t / 0.16) !== Math.floor((t - dt) / 0.16)) sfx.play('chain'); }
+        if (t > 1.5 && Math.random() < 0.5) this.puff(b.x + rnd(-160, 160), b.y + rnd(-20, 20), 0.9);   // rotor wash
+        if (t > DROP && b.z <= 0) this.introLand(I);
       } else {
         // straight down through the cinema screen, the torn canvas raining after him
         if (t > T0 && t - dt <= T0) {
@@ -1313,6 +1322,11 @@ export class Game {
       // the hero squares up
       if (L > 2.0 && !I.lineT) { I.lineT = t; this.bubbles = this.bubbles.filter((x) => x.a !== I.hero); this.bubbles.push({ a: I.hero, text: I.line, t: 0, life: 1.7 }); }
       if (L > 3.5) this.endIntro();
+    }
+    if (I.heli) {
+      const Hl = I.heli;
+      if (I.landed && t - I.landT > 0.6) { Hl.x -= 300 * dt; Hl.y -= 110 * dt; Hl.vol = Math.max(0, Hl.vol - dt * 0.45); }
+      Hl.beat -= dt; if (Hl.beat <= 0) { Hl.beat = 1 / 11; sfx.rotor(Hl.vol); }
     }
     for (const h of this.heroes) if (!h.out && h.state === 'idle') { h.face = Math.sign(b.x - h.x) || h.face; h.frame = h.def.fr.idle; }
     // skip with ATTACK or START once it has started
@@ -2516,14 +2530,117 @@ export class Game {
     }
     g.restore();
   }
+  drawHeli(g: CanvasRenderingContext2D) {
+    const I = this.intro; if (!I || !I.heli) return;
+    const Hl = I.heli, b = I.boss, cx = this.cam.x, cy = this.cam.y, t = I.t;
+    const x = Math.round(Hl.x - cx), y = Math.round(Hl.y - cy + Math.sin(t * 3) * 4);
+    if (x < -420 || x > VW + 420 || y < -160) return;
+    const moving = !I.landed ? Math.max(0, 1 - Math.min(1, (t - 0.1) / 2.0)) : I.t - I.landT > 0.6 ? 0.8 : 0, tilt = -0.1 * moving;
+    g.save();
+    const rot = (px: number, py: number): [number, number] => [x + px * Math.cos(tilt) - py * Math.sin(tilt), y + px * Math.sin(tilt) + py * Math.cos(tilt)];
+    // searchlight from the lamp under the nose down onto the landing spot
+    if (!I.landed || I.t - I.landT < 1.2) {
+      const [nx, ny] = rot(-112, 44), fx = b.x - cx, fy = b.y - cy;
+      g.save(); g.globalCompositeOperation = 'lighter';
+      const gr = g.createLinearGradient(nx, ny, fx, fy); gr.addColorStop(0, 'rgba(255,248,210,0.42)'); gr.addColorStop(1, 'rgba(255,240,190,0.12)');
+      g.fillStyle = gr; g.beginPath(); g.moveTo(nx - 6, ny); g.lineTo(nx + 6, ny); g.lineTo(fx + 110, fy); g.lineTo(fx - 110, fy); g.closePath(); g.fill();
+      g.fillStyle = 'rgba(255,245,200,0.22)'; g.beginPath(); g.ellipse(fx, fy, 120, 30, 0, 0, Math.PI * 2); g.fill();
+      g.restore();
+    }
+    g.save(); g.translate(x, y); g.rotate(tilt);
+    const ink = '#120814', hull = '#3a414e', rust = '#c0582a';
+    // tail boom with the gang's name stencilled on
+    g.fillStyle = ink; g.beginPath(); g.moveTo(56, -30); g.lineTo(242, -17); g.lineTo(242, 1); g.lineTo(56, 26); g.closePath(); g.fill();
+    let gr = g.createLinearGradient(0, -26, 0, 22); gr.addColorStop(0, '#5c6574'); gr.addColorStop(0.45, hull); gr.addColorStop(1, '#22262e');
+    g.fillStyle = gr; g.beginPath(); g.moveTo(58, -26); g.lineTo(238, -14); g.lineTo(238, -2); g.lineTo(58, 21); g.closePath(); g.fill();
+    g.fillStyle = rust; g.beginPath(); g.moveTo(66, -6); g.lineTo(200, -9); g.lineTo(200, -5); g.lineTo(66, 1); g.closePath(); g.fill();
+    g.font = '7px "Press Start 2P", monospace'; g.textAlign = 'left'; g.fillStyle = '#e8b070'; g.fillText('RUST DOGS', 92, -12);
+    // swept tail fin, stabiliser and the spinning tail rotor
+    g.fillStyle = ink; g.beginPath(); g.moveTo(204, -14); g.lineTo(238, -62); g.lineTo(254, -62); g.lineTo(246, -2); g.closePath(); g.fill();
+    g.fillStyle = '#4c5462'; g.beginPath(); g.moveTo(211, -15); g.lineTo(240, -57); g.lineTo(249, -57); g.lineTo(242, -6); g.closePath(); g.fill();
+    g.fillStyle = rust; g.beginPath(); g.moveTo(237, -50); g.lineTo(241, -57); g.lineTo(249, -57); g.lineTo(248, -50); g.closePath(); g.fill();
+    g.fillStyle = ink; g.fillRect(196, -6, 30, 6);
+    g.fillStyle = 'rgba(40,40,52,0.28)'; g.beginPath(); g.arc(246, -36, 24, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = 'rgba(24,22,32,0.75)'; g.lineWidth = 3; const ta = t * 60;
+    g.beginPath(); g.moveTo(246 + Math.cos(ta) * 24, -36 + Math.sin(ta) * 24); g.lineTo(246 - Math.cos(ta) * 24, -36 - Math.sin(ta) * 24); g.stroke();
+    g.fillStyle = ink; g.beginPath(); g.arc(246, -36, 4, 0, Math.PI * 2); g.fill();
+    // skids, upturned at the front
+    g.strokeStyle = ink; g.lineWidth = 6; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(-58, 44); g.lineTo(-66, 66); g.moveTo(34, 44); g.lineTo(28, 66); g.stroke();
+    g.beginPath(); g.moveTo(74, 66); g.lineTo(-96, 66); g.quadraticCurveTo(-114, 66, -118, 54); g.stroke();
+    g.strokeStyle = '#6a7280'; g.lineWidth = 2; g.beginPath(); g.moveTo(72, 65); g.lineTo(-96, 65); g.quadraticCurveTo(-112, 65, -116, 55); g.stroke();
+    // engine housing on the roof, exhaust glowing at the back
+    g.fillStyle = ink; g.beginPath(); g.roundRect(-58, -70, 104, 28, 9); g.fill();
+    gr = g.createLinearGradient(0, -68, 0, -44); gr.addColorStop(0, '#6a7382'); gr.addColorStop(1, '#2c313a');
+    g.fillStyle = gr; g.beginPath(); g.roundRect(-54, -66, 96, 22, 7); g.fill();
+    g.fillStyle = '#15121a'; for (let i = 0; i < 6; i++) g.fillRect(4 + i * 6, -61, 3, 12);
+    g.fillStyle = ink; g.fillRect(40, -64, 20, 12); g.fillStyle = 'rgba(255,140,60,' + (0.45 + 0.25 * Math.sin(t * 20)) + ')'; g.fillRect(56, -61, 4, 6);
+    // fuselage: rounded nose, deep cabin, sweeping into the boom
+    const body = () => { g.beginPath(); g.moveTo(-140, 18); g.bezierCurveTo(-144, -12, -122, -44, -82, -50); g.lineTo(32, -52); g.bezierCurveTo(60, -52, 70, -36, 72, -26); g.lineTo(72, 26); g.bezierCurveTo(58, 46, 20, 50, -20, 50); g.lineTo(-100, 48); g.bezierCurveTo(-126, 46, -138, 34, -140, 18); g.closePath(); };
+    g.fillStyle = ink; g.strokeStyle = ink; g.lineWidth = 8; body(); g.stroke(); g.fill();
+    gr = g.createLinearGradient(0, -52, 0, 50); gr.addColorStop(0, '#66707e'); gr.addColorStop(0.3, hull); gr.addColorStop(0.75, '#2a2f38'); gr.addColorStop(1, '#1c1f26');
+    g.save(); body(); g.clip();
+    g.fillStyle = gr; g.fillRect(-150, -60, 230, 120);
+    g.fillStyle = rust; g.fillRect(-150, 14, 230, 9);
+    g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(-150, 23, 230, 3);
+    g.fillStyle = 'rgba(255,255,255,0.10)'; g.fillRect(-150, -48, 230, 4);
+    // panel seams and rivets
+    g.strokeStyle = 'rgba(10,8,14,0.55)'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(-52, -52); g.lineTo(-52, 50); g.moveTo(58, -52); g.lineTo(58, 50); g.moveTo(-150, 34); g.lineTo(80, 34); g.stroke();
+    g.fillStyle = 'rgba(200,210,220,0.35)'; for (let i = 0; i < 10; i++) g.fillRect(-46 + i * 11, 38, 2, 2);
+    g.restore();
+    // cockpit bubble with the pilot in it
+    const glass = () => { g.beginPath(); g.moveTo(-134, 10); g.bezierCurveTo(-136, -16, -118, -42, -84, -44); g.lineTo(-60, -44); g.lineTo(-60, 10); g.closePath(); };
+    gr = g.createLinearGradient(-130, -44, -60, 10); gr.addColorStop(0, '#3e7ea0'); gr.addColorStop(0.6, '#1c3c56'); gr.addColorStop(1, '#10202e');
+    g.fillStyle = gr; glass(); g.fill(); g.strokeStyle = ink; g.lineWidth = 3; g.stroke();
+    g.save(); glass(); g.clip();
+    g.fillStyle = '#0c0a12'; g.beginPath(); g.arc(-82, -18, 10, 0, Math.PI * 2); g.fill(); g.fillRect(-96, -10, 30, 22);
+    g.fillStyle = 'rgba(255,200,80,0.8)'; g.fillRect(-92, -21, 8, 3);
+    g.fillStyle = 'rgba(190,235,255,0.35)'; g.beginPath(); g.moveTo(-126, -4); g.quadraticCurveTo(-118, -30, -90, -38); g.lineTo(-86, -32); g.quadraticCurveTo(-110, -24, -118, 0); g.closePath(); g.fill();
+    g.fillStyle = 'rgba(190,235,255,0.2)'; g.fillRect(-74, -40, 5, 46);
+    g.restore();
+    g.fillStyle = ink; g.fillRect(-98, -44, 4, 54);
+    // open side door, a red light inside, the slid-back door panel and the winch above it
+    g.fillStyle = '#0a0610'; g.fillRect(-46, -38, 58, 64);
+    gr = g.createRadialGradient(-17, -32, 2, -17, -20, 46); gr.addColorStop(0, 'rgba(255,70,40,0.55)'); gr.addColorStop(1, 'rgba(255,40,30,0)');
+    g.fillStyle = gr; g.fillRect(-46, -38, 58, 64);
+    g.fillStyle = ink; g.fillRect(-48, -40, 110, 4);
+    g.fillStyle = ink; g.fillRect(12, -36, 46, 62); g.fillStyle = '#4a5260'; g.fillRect(15, -33, 40, 56); g.fillStyle = '#1c3c56'; g.fillRect(22, -26, 26, 16); g.fillStyle = rust; g.fillRect(15, 14, 40, 6);
+    g.strokeStyle = ink; g.lineWidth = 4; g.beginPath(); g.moveTo(-40, -36); g.lineTo(-40, -46); g.lineTo(-18, -46); g.stroke();
+    g.fillStyle = '#8a7a6a'; g.beginPath(); g.arc(-18, -42, 4, 0, Math.PI * 2); g.fill();
+    // nose lamp and nav lights
+    g.fillStyle = ink; g.beginPath(); g.arc(-112, 44, 8, 0, Math.PI * 2); g.fill(); g.fillStyle = '#fff6d0'; g.beginPath(); g.arc(-112, 44, 5, 0, Math.PI * 2); g.fill();
+    const blink = Math.floor(t * 3) % 2 === 0;
+    if (blink) { g.fillStyle = '#ff3a2a'; g.beginPath(); g.arc(-4, -72, 5, 0, Math.PI * 2); g.fill(); g.fillStyle = 'rgba(255,60,40,0.35)'; g.beginPath(); g.arc(-4, -72, 14, 0, Math.PI * 2); g.fill(); }
+    g.fillStyle = '#3aff6a'; g.beginPath(); g.arc(66, 10, 3, 0, Math.PI * 2); g.fill();
+    if (Math.floor(t * 5) % 5 === 0) { g.fillStyle = '#ffffff'; g.beginPath(); g.arc(250, -60, 4, 0, Math.PI * 2); g.fill(); }
+    // rotor mast and the main rotor: a blurred disc with two blades flicking round
+    g.fillStyle = ink; g.fillRect(-10, -86, 12, 18); g.beginPath(); g.ellipse(-4, -86, 12, 5, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = 'rgba(20,20,30,0.26)'; g.beginPath(); g.ellipse(-4, -88, 270, 11, 0, 0, Math.PI * 2); g.fill();
+    const ra = t * 38;
+    for (let i = 0; i < 2; i++) { const c = Math.cos(ra + i * Math.PI); g.fillStyle = 'rgba(14,12,20,0.85)'; g.fillRect(-4 + Math.min(0, c * 270), -91, Math.abs(c * 270), 5); }
+    g.restore();
+    // the chain from the winch: to her hands while she slides, then swinging free until it is gone
+    const [wx, wy] = rot(-18, -40);
+    if (!I.landed && b.z < 2000) {
+      const hx = b.x - cx - b.face * (b.ex ? 47 : -18), hy = b.y - b.z - cy - (b.ex ? 194 : b.height * 0.9);
+      this.chainLinks(g, wx, wy, hx, hy);
+    } else if (I.landed) {
+      const L = I.t - I.landT, sw = Math.sin(L * 5) * 26 * Math.exp(-L * 0.8);
+      this.chainLinks(g, wx, wy, wx + sw - (L > 0.6 ? 18 : 0), wy + 150);
+    }
+    g.restore();
+  }
+  chainLinks(g: CanvasRenderingContext2D, x0: number, y0: number, x1: number, y1: number) {
+    const n = Math.max(2, Math.floor(Math.hypot(x1 - x0, y1 - y0) / 11));
+    for (let i = 0; i <= n; i++) { const k = i / n, px = x0 + (x1 - x0) * k, py = y0 + (y1 - y0) * k; g.fillStyle = '#1a0d2a'; g.beginPath(); g.ellipse(px, py, i % 2 ? 3 : 5.5, i % 2 ? 6 : 4, 0, 0, Math.PI * 2); g.fill(); g.fillStyle = i % 2 ? '#8a7a6a' : '#b0a090'; g.beginPath(); g.ellipse(px, py, i % 2 ? 1.8 : 4, i % 2 ? 4.5 : 2.6, 0, 0, Math.PI * 2); g.fill(); }
+  }
   // the chain Mama slides down on, and her anchor swung round her head once she lands
   drawIntroWorld(g: CanvasRenderingContext2D, cx: number, cy: number) {
     const I = this.intro!, b = I.boss; if (b.def.id !== 'mama') return;
     const hx = b.x - cx + b.face * 18, hy = b.y - b.z - cy - b.height * 0.9;
     const link = (x0: number, y0: number, x1: number, y1: number) => { const n = Math.max(2, Math.floor(Math.hypot(x1 - x0, y1 - y0) / 11)); for (let i = 0; i <= n; i++) { const k = i / n, x = x0 + (x1 - x0) * k, y = y0 + (y1 - y0) * k; g.fillStyle = '#1a0d2a'; g.beginPath(); g.ellipse(x, y, i % 2 ? 3 : 5.5, i % 2 ? 6 : 4, 0, 0, Math.PI * 2); g.fill(); g.fillStyle = i % 2 ? '#8a7a6a' : '#b0a090'; g.beginPath(); g.ellipse(x, y, i % 2 ? 1.8 : 4, i % 2 ? 4.5 : 2.6, 0, 0, Math.PI * 2); g.fill(); } };
     g.save();
-    if (!I.landed) link(hx, -20, hx, hy);
-    else { const L = I.t - I.landT; if (L > 0.45 && L < 1.95) { const a = L * 11, r = 95, ax = b.x - cx + Math.cos(a) * r, ay = b.y - cy - b.height * 1.05 + Math.sin(a) * r * 0.28; link(hx, hy, ax, ay); g.fillStyle = '#3a2a22'; g.strokeStyle = '#1a0d2a'; g.lineWidth = 3; g.beginPath(); g.arc(ax, ay, 13, 0, Math.PI * 2); g.fill(); g.stroke(); g.fillStyle = '#8a4a2a'; g.fillRect(ax - 3, ay - 16, 6, 22); } }
+    if (I.landed) { const L = I.t - I.landT; if (L > 0.45 && L < 1.95) { const a = L * 11, r = 95, ax = b.x - cx + Math.cos(a) * r, ay = b.y - cy - b.height * 1.05 + Math.sin(a) * r * 0.28; link(hx, hy, ax, ay); g.fillStyle = '#3a2a22'; g.strokeStyle = '#1a0d2a'; g.lineWidth = 3; g.beginPath(); g.arc(ax, ay, 13, 0, Math.PI * 2); g.fill(); g.stroke(); g.fillStyle = '#8a4a2a'; g.fillRect(ax - 3, ay - 16, 6, 22); } }
     g.restore();
   }
   drawBubble(g: CanvasRenderingContext2D, b: { a: Actor; text: string; t: number; life: number }, cx: number, cy: number) {

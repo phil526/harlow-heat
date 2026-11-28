@@ -171,6 +171,11 @@ function startSynth(name: string) {
 }
 // a boss's last stand: the tune drops out (recorded music ducks right down) and only pounding drums are left
 let intenseOn = false;
+// helicopter rotor: one low whump of the blades, v = how loud (distance)
+export function rotor(v: number) {
+  if (!ac || ac.state !== 'running' || v <= 0.01) return; const t = ac.currentTime;
+  noise(t, 0.09, 140, 0.7, 0.55 * v, 'lowpass'); noise(t, 0.05, 900, 1.2, 0.12 * v, 'bandpass'); tone(t, 0.08, 62, 48, 0.35 * v, 'sine');
+}
 export function intense(on: boolean) {
   if (intenseOn === on) return; intenseOn = on;
   if (musEl) musEl.volume = Math.min(1, vol.music * 1.6) * (on ? 0.12 : 1);
