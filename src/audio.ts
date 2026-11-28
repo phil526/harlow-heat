@@ -62,6 +62,17 @@ export function scream(name: string) {
   if (!playBuf(name + '_scream', 1.15) && !playBuf(name, 1.1)) play('ko');
 }
 const SFX_GAIN: Record<string, number> = { hit: 0.9, hitHeavy: 1, swing: 0.55, thud: 0.8, slam: 1, wood: 0.8, crash: 0.85, door: 0.9, grab: 0.7, dash: 0.6, special: 0.8, rev: 0.7, pickup: 0.7, eat: 0.8, glass: 0.9, bikecrash: 0.9, pipe: 0.9, knife: 0.8, bin: 0.8 };
+/** a blow landing: each kind has its own weight, layered with a slap, and a slightly different pitch every time */
+export function hit(style: string, heavy: boolean) {
+  if (!ac || ac.state !== 'running') return;
+  const t = ac.currentTime, r = () => 0.94 + Math.random() * 0.12;
+  const rec = (n: string, rate: number, gain: number) => { if (!vol.recorded) return false; const list = (bufs[n] || []).filter(Boolean); if (!list.length) return false; const s = ac!.createBufferSource(); s.buffer = list[Math.floor(Math.random() * list.length)]; s.playbackRate.value = rate; const g = ac!.createGain(); g.gain.value = gain; s.connect(g); g.connect(sfxBus); s.start(); return true; };
+  if (style === 'jab') { if (!rec('hit', 1.12 * r(), 0.85)) tone(t, 0.08, 190, 70, 0.6); noise(t, 0.035, 3200, 1.4, 0.35); }
+  else if (style === 'kick') { if (!rec('hit', 0.86 * r(), 0.95)) tone(t, 0.1, 150, 55, 0.7); tone(t, 0.12, 110, 45, 0.45); noise(t, 0.05, 1400, 1.2, 0.3); }
+  else if (style === 'enemy') { if (!rec(heavy ? 'hitHeavy' : 'hit', 0.95 * r(), heavy ? 1 : 0.9)) tone(t, 0.1, 150, 50, 0.7); }
+  else { if (!rec('hitHeavy', 0.92 * r(), 1)) tone(t, 0.16, 130, 40, 0.9); tone(t, 0.2, 95, 32, 0.75); noise(t, 0.06, 2600, 1.2, 0.4); }
+  if (heavy && style !== 'enemy') noise(t + 0.01, 0.14, 500, 0.7, 0.35, 'lowpass');
+}
 export function play(name: string) {
   if (!ac || ac.state !== 'running') return;
   if (vol.recorded && playBuf(name, SFX_GAIN[name] ?? 0.8)) return;

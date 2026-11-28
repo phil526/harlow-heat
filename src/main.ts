@@ -312,9 +312,14 @@ function drawHUD(gm: Game) {
     }
     if (h.out) { text(h.continueT > 0 ? 'CONTINUE? ' + Math.floor(h.continueT) : 'GAME OVER', tx + 120, 72, 11, '#ff6a7a'); }
     else if (h.foe && h.foeT > 0) {
-      face(h.foe.def.id, tx, 62, 24);
-      text(h.foe.def.name, tx + 32, 78, 9, '#ffd0d8', 'left');
-      bar(tx + 110, 68, 100, 8, h.foe.hp / h.foe.maxHp, '#ff8a3a', '#401020');
+      // the last enemy you hit: face, name and a bar whose red chunk drains a moment after each blow
+      const fo = h.foe, fx0 = tx + 40, fw = 176, fh = 11, fy = 73;
+      face(fo.def.id, tx, 58, 34);
+      text(fo.def.name, fx0, 68, 10, '#ffd0d8', 'left');
+      g.fillStyle = '#1a0d2a'; g.fillRect(fx0 - 3, fy - 3, fw + 6, fh + 6); g.fillStyle = '#401020'; g.fillRect(fx0, fy, fw, fh);
+      g.fillStyle = '#ff2a3a'; g.fillRect(fx0, fy, fw * Math.max(0, Math.max(fo.hp, fo.hpTrail) / fo.maxHp), fh);
+      g.fillStyle = '#ff9a3a'; g.fillRect(fx0, fy, fw * Math.max(0, fo.hp / fo.maxHp), fh);
+      g.fillStyle = 'rgba(255,255,255,0.35)'; g.fillRect(fx0, fy, fw * Math.max(0, fo.hp / fo.maxHp), 3);
     }
   }
   text('TIME', VW / 2, 22, 10, '#ffe14a');
@@ -322,7 +327,7 @@ function drawHUD(gm: Game) {
   text(gm.room.name, VW / 2, 72, 8, '#c9bde8');
   // boss bar
   const boss = gm.enemies.find((e) => e.def.boss && e.hp > 0);
-  if (boss) { text(boss.def.name, VW / 2, VH - 36, 12, '#ff8a3a'); bar(VW / 2 - 200, VH - 28, 400, 12, boss.hp / boss.maxHp, '#ff8a3a', '#401020'); }
+  if (boss) { text(boss.def.name, VW / 2, VH - 36, 12, '#ff8a3a'); bar(VW / 2 - 200, VH - 28, 400, 12, Math.max(boss.hp, boss.hpTrail) / boss.maxHp, '#ff2a3a', '#401020'); g.fillStyle = '#ff8a3a'; g.fillRect(VW / 2 - 200, VH - 28, 400 * boss.hp / boss.maxHp, 12); }
   drawObjective(gm);
   if (gm.bannerT > 0) { const a = Math.min(1, gm.bannerT * 2); g.globalAlpha = a; g.fillStyle = 'rgba(10,4,25,0.6)'; g.fillRect(0, VH / 2 - 40, VW, 64); text(gm.banner, VW / 2, VH / 2 + 2, 24, '#ffe14a'); g.globalAlpha = 1; }
   if (gm.flashT > 0) { g.fillStyle = `rgba(255,255,255,${Math.min(1, gm.flashT * 4)})`; g.fillRect(0, 0, VW, VH); }
@@ -352,22 +357,23 @@ function drawHUD(gm: Game) {
 let comicT = 0;
 const PANELS: Panel[] = [
   { cap: 'HARLOW CITY, 1987. AFTER DARK, THE GANGS RUN THE SOUTHSIDE.' },
-  { cap: 'VICTOR CRANE WANTS THE WHOLE BLOCK. HE IS PAYING THE GANGS TO CLEAR IT.', bub: ['BURN IT ALL DOWN.', 0.34, 0.5] },
-  { cap: "TONIGHT THEY HIT DOT'S DINER.", bub: ['SOMEBODY HELP!', 0.66, 0.34] },
-  { cap: 'BUT DOT HAS FRIENDS.', bub: ["NOBODY TOUCHES DOT'S!", 0.3, 0.22] },
+  { cap: 'VICTOR CRANE WANTS THE WHOLE BLOCK. HE IS PAYING THE GANGS TO CLEAR IT.', bub: ['BURN IT ALL DOWN.', 0.52, 0.16] },
+  { cap: "TONIGHT THEY HIT DOT'S DINER.", bub: ['SOMEBODY HELP!', 0.84, 0.34] },
+  { cap: 'BUT DOT HAS FRIENDS.', bub: ["NOBODY TOUCHES DOT'S!", 0.64, 0.17] },
 ];
 const PANEL_T = 3.6;
+// bub: [line, speaker's face x, face y] as fractions of the panel; the bubble sits in the band above the art and points down at them
 type Panel = { cap: string; bub?: [string, number, number] };
 const PANELS2: Panel[] = [
   { cap: 'THE ROXY GOES QUIET. BULKHEAD IS DOWN FOR THE COUNT.' },
-  { cap: "IN HIS POCKET: A FLYER FOR PIER 9, RIVERTOWN DOCKS. CRANE'S NEXT JOB.", bub: ['THE DOCKS? TONIGHT?', 0.62, 0.2] },
-  { cap: 'ACROSS TOWN, VICTOR CRANE GETS THE NEWS.', bub: ['SEND EVERY RIDER WE HAVE!', 0.5, 0.2] },
-  { cap: "IT'S A LONG RIDE TO RIVERTOWN. NO TIME TO WASTE.", bub: ["LET'S RIDE!", 0.72, 0.2] },
+  { cap: "IN HIS POCKET: A FLYER FOR PIER 9, RIVERTOWN DOCKS. CRANE'S NEXT JOB.", bub: ['THE DOCKS? TONIGHT?', 0.6, 0.22] },
+  { cap: 'ACROSS TOWN, VICTOR CRANE GETS THE NEWS.', bub: ['SEND EVERY RIDER WE HAVE!', 0.4, 0.24] },
+  { cap: "IT'S A LONG RIDE TO RIVERTOWN. NO TIME TO WASTE.", bub: ["LET'S RIDE!", 0.67, 0.25] },
 ];
 const PANELS3: Panel[] = [
   { cap: 'RIVERTOWN DOCKS. MIDNIGHT.' },
-  { cap: "CRANE'S SHIPMENT COMES IN TONIGHT.", bub: ["HE'S DOWN THERE.", 0.3, 0.2] },
-  { cap: 'AND CRANE HAS BROUGHT HIS WHOLE ARMY.', bub: ['NOBODY LEAVES THESE DOCKS.', 0.62, 0.2] },
+  { cap: "CRANE'S SHIPMENT COMES IN TONIGHT.", bub: ["HE'S DOWN THERE.", 0.2, 0.2] },
+  { cap: 'AND CRANE HAS BROUGHT HIS WHOLE ARMY.', bub: ['NOBODY LEAVES THESE DOCKS.', 0.45, 0.13] },
   { cap: 'STAGE 2: RIVERTOWN DOCKS. COMING SOON...' },
 ];
 let page: { img: HTMLImageElement; panels: Panel[]; then: () => void } = { img: null as unknown as HTMLImageElement, panels: [], then: () => {} };
@@ -383,24 +389,31 @@ function drawComic() {
   const img = page.img, PANELS = page.panels; g.fillStyle = '#000'; g.fillRect(0, 0, VW, VH);
   const i = Math.min(PANELS.length - 1, Math.floor(comicT / PANEL_T)), u = (comicT - i * PANEL_T) / PANEL_T;
   const pw = img.width / 2, ph = img.height / 2, sx = (i % 2) * pw, sy = Math.floor(i / 2) * ph;
-  // slow push-in on the current panel
+  // the panel sits framed in the middle: speech goes in the band above it, the caption in the band below,
+  // so neither covers a face or the artwork
+  const IW = 768, IH = 432, IX = (VW - IW) / 2, IY = 52;
   const z = 1 + u * 0.05, cw = pw / z, ch = ph / z, cx = sx + (pw - cw) * 0.5, cy = sy + (ph - ch) * 0.15;
-  const sc = Math.max(VW / cw, VH / ch);
   g.globalAlpha = Math.min(1, (comicT - i * PANEL_T) * 3);
-  g.drawImage(img, cx, cy, cw, ch, (VW - cw * sc) / 2, (VH - ch * sc) / 2, cw * sc, ch * sc);
+  g.drawImage(img, cx, cy, cw, ch, IX, IY, IW, IH);
+  g.strokeStyle = '#fff'; g.lineWidth = 3; g.strokeRect(IX - 2, IY - 2, IW + 4, IH + 4);
   g.globalAlpha = 1;
   const P = PANELS[i];
-  const lines = wrap(P.cap, 34); g.fillStyle = '#ffe14a'; g.fillRect(18, 18, 560, 22 + lines.length * 22); g.strokeStyle = '#1a0d2a'; g.lineWidth = 4; g.strokeRect(18, 18, 560, 22 + lines.length * 22);
-  lines.forEach((l, k) => text(l, 34, 44 + k * 22, 12, '#1a0d2a', 'left', ''));
-  if (P.bub && u > 0.3) {
-    const [bt, bx, by] = P.bub; const w = bt.length * 13 + 36, x = VW * bx - w / 2, y = VH * by;
+  const lines = wrap(P.cap, 62), capH = 14 + lines.length * 18, capY = IY + IH + (VH - IY - IH - capH) / 2 + 2;
+  g.fillStyle = '#ffe14a'; g.fillRect(IX, capY, IW, capH); g.strokeStyle = '#1a0d2a'; g.lineWidth = 3; g.strokeRect(IX, capY, IW, capH);
+  lines.forEach((l, k) => text(l, VW / 2, capY + 21 + k * 18, 11, '#1a0d2a', 'center', ''));
+  if (P.bub && u > 0.25) {
+    const [bt, fx, fy] = P.bub; const w = bt.length * 13 + 40;
+    // map the face from panel space to the screen, allowing for the slow push-in
+    const faceX = IX + ((sx + fx * pw - cx) / cw) * IW, faceY = IY + ((sy + fy * ph - cy) / ch) * IH;
+    const bx = Math.max(10 + w / 2, Math.min(VW - 10 - w / 2, faceX)), by = 26;
+    const tipX = faceX + (bx - faceX) * 0.25, tipY = Math.min(faceY - 26, IY + 30);
     g.fillStyle = '#fff'; g.strokeStyle = '#1a0d2a'; g.lineWidth = 4;
-    g.beginPath(); g.ellipse(x + w / 2, y, w / 2, 30, 0, 0, Math.PI * 2); g.fill(); g.stroke();
-    g.beginPath(); g.moveTo(x + w * 0.45, y + 24); g.lineTo(x + w * 0.5, y + 58); g.lineTo(x + w * 0.6, y + 24); g.fill(); g.stroke();
-    g.fillStyle = '#fff'; g.fillRect(x + w * 0.45 + 3, y + 18, w * 0.15 - 4, 10);
-    text(bt, x + w / 2, y + 6, 13, '#1a0d2a', 'center', '');
+    g.beginPath(); g.moveTo(bx - 14, by + 14); g.lineTo(tipX, Math.max(IY + 8, tipY)); g.lineTo(bx + 14, by + 14); g.closePath(); g.fill(); g.stroke();
+    g.beginPath(); g.ellipse(bx, by, w / 2, 22, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.fillRect(bx - 12, by + 10, 24, 10);
+    text(bt, bx, by + 6, 13, '#1a0d2a', 'center', '');
   }
-  if (comicT > 0.6) text('ATTACK: NEXT', VW - 16, VH - 14, 9, '#fff', 'right');
+  if (comicT > 0.6) { text('ATTACK:', VW - 48, VH - 34, 8, '#fff', 'center'); text('NEXT', VW - 48, VH - 20, 8, '#fff', 'center'); }
 }
 
 
@@ -677,7 +690,7 @@ function frame(now: number) {
   tap = null;
   requestAnimationFrame(frame);
 }
-(window as any).__hh = { ART, testInput, get scene() { return scene; }, set scene(s: any) { scene = s; }, game: null as Game | null, ride: null as Ride | null, startRide: (p: any[]) => startRide(p, null), start: (p: any[]) => { startGame(p); return game; } };
+(window as any).__hh = { ART, testInput, get scene() { return scene; }, set scene(s: any) { scene = s; }, game: null as Game | null, ride: null as Ride | null, startRide: (p: any[]) => startRide(p, null), start: (p: any[]) => { startGame(p); return game; }, comic: (k: number, t: number) => { playComic(k === 1 ? ART.comic! : k === 2 ? ART.pages.comic2 : ART.pages.comic3, [PANELS, PANELS2, PANELS3][k - 1], () => {}); comicT = t; } };
 loadAll((f) => (loadF = f)).then(() => { scene = TEST ? 'title' : 'title'; });
 requestAnimationFrame(frame);
 void touch;

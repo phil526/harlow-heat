@@ -17,9 +17,10 @@ export const HEROES: Record<'brick' | 'kat', HeroDef> = {
     speed: 235, speedY: 145, jumpV: 620, jumpVX: 250,
     fr: { idle: 0, walk: [1, 2, 3, 4], jump: 8, jumpAtk: 9, grab: 10, grabAtk: 7, throw: 11, hurt: 12, down: 13, special: 14 },
     combo: [
-      { w: 'jab', f: 5, dur: 0.24, at: 0.07, reach: 92, dmg: 6, push: 10 },
-      { w: 'kick', low: true, f: 6, dur: 0.30, at: 0.10, reach: 96, dmg: 8, push: 14 },
-      { w: 'fin', f: 7, dur: 0.46, at: 0.14, reach: 104, dmg: 15, kd: true, push: 60, lift: 260 },
+      { w: 'jab', f: 5, dur: 0.22, at: 0.07, reach: 92, dmg: 6, push: 8 },
+      { w: 'jab', f: 5, dur: 0.22, at: 0.07, reach: 92, dmg: 6, push: 8 },
+      { w: 'kick', low: true, f: 6, dur: 0.28, at: 0.10, reach: 96, dmg: 7, push: 12 },
+      { w: 'fin', f: 7, dur: 0.46, at: 0.14, reach: 104, dmg: 14, kd: true, push: 60, lift: 260 },
     ],
     jumpAtk: { f: 9, dur: 9, at: 0, reach: 110, dmg: 14, kd: true, push: 50, lift: 220 },
     grabAtk: { f: 7, dur: 0.28, at: 0.1, reach: 70, dmg: 7 },
@@ -33,8 +34,8 @@ export const HEROES: Record<'brick' | 'kat', HeroDef> = {
     fr: { idle: 0, walk: [1, 2, 3, 4], jump: 8, jumpAtk: 9, grab: 10, grabAtk: 6, throw: 11, hurt: 12, down: 13, special: 14 },
     combo: [
       { w: 'jab', f: 5, dur: 0.18, at: 0.05, reach: 88, dmg: 4, push: 8 },
-      { w: 'kick', low: true, f: 6, dur: 0.24, at: 0.08, reach: 118, dmg: 6, push: 12 },
       { w: 'jab', f: 5, dur: 0.18, at: 0.05, reach: 88, dmg: 4, push: 8 },
+      { w: 'kick', low: true, f: 6, dur: 0.24, at: 0.08, reach: 118, dmg: 6, push: 12 },
       { w: 'fin', f: 7, dur: 0.40, at: 0.12, reach: 128, dmg: 12, kd: true, push: 70, lift: 300 },
     ],
     jumpAtk: { f: 9, dur: 9, at: 0, reach: 130, dmg: 12, kd: true, push: 60, lift: 240 },
