@@ -1,0 +1,230 @@
+{
+ "music": {
+  "boss": "music/boss.mp3",
+  "clear": "music/clear.mp3",
+  "inside": "music/inside.mp3",
+  "night": "music/night.mp3",
+  "over": "music/over.mp3",
+  "ride": "music/ride.mp3",
+  "street": "music/street.mp3",
+  "title": "music/title.mp3"
+ },
+ "sfx": {
+  "a_clear": [
+   "vo/a_clear.mp3"
+  ],
+  "a_finish": [
+   "vo/a_finish.mp3"
+  ],
+  "a_go": [
+   "vo/a_go.mp3"
+  ],
+  "a_over": [
+   "vo/a_over.mp3"
+  ],
+  "a_ride": [
+   "vo/a_ride.mp3"
+  ],
+  "b_atk1": [
+   "vo/b_atk1.mp3"
+  ],
+  "b_atk2": [
+   "vo/b_atk2.mp3"
+  ],
+  "b_atk3": [
+   "vo/b_atk3.mp3"
+  ],
+  "b_hurt": [
+   "vo/b_hurt.mp3"
+  ],
+  "b_ko": [
+   "vo/b_ko.mp3"
+  ],
+  "b_special": [
+   "vo/b_special.mp3"
+  ],
+  "b_start": [
+   "vo/b_start.mp3"
+  ],
+  "b_super": [
+   "vo/b_super.mp3"
+  ],
+  "b_taunt": [
+   "vo/b_taunt.mp3"
+  ],
+  "b_team": [
+   "vo/b_team.mp3"
+  ],
+  "b_throw": [
+   "vo/b_throw.mp3"
+  ],
+  "b_win": [
+   "vo/b_win.mp3"
+  ],
+  "bh_hurt": [
+   "vo/bh_hurt.mp3"
+  ],
+  "bh_intro": [
+   "vo/bh_intro.mp3"
+  ],
+  "bh_ko": [
+   "vo/bh_ko.mp3"
+  ],
+  "bh_taunt1": [
+   "vo/bh_taunt1.mp3"
+  ],
+  "bh_taunt2": [
+   "vo/bh_taunt2.mp3"
+  ],
+  "g_ko": [
+   "vo/g_ko.mp3"
+  ],
+  "g_taunt": [
+   "vo/g_taunt.mp3"
+  ],
+  "k_atk1": [
+   "vo/k_atk1.mp3"
+  ],
+  "k_atk2": [
+   "vo/k_atk2.mp3"
+  ],
+  "k_atk3": [
+   "vo/k_atk3.mp3"
+  ],
+  "k_hurt": [
+   "vo/k_hurt.mp3"
+  ],
+  "k_ko": [
+   "vo/k_ko.mp3"
+  ],
+  "k_special": [
+   "vo/k_special.mp3"
+  ],
+  "k_start": [
+   "vo/k_start.mp3"
+  ],
+  "k_super": [
+   "vo/k_super.mp3"
+  ],
+  "k_taunt": [
+   "vo/k_taunt.mp3"
+  ],
+  "k_team": [
+   "vo/k_team.mp3"
+  ],
+  "k_throw": [
+   "vo/k_throw.mp3"
+  ],
+  "k_win": [
+   "vo/k_win.mp3"
+  ],
+  "bikecrash": [
+   "sfx/s_bikecrash.mp3"
+  ],
+  "bin": [
+   "sfx/s_bin.mp3"
+  ],
+  "cash": [
+   "sfx/s_cash.mp3"
+  ],
+  "dash": [
+   "sfx/s_dash.mp3"
+  ],
+  "door": [
+   "sfx/s_door.mp3"
+  ],
+  "eat": [
+   "sfx/s_eat.mp3"
+  ],
+  "glass": [
+   "sfx/s_glass.mp3"
+  ],
+  "grab": [
+   "sfx/s_grab.mp3"
+  ],
+  "hit": [
+   "sfx/s_hit.mp3"
+  ],
+  "hitHeavy": [
+   "sfx/s_hitHeavy.mp3"
+  ],
+  "knife": [
+   "sfx/s_knife.mp3"
+  ],
+  "pipe": [
+   "sfx/s_pipe.mp3"
+  ],
+  "rev": [
+   "sfx/s_rev.mp3"
+  ],
+  "slam": [
+   "sfx/s_slam.mp3"
+  ],
+  "special": [
+   "sfx/s_special.mp3"
+  ],
+  "swing": [
+   "sfx/s_swing.mp3"
+  ],
+  "thud": [
+   "sfx/s_thud.mp3"
+  ],
+  "wood": [
+   "sfx/s_wood.mp3"
+  ],
+  "st_taunt": [
+   "vo/st_taunt.mp3"
+  ],
+  "t_hurt1": [
+   "vo/t_hurt1.mp3"
+  ],
+  "t_hurt2": [
+   "vo/t_hurt2.mp3"
+  ],
+  "t_hurt3": [
+   "vo/t_hurt3.mp3"
+  ],
+  "t_ko": [
+   "vo/t_ko.mp3"
+  ],
+  "t_ko2": [
+   "vo/t_ko2.mp3"
+  ],
+  "t_taunt1": [
+   "vo/t_taunt1.mp3"
+  ],
+  "t_taunt2": [
+   "vo/t_taunt2.mp3"
+  ],
+  "t_taunt3": [
+   "vo/t_taunt3.mp3"
+  ],
+  "t_taunt4": [
+   "vo/t_taunt4.mp3"
+  ],
+  "v_hurt": [
+   "vo/v_hurt.mp3"
+  ],
+  "v_ko": [
+   "vo/v_ko.mp3"
+  ],
+  "v_taunt": [
+   "vo/v_taunt.mp3"
+  ],
+  "t_ko_scream": [
+   "vo/t_ko_scream.mp3"
+  ],
+  "t_ko2_scream": [
+   "vo/t_ko2_scream.mp3"
+  ],
+  "v_ko_scream": [
+   "vo/v_ko_scream.mp3"
+  ],
+  "g_ko_scream": [
+   "vo/g_ko_scream.mp3"
+  ],
+  "bh_ko_scream": [
+   "vo/bh_ko_scream.mp3"
+  ]
+ }
+}

@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Harlow Heat</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap">
+<style>
+:root { color-scheme: dark; --ink: #1a0d2a; }
+html, body { margin: 0; height: 100%; background: #07030e; overflow: hidden; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+body { display: grid; place-items: center; }
+#game { display: block; background: #000; }
+#touch { position: fixed; inset: 0; pointer-events: none; font-family: "Press Start 2P", monospace; }
+#touch > * { pointer-events: auto; position: absolute; }
+#touch .stick { left: max(18px, env(safe-area-inset-left)); bottom: max(18px, env(safe-area-inset-bottom)); width: 140px; height: 140px; border-radius: 50%; background: rgba(255,240,255,.10); border: 3px solid rgba(255,240,255,.35); display: grid; place-items: center; }
+#touch .knob { width: 58px; height: 58px; border-radius: 50%; background: rgba(255,225,74,.85); border: 3px solid var(--ink); }
+#touch [data-btn] { border-radius: 50%; border: 3px solid var(--ink); color: #fff; display: grid; place-items: center; font-size: 9px; box-shadow: 0 4px 0 var(--ink); text-shadow: 0 2px 0 var(--ink); }
+#touch [data-btn].on { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink); filter: brightness(1.25); }
+#touch [data-btn="attack"] { right: max(18px, env(safe-area-inset-right)); bottom: max(46px, env(safe-area-inset-bottom)); width: 96px; height: 96px; background: #e8343c; font-size: 10px; }
+#touch [data-btn="jump"] { right: calc(max(18px, env(safe-area-inset-right)) + 108px); bottom: max(14px, env(safe-area-inset-bottom)); width: 78px; height: 78px; background: #2f6fe0; }
+#touch [data-btn="special"] { right: calc(max(18px, env(safe-area-inset-right)) + 112px); bottom: calc(max(14px, env(safe-area-inset-bottom)) + 96px); width: 66px; height: 66px; background: #b03ad8; font-size: 7px; }
+#touch [data-btn="dash"] { right: calc(max(18px, env(safe-area-inset-right)) + 10px); bottom: calc(max(46px, env(safe-area-inset-bottom)) + 108px); width: 62px; height: 62px; background: #e89a1c; font-size: 7px; }
+#touch [data-btn="start"] { right: max(10px, env(safe-area-inset-right)); top: max(10px, env(safe-area-inset-top)); width: 42px; height: 42px; background: #2d2139; font-size: 10px; box-shadow: none; top: 96px; }
+#touch:not(.inplay) .stick, #touch:not(.inplay) [data-btn="special"], #touch:not(.inplay) [data-btn="dash"], #touch:not(.inplay) [data-btn="start"] { display: none; }
+</style>
+</head>
+<body>
+<canvas id="game" width="960" height="540" aria-label="Harlow Heat game"></canvas>
+<div id="touch" hidden>
+  <div class="stick"><div class="knob"></div></div>
+  <div data-btn="attack"><span>HIT</span></div>
+  <div data-btn="jump"><span>JUMP</span></div>
+  <div data-btn="special"><span>SPECIAL</span></div>
+  <div data-btn="dash"><span>DASH</span></div>
+  <div data-btn="start"><span>II</span></div>
+</div>
+<script>/*BUNDLE*/</script>
+</body>
+</html>

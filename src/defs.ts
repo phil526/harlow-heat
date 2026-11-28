@@ -1,0 +1,137 @@
+// Character data. Frame numbers refer to the cut sprite sheets (tools/cut.py order).
+
+export interface Hit { w?: 'jab' | 'kick' | 'fin'; low?: boolean; f: number; dur: number; at: number; reach: number; dmg: number; kd?: boolean; push?: number; lift?: number }
+
+export interface HeroDef {
+  id: 'brick' | 'kat'; name: string; full: string; colour: string;
+  speed: number; speedY: number; jumpV: number; jumpVX: number;
+  fr: { idle: number; walk: number[]; jump: number; jumpAtk: number; grab: number; grabAtk: number; throw: number; hurt: number; down: number; special: number };
+  combo: Hit[]; jumpAtk: Hit; grabAtk: Hit; throwDmg: number;
+  special: { name: string; dmg: number; radius: number; cost: number; dur: number };
+  canGrabBoss: boolean; height: number;
+}
+
+export const HEROES: Record<'brick' | 'kat', HeroDef> = {
+  brick: {
+    id: 'brick', name: 'BRICK', full: "Theo 'Brick' Bellamy", colour: '#9db64a',
+    speed: 235, speedY: 145, jumpV: 620, jumpVX: 250,
+    fr: { idle: 0, walk: [1, 2, 3, 4], jump: 8, jumpAtk: 9, grab: 10, grabAtk: 7, throw: 11, hurt: 12, down: 13, special: 14 },
+    combo: [
+      { w: 'jab', f: 5, dur: 0.24, at: 0.07, reach: 92, dmg: 6, push: 10 },
+      { w: 'kick', low: true, f: 6, dur: 0.30, at: 0.10, reach: 96, dmg: 8, push: 14 },
+      { w: 'fin', f: 7, dur: 0.46, at: 0.14, reach: 104, dmg: 15, kd: true, push: 60, lift: 260 },
+    ],
+    jumpAtk: { f: 9, dur: 9, at: 0, reach: 110, dmg: 14, kd: true, push: 50, lift: 220 },
+    grabAtk: { f: 7, dur: 0.28, at: 0.1, reach: 70, dmg: 7 },
+    throwDmg: 22,
+    special: { name: 'SPINNING LARIAT', dmg: 18, radius: 150, cost: 6, dur: 0.75 },
+    canGrabBoss: true, height: 200,
+  },
+  kat: {
+    id: 'kat', name: 'KAT', full: 'Kat Navarro', colour: '#e8343c',
+    speed: 300, speedY: 175, jumpV: 700, jumpVX: 320,
+    fr: { idle: 0, walk: [1, 2, 3, 4], jump: 8, jumpAtk: 9, grab: 10, grabAtk: 6, throw: 11, hurt: 12, down: 13, special: 14 },
+    combo: [
+      { w: 'jab', f: 5, dur: 0.18, at: 0.05, reach: 88, dmg: 4, push: 8 },
+      { w: 'kick', low: true, f: 6, dur: 0.24, at: 0.08, reach: 118, dmg: 6, push: 12 },
+      { w: 'jab', f: 5, dur: 0.18, at: 0.05, reach: 88, dmg: 4, push: 8 },
+      { w: 'fin', f: 7, dur: 0.40, at: 0.12, reach: 128, dmg: 12, kd: true, push: 70, lift: 300 },
+    ],
+    jumpAtk: { f: 9, dur: 9, at: 0, reach: 130, dmg: 12, kd: true, push: 60, lift: 240 },
+    grabAtk: { f: 6, dur: 0.22, at: 0.08, reach: 70, dmg: 5 },
+    throwDmg: 17,
+    special: { name: 'WHIRLWIND KICK', dmg: 15, radius: 150, cost: 6, dur: 0.7 },
+    canGrabBoss: false, height: 192,
+  },
+};
+
+export interface EnemyAttack { kind: 'melee' | 'lunge' | 'dash' | 'smash' | 'toss'; low?: boolean; wind: number; strike: number; recover: number; reach: number; dmg: number; kd?: boolean; frWind: number; frStrike: number; dashSpeed?: number; weight: number }
+export interface EnemyDef {
+  id: string; name: string; gang: string; hp: number; speed: number; speedY: number; score: number; height: number;
+  fr: { idle: number; walk: number[]; hurt: number; down: number };
+  attacks: EnemyAttack[]; boss?: boolean; armour?: number; skates?: boolean; aggression: number;
+  block?: number; drops?: string; voice?: string; spin?: boolean;
+}
+
+export const ENEMIES: Record<string, EnemyDef> = {
+  rivet: {
+    id: 'rivet', name: 'RIVET', gang: 'RUST DOGS', hp: 30, speed: 150, speedY: 95, score: 300, height: 180, aggression: 0.8, block: 0.2, drops: 'knife',
+    fr: { idle: 0, walk: [1, 2], hurt: 6, down: 7 },
+    attacks: [
+      { kind: 'melee', wind: 0.38, strike: 0.22, recover: 0.45, reach: 100, dmg: 8, frWind: 3, frStrike: 4, weight: 3 },
+      { kind: 'lunge', wind: 0.45, strike: 0.32, recover: 0.6, reach: 190, dmg: 10, kd: true, frWind: 3, frStrike: 5, dashSpeed: 520, weight: 1 },
+    ],
+  },
+  strobe: {
+    id: 'strobe', name: 'STROBE', gang: 'NEON SAINTS', hp: 34, speed: 240, speedY: 120, score: 400, height: 185, aggression: 0.7, skates: true, block: 0.15,
+    fr: { idle: 0, walk: [1, 2], hurt: 6, down: 7 },
+    attacks: [
+      { kind: 'melee', wind: 0.45, strike: 0.25, recover: 0.5, reach: 150, dmg: 9, frWind: 3, frStrike: 4, weight: 2 },
+      { kind: 'dash', wind: 0.4, strike: 0.6, recover: 0.5, reach: 420, dmg: 9, kd: true, frWind: 0, frStrike: 5, dashSpeed: 640, weight: 2 },
+    ],
+  },
+  spoke: {
+    id: 'spoke', name: 'SPOKE', gang: 'CHROME JACKALS', hp: 48, speed: 120, speedY: 80, score: 500, height: 190, aggression: 0.6, block: 0.3, drops: 'bat',
+    fr: { idle: 0, walk: [1, 2], hurt: 6, down: 7 },
+    attacks: [
+      { kind: 'melee', wind: 0.55, strike: 0.25, recover: 0.6, reach: 125, dmg: 13, kd: true, frWind: 3, frStrike: 4, weight: 3 },
+      { kind: 'melee', wind: 0.3, strike: 0.22, recover: 0.4, reach: 100, dmg: 7, frWind: 0, frStrike: 5, weight: 2 },
+    ],
+  },
+  vixie: {
+    id: 'vixie', name: 'VIXIE', gang: 'NEON SAINTS', hp: 36, speed: 175, speedY: 105, score: 450, height: 186, aggression: 0.75, block: 0.35, voice: 'v',
+    fr: { idle: 0, walk: [1, 2], hurt: 6, down: 7 },
+    attacks: [
+      { kind: 'melee', wind: 0.4, strike: 0.24, recover: 0.45, reach: 165, dmg: 9, frWind: 3, frStrike: 4, weight: 3 },
+      { kind: 'melee', low: true, wind: 0.5, strike: 0.26, recover: 0.55, reach: 150, dmg: 8, kd: true, frWind: 3, frStrike: 5, weight: 2 },
+    ],
+  },
+  static: {
+    id: 'static', name: 'STATIC', gang: 'NEON SAINTS', hp: 32, speed: 205, speedY: 120, score: 450, height: 180, aggression: 0.85, block: 0.1, voice: 's', spin: true,
+    fr: { idle: 0, walk: [1, 2], hurt: 6, down: 7 },
+    attacks: [
+      { kind: 'dash', wind: 0.45, strike: 0.55, recover: 0.55, reach: 320, dmg: 9, kd: true, frWind: 3, frStrike: 5, dashSpeed: 430, weight: 2 },
+      { kind: 'melee', wind: 0.35, strike: 0.24, recover: 0.45, reach: 120, dmg: 10, frWind: 3, frStrike: 4, weight: 3 },
+    ],
+  },
+  grease: {
+    id: 'grease', name: 'GREASE', gang: 'CHROME JACKALS', hp: 70, speed: 100, speedY: 70, score: 700, height: 200, aggression: 0.6, armour: 14, voice: 'g',
+    fr: { idle: 0, walk: [1, 2], hurt: 6, down: 7 },
+    attacks: [
+      { kind: 'toss', wind: 0.6, strike: 0.3, recover: 0.7, reach: 520, dmg: 10, kd: true, frWind: 3, frStrike: 5, weight: 2 },
+      { kind: 'melee', wind: 0.5, strike: 0.26, recover: 0.6, reach: 112, dmg: 12, kd: true, frWind: 3, frStrike: 4, weight: 3 },
+    ],
+  },
+  bulkhead: {
+    id: 'bulkhead', name: 'BULKHEAD', gang: 'RUST DOGS', hp: 220, speed: 105, speedY: 70, score: 5000, height: 245, aggression: 0.8, boss: true, armour: 28,
+    fr: { idle: 0, walk: [1, 2], hurt: 6, down: 7 },
+    attacks: [
+      { kind: 'smash', wind: 0.6, strike: 0.3, recover: 0.7, reach: 150, dmg: 16, kd: true, frWind: 3, frStrike: 4, weight: 3 },
+      { kind: 'dash', wind: 0.7, strike: 0.9, recover: 1.1, reach: 600, dmg: 14, kd: true, frWind: 0, frStrike: 5, dashSpeed: 560, weight: 1 },
+    ],
+  },
+};
+
+// Extra animation frames, appended after each sheet's original frames when the new sheets are loaded.
+// Heroes: 8-frame walk sheet (15-22) then the 5x3 action sheet (23-37).
+export const HX = {
+  walk: [15, 16, 17, 18, 19, 20, 21, 22],
+  wind: { jab: 23, kick: 25, fin: 27 } as Record<string, number>, rec: { jab: 24, kick: 26, fin: 26 } as Record<string, number>,
+  tumble: 28, bounce: 29, knee: 30, rise: 31, crouch: 32, hold: 33, lift: 34, release: 35, hurtLow: 36, hurtHigh: 37, count: 38,
+};
+// Thugs: one 4x2 sheet (8-15): 4 walk frames, tumble, bounce, get-up, low hurt.
+export const EX = { walk: [8, 9, 10, 11], tumble: 12, bounce: 13, knee: 14, hurtLow: 15, count: 16 };
+// Second hero extras sheet (38-45): victory, dash, dash attack, back attack, wall kick / armour, air dash / heave, super charge, boost / splash.
+export const HX2 = { victory: 38, dash: 39, dashAtk: 40, back: 41, wall: 42, armour: 42, air: 43, heave: 43, superc: 44, boost: 45, splash: 45, count: 46 };
+// Second thug extras sheet (16-18): block, taunt, hold a hero from behind.
+export const TX = { block: 16, taunt: 17, hold: 18, count: 19 };
+// Weapons a hero can pick up. uses = hits before it breaks (knife = one throw).
+export const WEAPONS: Record<string, { dmg: number; reach: number; uses: number; dur: number; at: number; label: string; frame: number; len: number }> = {
+  pipe: { dmg: 12, reach: 128, uses: 10, dur: 0.34, at: 0.12, label: 'LEAD PIPE', frame: 0, len: 96 },
+  bat: { dmg: 15, reach: 138, uses: 7, dur: 0.4, at: 0.15, label: 'SPIKED BAT', frame: 1, len: 104 },
+  knife: { dmg: 18, reach: 0, uses: 1, dur: 0.3, at: 0.1, label: 'KNIFE', frame: 2, len: 50 },
+};
+// Hero colour schemes picked on the select screen (hue shift, saturation, brightness). 0 = the original look.
+export const OUTFITS: { name: string; v: number[] }[] = [
+  { name: 'CLASSIC', v: [0, 1, 1] }, { name: 'MIDNIGHT', v: [215, 0.9, 0.85] }, { name: 'TOXIC', v: [95, 1.1, 1] }, { name: 'ROYAL', v: [270, 1, 0.95] },
+];

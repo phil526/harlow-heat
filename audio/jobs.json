@@ -1,0 +1,44 @@
+{
+ "music": {
+  "title": "11587fb9-4e64-435d-930c-86628423d379",
+  "street": "c4f097c3-bba1-48c4-8e03-dcefe4c13525",
+  "inside": "9379f846-6817-488b-9b53-438a9185000f",
+  "night": "9957a833-98e3-4b3a-878c-42aa560c66c0",
+  "boss": "82c764e6-3900-4210-ac8d-e7c2c82b3a1f",
+  "ride": "92e125b7-39ff-420a-a40b-f9821d1da9a3",
+  "clear": "0c70d798-4426-4206-853d-7f4967210f5a",
+  "over": "7f5bffc9-95a5-4cb6-a8c6-b2f553f5c0d9"
+ },
+ "sfx": {
+  "hit": "844ff076-544f-4772-a908-8a4a38004ff3",
+  "hitHeavy": "89aa8edf-a333-4341-bac2-f0d5eccf55e7",
+  "swing": "0e76abf1-8f7e-4947-9dbb-0855225e2516",
+  "thud": "6c6124ad-75a3-4a7c-b5d0-9f57ebcfc17f",
+  "wood": "8b77be5b-c051-4c21-947f-d782bd60c359",
+  "bin": "b57db014-3b4f-42bf-8aed-39a72551c523",
+  "dash": "6c97a395-5ca6-406e-b6ae-668164a2d5a5",
+  "slam": "743fcd84-91a7-4d31-8232-c377b58b94f3",
+  "grab": "20979e87-c470-4acc-8327-29f8afb39df7",
+  "door": "12fe88e6-e6c8-48fc-b054-53cbe750b983",
+  "cash": "cccd34b1-976d-4e94-9b69-b5dd10afa4cf",
+  "special": "d41b4ff4-2620-4511-91ff-aea935d3ad4d",
+  "rev": "d7dc51d2-8bf2-45aa-9ba1-68f5eb139f99",
+  "bikecrash": "2a53d579-012d-44d8-b5c1-2c4a0f89fd8f",
+  "pipe": "673d7c22-4bff-42b4-a828-30194a04e630",
+  "knife": "2dda7e6a-30c6-447e-81a2-bcafb1d60fd0",
+  "eat": "abcf7418-1267-460f-9660-751c53d0d6a5",
+  "glass": "734f084b-11a3-445b-9275-ccfd6fe88c77"
+ },
+ "voice": {
+  "k_atk2": "48aadc33-100c-4ab5-9257-438c33608e9d",
+  "k_atk3": "b20598d1-44be-4b9b-90a7-728f78dc8d44",
+  "k_special": "36be05e9-efde-4518-bc35-979b1033dff0",
+  "k_hurt": "7e0b6ee1-84e5-44da-9627-78c6c19dd1eb",
+  "k_ko": "884751db-56dd-43f3-99d9-3714e4577843",
+  "k_win": "20b272db-d2d7-4af2-aad7-a80a109cba94",
+  "k_start": "c74c0a14-c0eb-4622-8611-2f826591cf31",
+  "k_super": "f7bb1e13-50c6-4ea8-ad77-8edafce30884",
+  "k_team": "e1bafd00-5a8f-46a9-9079-c52d0321a62c",
+  "k_taunt": "b41157d0-69d4-4bf1-9871-e8f6c35401ed"
+ }
+}
