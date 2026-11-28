@@ -186,3 +186,6 @@ export const HAND: Record<string, Record<number, [number, number]>> = {
     38: [45, -195], 39: [47, -120], 40: [110, -97], 5: [95, -165], 25: [75, -107],
   },
 };
+
+// Fifth hero sheet (74-76): standing facing the camera, a salute, a salute with a grin.
+export const HX5 = { front: 74, salute: 75, salute2: 76, count: 77 };

@@ -11,6 +11,8 @@ import kat_x4P from '../assets/sprites/kat_x4.png';
 import kat_x4J from '../assets/sprites/kat_x4.json';
 import kat_runP from '../assets/sprites/kat_run.png';
 import kat_runJ from '../assets/sprites/kat_run.json';
+import kat_salP from '../assets/sprites/kat_sal.png';
+import kat_salJ from '../assets/sprites/kat_sal.json';
 import brick_walkP from '../assets/sprites/brick_walk.png';
 import brick_walkJ from '../assets/sprites/brick_walk.json';
 import brick_actP from '../assets/sprites/brick_act.png';
@@ -23,6 +25,8 @@ import brick_x4P from '../assets/sprites/brick_x4.png';
 import brick_x4J from '../assets/sprites/brick_x4.json';
 import brick_runP from '../assets/sprites/brick_run.png';
 import brick_runJ from '../assets/sprites/brick_run.json';
+import brick_salP from '../assets/sprites/brick_sal.png';
+import brick_salJ from '../assets/sprites/brick_sal.json';
 import rivet_xP from '../assets/sprites/rivet_x.png';
 import rivet_xJ from '../assets/sprites/rivet_x.json';
 import rivet_tP from '../assets/sprites/rivet_t.png';
@@ -63,12 +67,14 @@ import dotP from '../assets/sprites/dot.png';
 import dotJ from '../assets/sprites/dot.json';
 import heliP from '../assets/sprites/heli.png';
 import heliJ from '../assets/sprites/heli.json';
+import hazardsP from '../assets/sprites/hazards.png';
+import hazardsJ from '../assets/sprites/hazards.json';
 import comicJ from '../assets/ui/comic.jpg';
 import comic2J from '../assets/ui/comic2.jpg';
 import comic3J from '../assets/ui/comic3.jpg';
 export const EXTRAS: Record<string, [string, any][]> = {
-  kat: [[kat_walkP, kat_walkJ], [kat_actP, kat_actJ], [kat_x2P, kat_x2J], [kat_x3P, kat_x3J], [kat_x4P, kat_x4J], [kat_runP, kat_runJ]],
-  brick: [[brick_walkP, brick_walkJ], [brick_actP, brick_actJ], [brick_x2P, brick_x2J], [brick_x3P, brick_x3J], [brick_x4P, brick_x4J], [brick_runP, brick_runJ]],
+  kat: [[kat_walkP, kat_walkJ], [kat_actP, kat_actJ], [kat_x2P, kat_x2J], [kat_x3P, kat_x3J], [kat_x4P, kat_x4J], [kat_runP, kat_runJ], [kat_salP, kat_salJ]],
+  brick: [[brick_walkP, brick_walkJ], [brick_actP, brick_actJ], [brick_x2P, brick_x2J], [brick_x3P, brick_x3J], [brick_x4P, brick_x4J], [brick_runP, brick_runJ], [brick_salP, brick_salJ]],
   rivet: [[rivet_xP, rivet_xJ], [rivet_tP, rivet_tJ]],
   strobe: [[strobe_xP, strobe_xJ], [strobe_tP, strobe_tJ]],
   spoke: [[spoke_xP, spoke_xJ], [spoke_tP, spoke_tJ]],
@@ -80,6 +86,7 @@ export const EXTRAS: Record<string, [string, any][]> = {
   weapons: [[weaponsP, weaponsJ]],
   dot: [[dotP, dotJ]],
   heli: [[heliP, heliJ]],
+  hazards: [[hazardsP, hazardsJ]],
 };
 export const COMIC: string | null = comicJ;
 export const PAGES: Record<string, string> = {comic2: comic2J, comic3: comic3J};

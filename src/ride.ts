@@ -1,7 +1,7 @@
 import { S } from './settings';
 // THE RIDE: pseudo-3D combat motorbike race between stages.
 import { Atlas, drawFrame, drawFrameX } from './sprites';
-import { HX, HX2 } from './defs';
+import { HX, HX2, HX3, HX5 } from './defs';
 import { ART } from './assets';
 import { Pad, blankPad, rumble, touch } from './input';
 import * as sfx from './audio';
@@ -45,7 +45,7 @@ export interface Rider {
   nitro: number; boostT: number; slipT: number; pushX: number; crashKind: string; crashVX: number; lastHitT: number; target: Rider | null; grabFoe: Rider | null;
   gasAt: number; rev: number; revCool: number; closeT: number; siren: boolean; stunT: number; bumpCool: number; startDone: boolean; bogT: number; whooshCool: number; boss: boolean; wuses: number; bigAir: boolean; bottleCool: number;
   // fair play: attack wind-up, safe time after a knock, soft lanes, kerb rumble
-  tellT: number; tellKick: boolean; safeT: number; laneTo: number; stickDir: number; stickT: number; edgeT: number; brk: boolean; guard: Rider | null; guardT: number;
+  dismT: number; saluted: boolean; tellT: number; tellKick: boolean; safeT: number; laneTo: number; stickDir: number; stickT: number; edgeT: number; brk: boolean; guard: Rider | null; guardT: number;
 }
 interface Car { z: number; x: number; speed: number; k: string; w: number; wrong?: [number, number] }
 
@@ -54,6 +54,7 @@ export class Ride {
   god = false;
   segs: Seg[] = []; len = 0; riders: Rider[] = []; heroes: Rider[] = []; cars: Car[] = [];
   scSeg = -99; secrets = 0; camZ = 0; camX = 0; t = 0; state: 'intro' | 'count' | 'race' | 'done' = 'intro'; countT = 0; introT = 0;
+  get dimAt() { return this.timeUp ? 1.5 : 4.6; } // the results card waits for the salute
   result = ''; resultT = 0; banner = ''; bannerT = 0; shake = 0; skyOff = 0; fade = 1;
   finishOrder: Rider[] = []; onDone: () => void = () => {};
   smoke: { x: number; y: number; vx: number; vy: number; t: number; life: number; r: number }[] = [];
@@ -105,7 +106,7 @@ export class Ride {
     return { id: Math.random(), kind, name, atlas, frBase, z: 0, x: 0, speed: 0, maxSpeed: MAXS, accel: MAXS / 5, hp: 100, maxHp: 100, act: 'ride', actT: 0, actSide: 1, crashT: 0, out: false, hitDone: false, place: 0,
       weapon: null, cpu: true, device: '', pad: blankPad(), slot: -1, cash: 0, kos: 0, finished: false, finishT: 0, aiLane: rnd(-0.7, 0.7), aiCool: rnd(1, 3), aggro: 1, gang: '', lastHit: null, flash: 0, lean: 0, crashSide: 1, steerS: 0, combo: 0, comboT: -9,
       ay: 0, vAir: 0, air: 0, inAir: false, airT: 0, wob: 0, tuckT: 0, oilT: 0, alley: 0, usedShortcut: false, celebrate: 0, wheelie: 0, bubble: null, tauntCool: rnd(2, 6), sx: -999, sy: -999, unit: 0,
-      nitro: 0, boostT: 0, slipT: 0, pushX: 0, crashKind: 'tumble', crashVX: 0, lastHitT: -9, target: null, grabFoe: null, gasAt: 99, rev: 0, revCool: 0, closeT: 0, siren: false, stunT: 0, bumpCool: 0, startDone: true, bogT: 0, whooshCool: 0, boss: false, wuses: 8, bigAir: false, bottleCool: rnd(6, 10), tellT: 0, tellKick: false, safeT: 0, laneTo: 9, stickDir: 0, stickT: 0, edgeT: 0, brk: false, guard: null, guardT: 0 };
+      nitro: 0, boostT: 0, slipT: 0, pushX: 0, crashKind: 'tumble', crashVX: 0, lastHitT: -9, target: null, grabFoe: null, gasAt: 99, rev: 0, revCool: 0, closeT: 0, siren: false, stunT: 0, bumpCool: 0, startDone: true, bogT: 0, whooshCool: 0, boss: false, wuses: 8, bigAir: false, bottleCool: rnd(6, 10), dismT: 0, saluted: false, tellT: 0, tellKick: false, safeT: 0, laneTo: 9, stickDir: 0, stickT: 0, edgeT: 0, brk: false, guard: null, guardT: 0 };
   }
   spawnCar(z: number) {
     const kinds: [string, number][] = [['taxi', 720], ['sedan', 700], ['truck', 900], ['bus', 980], ['taxi', 720]];
@@ -322,6 +323,7 @@ export class Ride {
   updateRider(r: Rider, dt: number, racing: boolean) {
     r.actT += dt; if (r.flash > 0) r.flash -= dt;
     r.tauntCool -= dt; if (r.bubble) { r.bubble.t += dt; if (r.bubble.t > 1.8) r.bubble = null; }
+    if (r.kind === 'hero' && r.finished && !this.timeUp && r.act === 'ride' && r.speed < MAXS * 0.06) r.dismT += dt; // stopped past the line: off the bike for the salute
     if (r.wob > 0) r.wob -= dt; if (r.celebrate > 0) r.celebrate -= dt; if (r.wheelie > 0) r.wheelie -= dt; if (r.oilT > 0) r.oilT -= dt;
     if (r.bogT > 0) r.bogT -= dt; if (r.whooshCool > 0) r.whooshCool -= dt; r.bottleCool -= dt;
     // shoves from hits carry the bike sideways for a moment instead of teleporting it
@@ -719,7 +721,8 @@ export class Ride {
       for (const f of this.fires) if (this.seg(f.z).i === s.i) this.drawFire(g, p.sx1 + p.sc1 * f.x * ROADW * W / 2, p.sy1, p.sc1, Math.min(1, f.t * 2));
       for (const b of this.bottles) if (this.seg(b.tz).i === s.i) { const q = b.t / b.dur, mx = p.sx1 + p.sc1 * b.tx * ROADW * W / 2, rw = 0.2 * ROADW * p.sc1 * W / 2 * (1.3 - q * 0.3); if (rw > 1) { g.save(); g.fillStyle = 'rgba(0,0,0,0.35)'; g.beginPath(); g.ellipse(mx, p.sy1, rw, rw * 0.22, 0, 0, 7); g.fill(); g.lineWidth = Math.max(1.5, rw * 0.06); g.strokeStyle = Math.floor(this.t * 10) % 2 ? '#ff3a2a' : '#ffb02a'; g.stroke(); g.restore(); } } // where the bottle will land
       for (const b of this.bottles) if (this.seg(b.z).i === s.i) { const q = b.t / b.dur, h = Math.sin(q * Math.PI) * 700 + 260 * (1 - q), bx = p.sx1 + p.sc1 * b.x * ROADW * W / 2, by = p.sy1 - h * p.sc1 * W / 2, bs = Math.max(2, 60 * p.sc1 * W / 2);
-        g.save(); g.translate(bx, by); g.rotate(b.t * 14); g.fillStyle = '#6a8a3a'; g.fillRect(-bs * 0.3, -bs * 0.6, bs * 0.6, bs * 1.2); g.fillStyle = '#ff9a2a'; g.beginPath(); g.arc(0, -bs * 0.8, bs * 0.35, 0, 7); g.fill(); g.restore(); }
+        const HZ = ART.atlas.hazards; if (HZ) { const bk = bs * 4.5 / HZ.frames[2][3]; drawFrameX(g, HZ, 2, bx, by + HZ.frames[2][3] * bk * 0.5, false, bk, bk, b.t * 11, 1, HZ.frames[2][3] * bk * 0.5); } // the bottle tumbles end over end, rag blazing
+        else { g.save(); g.translate(bx, by); g.rotate(b.t * 14); g.fillStyle = '#6a8a3a'; g.fillRect(-bs * 0.3, -bs * 0.6, bs * 0.6, bs * 1.2); g.fillStyle = '#ff9a2a'; g.beginPath(); g.arc(0, -bs * 0.8, bs * 0.35, 0, 7); g.fill(); g.restore(); } }
       for (const r of this.riders) {
         if (this.seg(r.z).i !== s.i || r.out && r.speed <= 0 && r.z < this.camZ || r.alley > 0) continue;
         const pc = (r.z % SEG) / SEG; const sc = p.sc1 + (p.sc2 - p.sc1) * pc;
@@ -807,7 +810,8 @@ export class Ride {
       g.fillStyle = '#120a1e'; g.fillRect(cx - bw * 0.12, p.sy1 - bh * 0.18, bw * 0.24, bh * 0.18);
     }
     // oil slick on the road
-    if (s.oil !== undefined) { const ox = X(s.oil), rw = p.w1 * 0.16; g.fillStyle = 'rgba(8,6,14,0.85)'; g.beginPath(); g.ellipse(ox, p.sy1 - h1(4), rw, rw * 0.18, 0, 0, 7); g.fill(); g.strokeStyle = 'rgba(160,120,255,0.5)'; g.lineWidth = Math.max(1, rw * 0.05); g.beginPath(); g.ellipse(ox - rw * 0.15, p.sy1 - h1(6), rw * 0.5, rw * 0.07, 0, 0, 7); g.stroke(); }
+    if (s.oil !== undefined && ART.atlas.hazards) { const ox = X(s.oil), wd = p.w1 * 0.42, f = s.i % 2, kx = wd / ART.atlas.hazards.frames[f][2]; drawFrameX(g, ART.atlas.hazards, f, ox, p.sy1 + wd * 0.02, s.i % 4 > 1, kx, kx * 0.75, 0); } // a cartoon oil slick with a rainbow sheen
+    else if (s.oil !== undefined) { const ox = X(s.oil), rw = p.w1 * 0.16; g.fillStyle = 'rgba(8,6,14,0.85)'; g.beginPath(); g.ellipse(ox, p.sy1 - h1(4), rw, rw * 0.18, 0, 0, 7); g.fill(); g.strokeStyle = 'rgba(160,120,255,0.5)'; g.lineWidth = Math.max(1, rw * 0.05); g.beginPath(); g.ellipse(ox - rw * 0.15, p.sy1 - h1(6), rw * 0.5, rw * 0.07, 0, 0, 7); g.stroke(); }
     // police roadblock in one lane
     if (s.block !== undefined) { const bx = X(s.block), bw = p.w1 * 0.5, bh = h1(220); g.fillStyle = '#eee'; g.fillRect(bx - bw / 2, p.sy1 - bh, bw, bh * 0.4); g.fillStyle = '#e8343c'; for (let k = 0; k < 6; k++) g.fillRect(bx - bw / 2 + k * bw / 6, p.sy1 - bh, bw / 12, bh * 0.4); g.fillStyle = '#333'; g.fillRect(bx - bw * 0.4, p.sy1 - bh * 0.6, bw * 0.06, bh * 0.6); g.fillRect(bx + bw * 0.34, p.sy1 - bh * 0.6, bw * 0.06, bh * 0.6); g.fillStyle = flash ? '#3a8aff' : '#ff3a3a'; g.beginPath(); g.arc(bx, p.sy1 - bh * 1.1, bh * 0.14, 0, 7); g.fill(); }
     // burning oil drums on the docks
@@ -859,7 +863,7 @@ export class Ride {
     if (this.state === 'race' && me.act !== 'crash') { const bh = this.riders.find((o) => o.kind === 'rival' && !o.out && o.act !== 'crash' && o.z < me.z && me.z - o.z < SEG * 4); if (bh && Math.floor(this.t * 6) % 2) { const side = bh.x < me.x ? -1 : 1, x = W / 2 + side * 150; g.fillStyle = '#ff3a4a'; g.beginPath(); g.moveTo(x, H - 110); g.lineTo(x - 14, H - 84); g.lineTo(x + 14, H - 84); g.closePath(); g.fill(); g.font = '8px "Press Start 2P", monospace'; g.textAlign = 'center'; g.fillText(bh.name + '!', x, H - 70); } }
     // floating score text, speech bubbles, confetti
     for (const f of this.floats) { g.globalAlpha = Math.min(1, (1.4 - f.t) * 2); g.font = '12px "Press Start 2P", monospace'; g.textAlign = 'center'; g.lineWidth = 4; g.strokeStyle = '#1a0d2a'; g.strokeText(f.text, f.x, f.y - f.t * 40); g.fillStyle = f.c; g.fillText(f.text, f.x, f.y - f.t * 40); } g.globalAlpha = 1;
-    if (this.state !== 'done' || this.resultT < 1.5) for (const r of this.riders) if (r.bubble && r.sx > -900 && r.unit > 20 && r.alley <= 0) { const t = r.bubble.text, fs = 9, w = t.length * fs + 18, x = clamp(r.sx, w / 2 + 6, W - w / 2 - 6), y = r.sy - r.unit * 1.9; g.fillStyle = '#fff'; g.strokeStyle = '#1a0d2a'; g.lineWidth = 3; g.beginPath(); g.rect(x - w / 2, y - 22, w, 24); g.fill(); g.stroke(); g.beginPath(); g.moveTo(x - 6, y + 2); g.lineTo(clamp(r.sx, x - 20, x + 20), y + 12); g.lineTo(x + 6, y + 2); g.fill(); g.font = `${fs}px "Press Start 2P", monospace`; g.textAlign = 'center'; g.fillStyle = '#1a0d2a'; g.fillText(t, x, y - 6); }
+    if (this.state !== 'done' || this.resultT < this.dimAt) for (const r of this.riders) if (r.bubble && r.sx > -900 && r.unit > 20 && r.alley <= 0) { const t = r.bubble.text, fs = 9, w = t.length * fs + 18, x = clamp(r.sx, w / 2 + 6, W - w / 2 - 6), y = r.sy - r.unit * 1.9; g.fillStyle = '#fff'; g.strokeStyle = '#1a0d2a'; g.lineWidth = 3; g.beginPath(); g.rect(x - w / 2, y - 22, w, 24); g.fill(); g.stroke(); g.beginPath(); g.moveTo(x - 6, y + 2); g.lineTo(clamp(r.sx, x - 20, x + 20), y + 12); g.lineTo(x + 6, y + 2); g.fill(); g.font = `${fs}px "Press Start 2P", monospace`; g.textAlign = 'center'; g.fillStyle = '#1a0d2a'; g.fillText(t, x, y - 6); }
     for (const c of this.confetti) { g.fillStyle = c.c; g.save(); g.translate(c.x, c.y); g.rotate(c.t * 8 + c.r); g.fillRect(-c.r, -c.r * 0.4, c.r * 2, c.r * 0.8); g.restore(); }
   }
   drawAlley(g: CanvasRenderingContext2D, r: Rider) {
@@ -902,9 +906,35 @@ export class Ride {
   }
   drawFire(g: CanvasRenderingContext2D, x: number, y: number, sc: number, alpha: number) {
     const s = sc * VW / 2, w = 380 * s, h = 300 * s; if (w < 1) return;
+    const HZ = ART.atlas.hazards; if (HZ) { const f = 4 + (Math.floor(this.t * 11 + x * 0.013) % 4 + 4) % 4, k = w * 1.6 / HZ.frames[f][2]; drawFrameX(g, HZ, f, x, y + w * 0.03, Math.floor(this.t * 3 + x * 0.01) % 2 === 0, k, k * (0.9 + 0.1 * Math.sin(this.t * 9 + x)), 0, alpha); return; } // cartoon flames, four frames on a loop
     g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = alpha;
     for (let k = 0; k < 3; k++) { const fl = Math.sin(this.t * 13 + k * 2 + x * 0.05) * 0.2 + 1; g.fillStyle = ['rgba(255,80,20,0.7)', 'rgba(255,170,40,0.6)', 'rgba(255,240,160,0.5)'][k]; g.beginPath(); g.ellipse(x, y - h * 0.45 * fl * (1 - k * 0.2), w * (0.5 - k * 0.12), h * 0.5 * fl * (1 - k * 0.2), 0, 0, 7); g.fill(); }
     g.restore();
+  }
+  // past the finish: the bike rolls to a stop, the hero hops off, takes in the docks with their back to you,
+  // then turns to face the camera and salutes
+  drawSalute(g: CanvasRenderingContext2D, r: Rider, sx: number, sy: number, sc: number, clip: number) {
+    const a = ART.atlas[r.atlas], heroA = ART.atlas[r.atlas === 'bike_kat' ? 'kat' : 'brick']; if (!a || !heroA) return;
+    const k = (RIDERW * 1.9 * sc * VW / 2) / a.frames[0][3], unit = RIDERW * sc * VW / 2;
+    const hk = (RIDERW * HERO_K * sc * VW / 2) / heroA.frames[0][3], T = r.dismT, side = r.x > 0.2 ? -1 : 1; // step off on the roomier side
+    g.fillStyle = 'rgba(0,0,0,0.35)'; g.beginPath(); g.ellipse(sx, sy, RIDERW * 0.36 * sc * VW / 2, RIDERW * 0.07 * sc * VW / 2, 0, 0, Math.PI * 2); g.fill();
+    if (sy - a.frames[0][3] * k > clip) return;
+    this.drawBike(g, a, BF.straight, sx, sy, k, 0);
+    const stand = sx + side * unit * (r.name === 'BRICK' ? 0.78 : 0.62), has = (i: number) => !!heroA.frames[i];
+    const front = has(HX5.front) ? HX5.front : HX2.victory, salute = has(HX5.salute) ? HX5.salute : HX2.victory;
+    g.fillStyle = 'rgba(0,0,0,0.3)'; g.beginPath(); g.ellipse(stand, sy, unit * 0.22, unit * 0.05, 0, 0, Math.PI * 2); g.fill();
+    if (T < 0.42) { // swing a leg over and hop down beside the bike
+      const p = ease(0, 1, T / 0.42);
+      drawFrameX(g, heroA, HX2.air, sx + (stand - sx) * p, sy - unit * 0.35 * (1 - p) - Math.sin(p * Math.PI) * unit * 0.3, side < 0, hk, hk, side * 0.25 * (1 - p));
+    } else if (T < 0.6) drawFrameX(g, heroA, HX.crouch, stand, sy, side < 0, hk, hk * (1 - 0.06 * Math.sin((T - 0.42) / 0.18 * Math.PI)), 0); // land
+    else if (T < 1.35) drawFrameX(g, heroA, HX3.back[0], stand, sy, false, hk, hk, 0); // back to us, looking out over the docks
+    else if (T < 1.6) { // a quick turn round to face the camera
+      const q = (T - 1.35) / 0.25, w = Math.abs(Math.cos(q * Math.PI));
+      drawFrameX(g, heroA, q < 0.5 ? HX3.back[0] : front, stand, sy, false, Math.max(0.01, hk * w), hk, 0);
+    } else if (T < 1.85) drawFrameX(g, heroA, front, stand, sy, false, hk, hk, 0);
+    else { const hop = T < 2.1 ? Math.sin((T - 1.85) / 0.25 * Math.PI) * unit * 0.04 : 0; drawFrameX(g, heroA, T > 2.7 && has(HX5.salute2) ? HX5.salute2 : salute, stand, sy - hop, false, hk, hk, 0); } // snap the salute, then a grin
+    if (T >= 1.85 && !r.saluted) { r.saluted = true; sfx.play('confirm'); if (!r.cpu) this.say(r, r.name === 'KAT' ? 'MISSION DONE!' : 'ALL CLEAR!'); }
+    r.sx = stand; r.sy = sy; r.unit = unit;
   }
   // Kat's flying kick: she springs off her bike, boots the rival, and lands back in the saddle
   drawKatLeap(g: CanvasRenderingContext2D, r: Rider, a: Atlas, f: number, sx: number, sy: number, k: number, unit: number, sc: number) {
@@ -929,6 +959,7 @@ export class Ride {
       f = r.frBase + (r.act === 'crash' || r.out ? 3 : r.act === 'punch' || r.act === 'kick' ? 2 : Math.abs(this.seg(r.z).curve) > 1 ? 1 : 0);
       flip = r.act === 'punch' || r.act === 'kick' ? r.actSide < 0 : this.seg(r.z).curve < -1;
     }
+    if (r.kind === 'hero' && r.dismT > 0) { this.drawSalute(g, r, sx, sy, sc, clip); return; }
     if (r.kind === 'hero' && r.celebrate > 0 && r.act === 'ride') f = Math.floor(this.t * 5) % 2 ? BF.punchL : BF.punchR;
     if (r.flash > 0 && r.kind === 'hero' && Math.floor(this.t * 16) % 2) return;
     const a = ART.atlas[r.atlas]; if (!a) return;
@@ -1086,15 +1117,15 @@ export class Ride {
     text('RIVERTOWN', bx + 440, by - 8, 7, '#fff', 'right'); text(`${Math.max(0, (fz - me.z) / fz * 4.6).toFixed(1)} MI`, VW / 2, VH - 44, 9, '#fff');
     if (this.state === 'intro') { g.fillStyle = 'rgba(10,4,25,0.55)'; g.fillRect(0, VH / 2 - 70, VW, 110); text('THE RIDE', VW / 2, VH / 2 - 26, 30, '#ff7a20'); text('SOUTHSIDE TO RIVERTOWN', VW / 2, VH / 2 + 14, 14, '#ffe14a'); }
     if (this.state === 'count') { text(String(Math.ceil(this.countT / TICK)), VW / 2, VH / 2, 48, '#ffe14a'); text(touch.active ? 'HIT GAS ON GO FOR A ROCKET START!' : 'PRESS GAS RIGHT ON GO FOR A ROCKET START!', VW / 2, VH / 2 + 44, 10, '#ff9ad0'); }
-    if (this.bannerT > 0 && !(this.state === 'done' && this.resultT > 1.5)) text(this.banner, VW / 2, VH / 2 - 60, 26, '#ffe14a');
+    if (this.bannerT > 0 && !(this.state === 'done' && this.resultT > this.dimAt)) text(this.banner, VW / 2, VH / 2 - 60, 26, '#ffe14a');
     if (this.state === 'race' && this.t - this.goAt < 14 && this.introT >= 0) { text(touch.active ? 'STICK STEER · GAS SPEED UP · BRAKE SLOW DOWN · HIT PUNCH · NITRO BOOST' : 'JUMP = GAS · SPECIAL = BRAKE · ATTACK = PUNCH (3RD HIT KICKS) · DASH = NITRO · TAUNT', VW / 2, 82, 9, '#e8e0ff'); text('PUNCH WHILE PUSHING INTO A RIVAL ALONGSIDE = GRAB', VW / 2, 96, 8, '#bfe8ff'); }
-    if (this.state === 'done' && this.resultT > 1.5) {
-      g.fillStyle = `rgba(10,4,25,${Math.min(0.8, this.resultT - 1.5)})`; g.fillRect(0, 0, VW, VH);
+    if (this.state === 'done' && this.resultT > this.dimAt) {
+      g.fillStyle = `rgba(10,4,25,${Math.min(0.8, this.resultT - this.dimAt)})`; g.fillRect(0, 0, VW, VH);
       text(this.timeUp ? 'TIME UP!' : 'RIDE COMPLETE', VW / 2, 140, 30, this.timeUp ? '#ff6a7a' : '#ffe14a');
       this.heroes.forEach((h, i) => text(`${h.name}  ${h.finished ? 'MADE IT' : 'STOPPED'}  ·  GANG RIDERS FLOORED ${h.kos}  ·  $${h.cash}`, VW / 2, 220 + i * 36, 12, i ? '#ff6a7a' : '#5ab4ff'));
       if (this.secrets) text('SECRET SHORTCUT FOUND!', VW / 2, 330, 12, '#9dff7a');
       text('ARRIVING AT RIVERTOWN DOCKS...', VW / 2, 380, 14, '#ff9ad0');
-      if (this.resultT > 5) text('PRESS ATTACK', VW / 2, 460, 12, Math.floor(this.t * 3) % 2 ? '#ffe14a' : '#8a7aa8');
+      if (this.resultT > this.dimAt + 3.5) text('PRESS ATTACK', VW / 2, 460, 12, Math.floor(this.t * 3) % 2 ? '#ffe14a' : '#8a7aa8');
     }
     if (this.fade > 0) { g.fillStyle = `rgba(0,0,0,${this.fade})`; g.fillRect(0, 0, VW, VH); }
   }

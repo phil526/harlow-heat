@@ -326,7 +326,7 @@ function updateRide(devs: Device[], dt: number) {
   const pads: Record<string, any> = {}; for (const d of devs) pads[d.id] = d.pad;
   r.update(dt, pads); sfx.engine(r.engineLevel());
   if (trans) { trans.t += dt; if (trans.t > 1.4) trans = null; }
-  if (r.state === 'done' && r.resultT > 5 && (tap || devs.some((d) => d.pad.attackP || d.pad.startP))) {
+  if (r.state === 'done' && r.resultT > r.dimAt + 3.5 && (tap || devs.some((d) => d.pad.attackP || d.pad.startP))) {
     const hu = r.heroes.filter((h) => !h.cpu); run.ride = hu.reduce((a, h) => a + h.cash, 0) - run.stage; run.place = Math.min(...hu.map((h) => h.place)); run.rideKos = hu.reduce((a, h) => a + h.kos, 0); run.secrets += r.secrets;
     if (!run.heroes.length) run.heroes = hu.map((h) => (h.atlas === 'bike_kat' ? 'kat' : 'brick'));
     ride = null; sfx.engine(0); tap = null;
