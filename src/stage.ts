@@ -139,3 +139,12 @@ room({
   ],
   exits: [],
 });
+
+// ---------------- TEST STAGE (God mode): the basement with nobody in it; try moves on a training dummy ----------------
+room({
+  id: 'test', name: 'TEST STAGE', bg: 'basement', scale: 0.75, w: 1254, h: 706, noTimer: true,
+  floors: [R(30, 482, 1240, 700), R(95, 186, 215, 490, true)], start: [560, 600],
+  props: [{ type: 'crate', x: 1080, y: 520 }, { type: 'drum', x: 1160, y: 640 }, { type: 'bin', x: 300, y: 660 }],
+  waves: [],
+  exits: [],
+});

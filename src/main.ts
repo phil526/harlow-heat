@@ -1,6 +1,6 @@
 import { loadAll, ART } from './assets';
 import { Game, Hero, VW, VH } from './game';
-import { HEROES, OUTFITS, WEAPONS } from './defs';
+import { HEROES, OUTFITS, WEAPONS, ENEMIES } from './defs';
 import { skinButtons } from './buttons';
 import { pollInput, initTouch, Device, testInput, blankPad, touch } from './input';
 import * as sfx from './audio';
@@ -26,7 +26,8 @@ const FONT = '"Press Start 2P", monospace';
 type Scene = 'loading' | 'title' | 'select' | 'game' | 'help' | 'ride' | 'comic' | 'options' | 'levelend' | 'scores';
 let scene: Scene = 'loading'; let loadF = 0; let t = 0;
 let game: Game | null = null; let paused = false; let pauseSel = 0;
-let menuSel = 0; const MENU = ['1 PLAYER', '1 PLAYER + CPU PARTNER', '2 PLAYERS', 'SKIP TO THE RIDE', 'OPTIONS', 'HIGH SCORES', 'CONTROLS']; const MY0 = VH - 214, MDY = 28;
+let menuSel = 0; const MENU = ['1 PLAYER', '1 PLAYER + CPU PARTNER', '2 PLAYERS', 'SKIP TO THE RIDE', 'TEST STAGE (GOD MODE)', 'OPTIONS', 'HIGH SCORES', 'CONTROLS']; const MY0 = VH - 222, MDY = 26;
+let testStage = false;
 let rideOnly = false; let ride: Ride | null = null; let trans: { img: HTMLCanvasElement; t: number } | null = null;
 let mode = 0; let sel = { p1dev: '', p1: 0, p2dev: '', p2: 1, p1ok: false, p2ok: false, o1: 0, o2: 0 };
 const params = new URLSearchParams(location.search);
@@ -63,14 +64,14 @@ function anyPressed(devs: Device[], k: 'attackP' | 'startP' | 'jumpP') { return 
 // ---------------- scenes ----------------
 function updateTitle(devs: Device[]) {
   sfx.music('title');
-  if (tap) { const i = Math.round((tap.y - MY0) / MDY); tap = null; if (i >= 0 && i < MENU.length) { menuSel = i; if (i >= 4) { openMenu(i); return; } if (i === 2 && touch.active) { menuSel = 1; } rideOnly = menuSel === 3; mode = rideOnly ? 1 : menuSel; sel = { p1dev: touch.active ? 'touch' : 'kbA', p1: 0, p2dev: '', p2: 1, p1ok: false, p2ok: false, o1: 0, o2: 0 }; scene = 'select'; sfx.play('confirm'); return; } }
+  if (tap) { const i = Math.round((tap.y - MY0) / MDY); tap = null; if (i >= 0 && i < MENU.length) { menuSel = i; if (i >= 5) { openMenu(i); return; } if (i === 2 && touch.active) { menuSel = 1; } rideOnly = menuSel === 3; testStage = menuSel === 4; mode = rideOnly || testStage ? (testStage ? 0 : 1) : menuSel; sel = { p1dev: touch.active ? 'touch' : 'kbA', p1: 0, p2dev: '', p2: 1, p1ok: false, p2ok: false, o1: 0, o2: 0 }; scene = 'select'; sfx.play('confirm'); return; } }
   for (const d of devs) {
     if (d.pad.upP) { menuSel = (menuSel + MENU.length - 1) % MENU.length; sfx.play('select'); }
     if (d.pad.downP) { menuSel = (menuSel + 1) % MENU.length; sfx.play('select'); }
     if (d.pad.attackP || d.pad.startP || d.pad.jumpP) {
       sfx.play('confirm');
-      if (menuSel >= 4) { openMenu(menuSel); return; }
-      rideOnly = menuSel === 3; mode = rideOnly ? 1 : menuSel; sel = { p1dev: d.id, p1: 0, p2dev: '', p2: 1, p1ok: false, p2ok: false, o1: 0, o2: 0 }; scene = 'select'; return;
+      if (menuSel >= 5) { openMenu(menuSel); return; }
+      rideOnly = menuSel === 3; testStage = menuSel === 4; mode = testStage ? 0 : rideOnly ? 1 : menuSel; sel = { p1dev: d.id, p1: 0, p2dev: '', p2: 1, p1ok: false, p2ok: false, o1: 0, o2: 0 }; scene = 'select'; return;
     }
   }
 }
@@ -117,7 +118,7 @@ function updateSelect(devs: Device[]) {
   }
   if (sel.p1ok && sel.p2ok && sel.p2 === sel.p1) sel.p2 = 1 - sel.p1;
   const ready = sel.p1ok && (!two || sel.p2ok);
-  if (ready) { if (ART.comic && !rideOnly) { playComic(ART.comic, PANELS, () => startGame()); sfx.music('title'); } else { run = newRun(); startGame(); } }
+  if (ready) { if (testStage) { run = newRun(); startGame(); startTest(); return; } if (ART.comic && !rideOnly) { playComic(ART.comic, PANELS, () => startGame()); sfx.music('title'); } else { run = newRun(); startGame(); } }
 }
 const IDS: ('brick' | 'kat')[] = ['brick', 'kat'];
 function drawSelect() {
@@ -161,23 +162,85 @@ function startGame(given?: { hero: 'brick' | 'kat'; device: string; outfit?: num
   (window as any).__hh.game = game;
 }
 
-// pause menu: big tappable boxes (RESUME / QUIT TO TITLE) for touch screens
-const PAUSE_ITEMS = ['RESUME', 'QUIT TO TITLE'];
+// the test stage: God mode on, a training dummy waiting
+function startTest() {
+  const gm = game!; gm.god = true; gm.enterRoom('test', null); gm.banner = 'TEST STAGE'; gm.bannerT = 2; gm.godSpawn('dummy');
+  sfx.music('inside');
+}
+// ---- God mode panel (from the pause menu): rows, left/right changes a value, attack does it, jump goes back
+const GOD_ROOMS: [string, string][] = [['street', 'KESSLER AVENUE'], ['diner', "DOT'S DINER"], ['basement', 'PAWN SHOP BASEMENT'], ['alley', 'BACK ALLEY'], ['roof', 'ROOFTOPS'], ['cinema', 'THE ROXY'], ['test', 'TEST STAGE'], ['ride', 'THE RIDE']];
+const GOD_FOES = ['dummy', 'rivet', 'strobe', 'spoke', 'vixie', 'static', 'grease', 'mama', 'bulkhead'];
+let godOpen = false, godSel = 0, godRoom = 0, godFoe = 0;
+const GOD_ROWS = 6, GY0 = 150, GDY = 50;
+function godLabel(i: number) {
+  const gm = game!;
+  if (i === 0) return 'INFINITE ENERGY: ' + (gm.god ? 'ON' : 'OFF');
+  if (i === 1) return 'GO TO: < ' + GOD_ROOMS[godRoom][1] + ' >';
+  if (i === 2) return 'SPAWN: < ' + (GOD_FOES[godFoe] === 'dummy' ? 'TRAINING DUMMY' : ENEMIES[GOD_FOES[godFoe]].name) + ' >';
+  if (i === 3) return 'FREEZE ENEMIES: ' + (gm.godFreeze ? 'ON' : 'OFF');
+  if (i === 4) return 'CLEAR ALL ENEMIES';
+  return 'BACK TO THE GAME';
+}
+function godChange(i: number, d: number) {
+  if (i === 1) godRoom = (godRoom + d + GOD_ROOMS.length) % GOD_ROOMS.length;
+  else if (i === 2) godFoe = (godFoe + d + GOD_FOES.length) % GOD_FOES.length;
+  else { godDo(i); return; }
+  sfx.play('select');
+}
+function godDo(i: number) {
+  const gm = game!; sfx.play('confirm');
+  if (i === 0) gm.god = !gm.god;
+  else if (i === 3) gm.godFreeze = !gm.godFreeze;
+  else if (i === 4) { gm.enemies = []; gm.pending = []; gm.vs = null; gm.hazards = []; }
+  else if (i === 5) { godOpen = false; paused = false; }
+  else if (i === 1) {
+    const id = GOD_ROOMS[godRoom][0]; godOpen = false; paused = false;
+    if (id === 'ride') { const riders = gm.heroes.map((h) => ({ hero: h.def.id as 'brick' | 'kat', device: h.cpu ? 'cpu' : h.device, score: h.score })); const god = gm.god; startRide(riders, null); if (ride) ride.god = god; return; }
+    gm.result = ''; gm.vs = null; gm.nextRoom = null; gm.enterRoom(id, null); if (id === 'test') gm.godSpawn('dummy');
+  } else if (i === 2) { gm.godSpawn(GOD_FOES[godFoe]); godOpen = false; paused = false; }
+}
+function updateGod(devs: Device[]) {
+  if (tap) {
+    const p = tap; tap = null;
+    for (let i = 0; i < GOD_ROWS; i++) { const y = GY0 + i * GDY; if (Math.abs(p.x - VW / 2) < 300 && p.y > y - 30 && p.y < y + 16) { godSel = i; if ((i === 1 || i === 2) && Math.abs(p.x - VW / 2) > 170) godChange(i, p.x < VW / 2 ? -1 : 1); else godDo(i); return; } }
+  }
+  for (const d of devs) {
+    if (d.pad.upP) { godSel = (godSel + GOD_ROWS - 1) % GOD_ROWS; sfx.play('select'); }
+    if (d.pad.downP) { godSel = (godSel + 1) % GOD_ROWS; sfx.play('select'); }
+    if (d.pad.leftP || d.pad.rightP) godChange(godSel, d.pad.leftP ? -1 : 1);
+    if (d.pad.attackP) { godDo(godSel); return; }
+    if (d.pad.jumpP || d.pad.startP) { godOpen = false; sfx.play('select'); return; }
+  }
+}
+function drawGod() {
+  g.fillStyle = 'rgba(10,4,25,0.85)'; g.fillRect(0, 0, VW, VH);
+  text('GOD MODE', VW / 2, 92, 26, '#ffe14a');
+  for (let i = 0; i < GOD_ROWS; i++) {
+    const y = GY0 + i * GDY, on = godSel === i;
+    g.fillStyle = on ? 'rgba(255,225,74,0.2)' : 'rgba(255,255,255,0.07)'; g.fillRect(VW / 2 - 300, y - 30, 600, 44);
+    g.strokeStyle = on ? '#ffe14a' : 'rgba(255,255,255,0.3)'; g.lineWidth = 2; g.strokeRect(VW / 2 - 300, y - 30, 600, 44);
+    text(godLabel(i), VW / 2, y, 13, on ? '#ffe14a' : '#e8e0ff');
+  }
+  text(touch.active ? 'TAP A ROW · TAP THE ENDS OF GO TO / SPAWN TO CHANGE' : 'UP/DOWN PICK · LEFT/RIGHT CHANGE · ATTACK DO IT · JUMP BACK', VW / 2, VH - 30, 9, '#a89cc8');
+}
+// pause menu: big tappable boxes (RESUME / GOD MODE / QUIT TO TITLE) for touch screens
+const PAUSE_ITEMS = ['RESUME', 'GOD MODE', 'QUIT TO TITLE'];
 function pauseTap() {
   if (!tap) return -1; const p = tap; tap = null;
-  for (let i = 0; i < PAUSE_ITEMS.length; i++) { const y = 262 + i * 64; if (Math.abs(p.x - VW / 2) < 190 && p.y > y - 30 && p.y < y + 26) return i; }
+  for (let i = 0; i < PAUSE_ITEMS.length; i++) { const y = 240 + i * 64; if (Math.abs(p.x - VW / 2) < 190 && p.y > y - 30 && p.y < y + 26) return i; }
   return -1;
 }
 function drawPause() {
   g.fillStyle = 'rgba(10,4,25,0.75)'; g.fillRect(0, 0, VW, VH);
-  text('PAUSED', VW / 2, 190, 30, '#ffe14a');
-  PAUSE_ITEMS.forEach((s, i) => {
-    const y = 262 + i * 64, on = pauseSel === i;
+  text('PAUSED', VW / 2, 170, 30, '#ffe14a');
+  PAUSE_ITEMS.forEach((s0, i) => {
+    const s = i === 1 && scene === 'ride' && ride ? 'GOD MODE: ' + (ride.god ? 'ON' : 'OFF') : s0;
+    const y = 240 + i * 64, on = pauseSel === i;
     g.fillStyle = on ? 'rgba(255,225,74,0.22)' : 'rgba(255,255,255,0.08)'; g.fillRect(VW / 2 - 190, y - 30, 380, 52);
     g.strokeStyle = on ? '#ffe14a' : 'rgba(255,255,255,0.35)'; g.lineWidth = 3; g.strokeRect(VW / 2 - 190, y - 30, 380, 52);
     text(s, VW / 2, y + 8, 16, on ? '#ffe14a' : '#e8e0ff');
   });
-  if (touch.active) text('TAP AN OPTION', VW / 2, 420, 10, '#a89cc8');
+  if (touch.active) text('TAP AN OPTION', VW / 2, 450, 10, '#a89cc8');
 }
 function updateGame(devs: Device[], dt: number) {
   const gm = game!;
@@ -185,12 +248,13 @@ function updateGame(devs: Device[], dt: number) {
   for (const h of gm.heroes) { if (!h.cpu) { const d = devs.find((x) => x.id === h.device); h.pad = d ? d.pad : blankPad(); } }
   // pause
   const owner = devs.find((d) => d.pad.startP && gm.heroes.some((h) => h.device === d.id));
+  if (godOpen && paused) { updateGod(devs); return; }
   if (owner && !gm.result) { paused = !paused; pauseSel = 0; sfx.play('select'); }
   if (paused) {
-    const ti = pauseTap(); if (ti === 0) { paused = false; sfx.play('confirm'); return; } if (ti === 1) { scene = 'title'; game = null; sfx.play('confirm'); return; }
+    const ti = pauseTap(); if (ti === 0) { paused = false; sfx.play('confirm'); return; } if (ti === 1) { godOpen = true; godSel = 0; sfx.play('confirm'); return; } if (ti === 2) { scene = 'title'; game = null; sfx.play('confirm'); return; }
     for (const d of devs) {
-      if (d.pad.upP || d.pad.downP) { pauseSel = 1 - pauseSel; sfx.play('select'); }
-      if (d.pad.attackP || d.pad.jumpP) { if (pauseSel === 0) paused = false; else { scene = 'title'; game = null; } sfx.play('confirm'); return; }
+      if (d.pad.upP || d.pad.downP) { pauseSel = (pauseSel + (d.pad.downP ? 1 : PAUSE_ITEMS.length - 1)) % PAUSE_ITEMS.length; sfx.play('select'); }
+      if (d.pad.attackP || d.pad.jumpP) { if (pauseSel === 0 || d.pad.jumpP) paused = false; else if (pauseSel === 1) { godOpen = true; godSel = 0; } else { scene = 'title'; game = null; } sfx.play('confirm'); return; }
     }
     return;
   }
@@ -240,10 +304,11 @@ function updateRide(devs: Device[], dt: number) {
   if (paused) {
     sfx.engine(0);
     for (const d of devs) {
-      if (d.pad.upP || d.pad.downP) { pauseSel = 1 - pauseSel; sfx.play('select'); }
-      if (d.pad.attackP || d.pad.jumpP) { if (pauseSel === 0) paused = false; else { scene = 'title'; ride = null; sfx.stopMusic(); sfx.engine(0); } sfx.play('confirm'); return; }
+      if (d.pad.upP || d.pad.downP) { pauseSel = (pauseSel + (d.pad.downP ? 1 : PAUSE_ITEMS.length - 1)) % PAUSE_ITEMS.length; sfx.play('select'); }
+      if (d.pad.attackP || d.pad.jumpP) { if (pauseSel === 0 || d.pad.jumpP) paused = false; else if (pauseSel === 1) r.god = !r.god; else { scene = 'title'; ride = null; sfx.stopMusic(); sfx.engine(0); } sfx.play('confirm'); return; }
     }
-    const ti = pauseTap(); if (ti === 0) { paused = false; sfx.play('confirm'); } if (ti === 1) { scene = 'title'; ride = null; sfx.stopMusic(); sfx.engine(0); sfx.play('confirm'); }
+    // on the ride, God mode is just endless health
+    const ti = pauseTap(); if (ti === 0) { paused = false; sfx.play('confirm'); } if (ti === 1) { r.god = !r.god; sfx.play('confirm'); } if (ti === 2) { scene = 'title'; ride = null; sfx.stopMusic(); sfx.engine(0); sfx.play('confirm'); }
     return;
   }
   const pads: Record<string, any> = {}; for (const d of devs) pads[d.id] = d.pad;
@@ -348,7 +413,7 @@ function drawHUD(gm: Game) {
     text('GAME OVER', VW / 2, VH / 2, 36, '#ff4a5a');
     if (gm.resultT > 5) text('PRESS ATTACK', VW / 2, VH / 2 + 60, 12, '#ffe14a');
   }
-  if (paused) drawPause();
+  if (paused) { if (godOpen) drawGod(); else drawPause(); }
   // fade
   if (gm.fade > 0) { g.fillStyle = `rgba(0,0,0,${gm.fade})`; g.fillRect(0, 0, VW, VH); }
 }

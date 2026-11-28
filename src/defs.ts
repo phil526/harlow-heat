@@ -154,6 +154,9 @@ export const EX = { walk: [8, 9, 10, 11], tumble: 12, bounce: 13, knee: 14, hurt
 export const HX2 = { victory: 38, dash: 39, dashAtk: 40, back: 41, wall: 42, armour: 42, air: 43, heave: 43, superc: 44, boost: 45, splash: 45, count: 46 };
 // Third hero extras sheet (46-53): walking away from the camera, climbing seen from behind, dropping in feet first, a three-point landing.
 export const HX3 = { back: [46, 47, 48, 49], climb: [50, 51], drop: 52, landing: 53, count: 54 };
+// Fourth hero sheet (54-65): a side-on 8-frame walk, then a ladder climb from behind (reach up with one hand and the
+// opposite knee, pulled up with hands together; the reach is mirrored for the other side), then an 8-frame sprint (66-73).
+export const HX4 = { walk: [54, 55, 56, 57, 58, 59, 60, 61], reach: 62, pulled: 63, run: [66, 67, 68, 69, 70, 71, 72, 73], count: 74 };
 // Second thug extras sheet (16-18): block, taunt, hold a hero from behind.
 export const TX = { block: 16, taunt: 17, hold: 18, count: 19 };
 // Weapons a hero can pick up. uses = hits before it breaks (knife = one throw).
@@ -171,13 +174,13 @@ export const OUTFITS: { name: string; v: number[] }[] = [
 export const HAND: Record<string, Record<number, [number, number]>> = {
   kat: {
     0: [52, -135], 1: [30, -90], 2: [50, -105], 3: [42, -97], 4: [30, -85], 8: [47, -102], 9: [80, -80], 10: [67, -130],
-    15: [45, -115], 16: [35, -92], 17: [50, -115], 18: [57, -112], 19: [42, -110], 20: [32, -100], 21: [42, -105], 22: [57, -112],
+    15: [51, -115], 16: [42, -92], 17: [42, -115], 18: [45, -112], 19: [54, -110], 20: [38, -100], 21: [44, -105], 22: [43, -112],
     30: [65, -8], 31: [55, -22], 32: [30, -12], 33: [60, -132], 34: [38, -190], 35: [75, -135], 36: [8, -90], 37: [55, -115],
     38: [27, -187], 39: [130, -92], 40: [50, -127], 5: [80, -139], 25: [30, -145],
   },
   brick: {
     0: [50, -155], 1: [47, -110], 2: [50, -120], 3: [47, -112], 4: [45, -105], 8: [50, -125], 9: [85, -77], 10: [82, -150],
-    15: [52, -155], 16: [57, -110], 17: [62, -125], 18: [57, -117], 19: [50, -155], 20: [61, -122], 21: [40, -117], 22: [62, -117],
+    15: [57, -155], 16: [57, -110], 17: [57, -125], 18: [53, -117], 19: [55, -155], 20: [57, -122], 21: [51, -117], 22: [54, -117],
     30: [80, -10], 31: [52, -57], 32: [100, -82], 33: [80, -152], 34: [55, -202], 35: [97, -145], 36: [30, -110], 37: [52, -140],
     38: [45, -195], 39: [47, -120], 40: [110, -97], 5: [95, -165], 25: [75, -107],
   },

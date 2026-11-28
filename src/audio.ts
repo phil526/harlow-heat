@@ -106,6 +106,7 @@ export function play(name: string) {
     case 'whoosh': noise(t, 0.35, 600, 1.2, 0.35, 'bandpass', sfxBus, 2400); break;
     case 'cheer': for (let i = 0; i < 6; i++) noise(t + i * 0.05, 0.9, 900 + i * 220, 2, 0.12); break;
     case 'select': tone(t, 0.07, 990, 990, 0.18, 'square'); break;
+    case 'chirp': tone(t, 0.07, 3200, 4200, 0.07, 'sine'); tone(t + 0.09, 0.07, 3400, 4600, 0.07, 'sine'); tone(t + 0.2, 0.1, 4000, 3000, 0.06, 'sine'); break;
     case 'whistle': tone(t, 0.16, 2300, 2700, 0.16, 'sine'); tone(t + 0.2, 0.38, 2700, 2100, 0.16, 'sine'); break;
     case 'confirm': [523, 784, 1046].forEach((f, i) => tone(t + i * 0.05, 0.12, f, f, 0.22, 'square')); break;
   }

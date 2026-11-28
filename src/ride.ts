@@ -46,6 +46,7 @@ interface Car { z: number; x: number; speed: number; k: string; w: number; wrong
 
 export class Ride {
   sparks: { x: number; y: number; vx: number; vy: number; t: number; life: number }[] = [];
+  god = false;
   segs: Seg[] = []; len = 0; riders: Rider[] = []; heroes: Rider[] = []; cars: Car[] = [];
   scSeg = -99; secrets = 0; camZ = 0; camX = 0; t = 0; state: 'intro' | 'count' | 'race' | 'done' = 'intro'; countT = 0; introT = 0;
   result = ''; resultT = 0; banner = ''; bannerT = 0; shake = 0; skyOff = 0; fade = 1;
@@ -177,6 +178,7 @@ export class Ride {
 
   // ---------- update ----------
   update(dt: number, pads: Record<string, Pad>) {
+    if (this.god) for (const h of this.heroes) { h.hp = h.maxHp; h.out = false; }
     this.t += dt; if (this.bannerT > 0) this.bannerT -= dt;
     for (const p of this.sparks) { p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 900 * dt; }
     this.sparks = this.sparks.filter((p) => p.t < p.life); if (this.shake > 0) this.shake -= dt * 20;

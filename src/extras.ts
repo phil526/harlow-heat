@@ -7,6 +7,10 @@ import kat_x2P from '../assets/sprites/kat_x2.png';
 import kat_x2J from '../assets/sprites/kat_x2.json';
 import kat_x3P from '../assets/sprites/kat_x3.png';
 import kat_x3J from '../assets/sprites/kat_x3.json';
+import kat_x4P from '../assets/sprites/kat_x4.png';
+import kat_x4J from '../assets/sprites/kat_x4.json';
+import kat_runP from '../assets/sprites/kat_run.png';
+import kat_runJ from '../assets/sprites/kat_run.json';
 import brick_walkP from '../assets/sprites/brick_walk.png';
 import brick_walkJ from '../assets/sprites/brick_walk.json';
 import brick_actP from '../assets/sprites/brick_act.png';
@@ -15,6 +19,10 @@ import brick_x2P from '../assets/sprites/brick_x2.png';
 import brick_x2J from '../assets/sprites/brick_x2.json';
 import brick_x3P from '../assets/sprites/brick_x3.png';
 import brick_x3J from '../assets/sprites/brick_x3.json';
+import brick_x4P from '../assets/sprites/brick_x4.png';
+import brick_x4J from '../assets/sprites/brick_x4.json';
+import brick_runP from '../assets/sprites/brick_run.png';
+import brick_runJ from '../assets/sprites/brick_run.json';
 import rivet_xP from '../assets/sprites/rivet_x.png';
 import rivet_xJ from '../assets/sprites/rivet_x.json';
 import rivet_tP from '../assets/sprites/rivet_t.png';
@@ -51,8 +59,8 @@ import comicJ from '../assets/ui/comic.jpg';
 import comic2J from '../assets/ui/comic2.jpg';
 import comic3J from '../assets/ui/comic3.jpg';
 export const EXTRAS: Record<string, [string, any][]> = {
-  kat: [[kat_walkP, kat_walkJ], [kat_actP, kat_actJ], [kat_x2P, kat_x2J], [kat_x3P, kat_x3J]],
-  brick: [[brick_walkP, brick_walkJ], [brick_actP, brick_actJ], [brick_x2P, brick_x2J], [brick_x3P, brick_x3J]],
+  kat: [[kat_walkP, kat_walkJ], [kat_actP, kat_actJ], [kat_x2P, kat_x2J], [kat_x3P, kat_x3J], [kat_x4P, kat_x4J], [kat_runP, kat_runJ]],
+  brick: [[brick_walkP, brick_walkJ], [brick_actP, brick_actJ], [brick_x2P, brick_x2J], [brick_x3P, brick_x3J], [brick_x4P, brick_x4J], [brick_runP, brick_runJ]],
   rivet: [[rivet_xP, rivet_xJ], [rivet_tP, rivet_tJ]],
   strobe: [[strobe_xP, strobe_xJ], [strobe_tP, strobe_tJ]],
   spoke: [[spoke_xP, spoke_xJ], [spoke_tP, spoke_tJ]],
