@@ -377,8 +377,14 @@ export class Ride {
           if (r.kind === 'rival') { r.tellT = 0.5; r.tellKick = Math.random() >= 0.6; r.aiCool = rnd(0.8, 2.2) / r.aggro + 0.5; } // a half-second wind-up you can see coming
           else { (Math.random() < 0.6 ? (punch = true) : (kick = true)); r.aiCool = rnd(0.8, 2.2) / r.aggro; } }
         // match the target's speed while fighting; rivals behind put the throttle down to catch up
-        if (r.z > near.z + SEG * 0.3) gas = false;
-        if (r.kind === 'rival' && r.z < near.z - SEG * 0.5) r.speed = Math.min(r.speed + r.accel * 0.6 * dt, r.maxSpeed * 1.15);
+        if (r.kind === 'rival' && !r.boss && near.kind === 'hero') {
+          // a gang rider in the fight pulls up right beside you and stays there, matching your speed, until he's knocked off
+          const dz = near.z + (r.id - 0.5) * SEG * 0.3 - r.z, want = near.speed + clamp(dz / SEG, -1.5, 1.5) * MAXS * 0.22;
+          r.speed += clamp(want - r.speed, -MAXS * 1.2 * dt, MAXS * 0.9 * dt) + MAXS * 0.25 * dt; gas = false;
+        } else {
+          if (r.z > near.z + SEG * 0.3) gas = false;
+          if (r.kind === 'rival' && r.z < near.z - SEG * 0.5) r.speed = Math.min(r.speed + r.accel * 0.6 * dt, r.maxSpeed * 1.15);
+        }
         // Rust Dogs lob fire bottles into your path when they're ahead of you
         if (r.name === 'RUSTY' && r.bottleCool <= 0 && r.z > near.z + SEG * 1.5 && this.t - this.goAt > 8) { r.bottleCool = rnd(6, 10); const tz = near.z + near.speed * 0.9 + SEG * rnd(3, 5); this.bottles.push({ z: r.z, x: r.x, z0: r.z, x0: r.x, tz, tx: clamp(near.x + rnd(-0.1, 0.1), -0.85, 0.85), t: 0, dur: 0.85 }); this.say(r, 'HEADS UP!'); sfx.play('swing'); }
         // the CPU partner grabs now and then, and hits nitro on open road
@@ -441,7 +447,7 @@ export class Ride {
     // slipstream: tuck in right behind a rival and the air pulls you along
     if (r.kind === 'hero' && racing && r.act === 'ride' && !r.inAir && this.riders.some((o) => o.kind === 'rival' && !o.out && o.act !== 'crash' && o.z - r.z > SEG * 0.6 && o.z - r.z < SEG * 4 && Math.abs(o.x - r.x) < 0.2)) { r.slipT += dt; if (r.slipT > 0.5) r.nitro = Math.min(100, r.nitro + 10 * dt); } else r.slipT = Math.max(0, r.slipT - dt * 2);
     if (r.boostT > 0) { r.boostT -= dt; gas = true; brake = false; }
-    const top = r.maxSpeed * (r.kind === 'rival' && r.z < this.camZ ? 1.15 : 1) * (r.tuckT > 0.6 ? 1.06 : 1) * (r.slipT > 0.5 ? 1.1 : 1) * (r.boostT > 0 ? 1.3 : 1);
+    const top = r.maxSpeed * (r.kind === 'rival' && (r.z < this.camZ || this.engaged.has(r)) ? 1.15 : 1) * (r.tuckT > 0.6 ? 1.06 : 1) * (r.slipT > 0.5 ? 1.1 : 1) * (r.boostT > 0 ? 1.3 : 1);
     if (r.kind === 'hero' && !r.cpu && racing && !r.finished) {
       // on rails: the bike settles at a steady cruise by itself; GAS eases it up to top speed, BRAKE scrubs it off
       const cruise = r.maxSpeed * 0.8, pull = (r.bogT > 0 ? 0.25 : 1) * (r.slipT > 0.5 ? 1.6 : 1);
