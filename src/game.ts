@@ -1372,10 +1372,10 @@ export class Game {
       b.frame = b.def.fr.idle;
       if (mama) {
         // a gang helicopter thunders in over the roof, searchlight on the landing spot, and she slides down her chain from its door
-        const Hl = I.heli || (I.heli = { x: this.cam.x + VW + 420, y: this.cam.y + 112, x0: this.cam.x + VW + 420, beat: 0, vol: 0 });
+        const Hl = I.heli || (I.heli = { x: this.cam.x + VW + 480, y: this.cam.y + 116, x0: this.cam.x + VW + 480, beat: 0, vol: 0 });
         const k = clamp((t - 0.1) / 2.0, 0, 1), ez = 1 - (1 - k) * (1 - k) * (1 - k);
         Hl.x = Hl.x0 + (b.x + 40 - Hl.x0) * ez; Hl.vol = Math.min(1, t / 1.6);
-        const DROP = 2.25, hands = Hl.y + 46 + Math.sin(t * 3) * 4;
+        const DROP = 2.25, hands = Hl.y + 40 + Math.sin(t * 3) * 4;
         const z0 = b.y - hands - 194;
         if (b.ex) b.frame = 17;   // hanging off the chain slung over her shoulder
         this.faceTarget(b, I.hero);
@@ -2646,93 +2646,105 @@ export class Game {
     const I = this.intro; if (!I || !I.heli) return;
     const Hl = I.heli, b = I.boss, cx = this.cam.x, cy = this.cam.y, t = I.t;
     const x = Math.round(Hl.x - cx), y = Math.round(Hl.y - cy + Math.sin(t * 3) * 4);
-    if (x < -420 || x > VW + 420 || y < -160) return;
+    if (x < -480 || x > VW + 480 || y < -200) return;
     const moving = !I.landed ? Math.max(0, 1 - Math.min(1, (t - 0.1) / 2.0)) : I.t - I.landT > 0.6 ? 0.8 : 0, tilt = -0.1 * moving;
     g.save();
-    const rot = (px: number, py: number): [number, number] => [x + px * Math.cos(tilt) - py * Math.sin(tilt), y + px * Math.sin(tilt) + py * Math.cos(tilt)];
+    const HS = 1.25, rot = (px: number, py: number): [number, number] => [x + HS * (px * Math.cos(tilt) - py * Math.sin(tilt)), y + HS * (px * Math.sin(tilt) + py * Math.cos(tilt))];
     // searchlight from the lamp under the nose down onto the landing spot
     if (!I.landed || I.t - I.landT < 1.2) {
-      const [nx, ny] = rot(-112, 44), fx = b.x - cx, fy = b.y - cy;
+      const [nx, ny] = rot(-108, 50), fx = b.x - cx, fy = b.y - cy;
       g.save(); g.globalCompositeOperation = 'lighter';
       const gr = g.createLinearGradient(nx, ny, fx, fy); gr.addColorStop(0, 'rgba(255,248,210,0.42)'); gr.addColorStop(1, 'rgba(255,240,190,0.12)');
       g.fillStyle = gr; g.beginPath(); g.moveTo(nx - 6, ny); g.lineTo(nx + 6, ny); g.lineTo(fx + 110, fy); g.lineTo(fx - 110, fy); g.closePath(); g.fill();
       g.fillStyle = 'rgba(255,245,200,0.22)'; g.beginPath(); g.ellipse(fx, fy, 120, 30, 0, 0, Math.PI * 2); g.fill();
       g.restore();
     }
-    g.save(); g.translate(x, y); g.rotate(tilt);
-    const ink = '#120814', hull = '#3a414e', rust = '#c0582a';
-    // tail boom with the gang's name stencilled on
-    g.fillStyle = ink; g.beginPath(); g.moveTo(56, -30); g.lineTo(242, -17); g.lineTo(242, 1); g.lineTo(56, 26); g.closePath(); g.fill();
-    let gr = g.createLinearGradient(0, -26, 0, 22); gr.addColorStop(0, '#5c6574'); gr.addColorStop(0.45, hull); gr.addColorStop(1, '#22262e');
-    g.fillStyle = gr; g.beginPath(); g.moveTo(58, -26); g.lineTo(238, -14); g.lineTo(238, -2); g.lineTo(58, 21); g.closePath(); g.fill();
-    g.fillStyle = rust; g.beginPath(); g.moveTo(66, -6); g.lineTo(200, -9); g.lineTo(200, -5); g.lineTo(66, 1); g.closePath(); g.fill();
-    g.font = '7px "Press Start 2P", monospace'; g.textAlign = 'left'; g.fillStyle = '#e8b070'; g.fillText('RUST DOGS', 92, -12);
-    // swept tail fin, stabiliser and the spinning tail rotor
-    g.fillStyle = ink; g.beginPath(); g.moveTo(204, -14); g.lineTo(238, -62); g.lineTo(254, -62); g.lineTo(246, -2); g.closePath(); g.fill();
-    g.fillStyle = '#4c5462'; g.beginPath(); g.moveTo(211, -15); g.lineTo(240, -57); g.lineTo(249, -57); g.lineTo(242, -6); g.closePath(); g.fill();
-    g.fillStyle = rust; g.beginPath(); g.moveTo(237, -50); g.lineTo(241, -57); g.lineTo(249, -57); g.lineTo(248, -50); g.closePath(); g.fill();
-    g.fillStyle = ink; g.fillRect(196, -6, 30, 6);
-    g.fillStyle = 'rgba(40,40,52,0.28)'; g.beginPath(); g.arc(246, -36, 24, 0, Math.PI * 2); g.fill();
-    g.strokeStyle = 'rgba(24,22,32,0.75)'; g.lineWidth = 3; const ta = t * 60;
-    g.beginPath(); g.moveTo(246 + Math.cos(ta) * 24, -36 + Math.sin(ta) * 24); g.lineTo(246 - Math.cos(ta) * 24, -36 - Math.sin(ta) * 24); g.stroke();
-    g.fillStyle = ink; g.beginPath(); g.arc(246, -36, 4, 0, Math.PI * 2); g.fill();
-    // skids, upturned at the front
+    g.save(); g.translate(x, y); g.rotate(tilt); g.scale(HS, HS);
+    // an unmarked black government helicopter: gloss black, smoked glass, a thin grey pinstripe, no markings
+    const ink = '#030305', rim = '#56607a', stripe = '#8a94a6';
+    const blackGr = (y0: number, y1: number) => { const q = g.createLinearGradient(0, y0, 0, y1); q.addColorStop(0, rim); q.addColorStop(0.12, '#262b36'); q.addColorStop(0.45, '#111319'); q.addColorStop(1, '#050608'); return q; };
+    // tail boom, tapering back to the fin
+    g.fillStyle = ink; g.beginPath(); g.moveTo(60, -32); g.lineTo(254, -16); g.lineTo(254, 4); g.lineTo(60, 28); g.closePath(); g.fill();
+    g.fillStyle = blackGr(-28, 24); g.beginPath(); g.moveTo(62, -28); g.lineTo(250, -13); g.lineTo(250, 1); g.lineTo(62, 24); g.closePath(); g.fill();
+    g.fillStyle = stripe; g.beginPath(); g.moveTo(62, 6); g.lineTo(240, -5); g.lineTo(240, -3); g.lineTo(62, 9); g.closePath(); g.fill();
+    g.fillStyle = 'rgba(160,180,210,0.18)'; g.beginPath(); g.moveTo(70, -24); g.lineTo(236, -12); g.lineTo(236, -10); g.lineTo(70, -20); g.closePath(); g.fill();
+    // swept fin with a ducted tail rotor, and the stabiliser
+    g.fillStyle = ink; g.beginPath(); g.moveTo(214, -14); g.lineTo(246, -78); g.lineTo(266, -78); g.lineTo(266, 6); g.lineTo(230, 6); g.closePath(); g.fill();
+    g.fillStyle = blackGr(-76, 4); g.beginPath(); g.moveTo(220, -13); g.lineTo(249, -74); g.lineTo(262, -74); g.lineTo(262, 2); g.lineTo(232, 2); g.closePath(); g.fill();
+    g.fillStyle = ink; g.beginPath(); g.ellipse(246, -20, 15, 15, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = 'rgba(70,78,96,0.5)'; g.beginPath(); g.ellipse(246, -20, 12, 12, 0, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = 'rgba(8,8,12,0.9)'; g.lineWidth = 2; const ta = t * 50;
+    for (let i = 0; i < 4; i++) { const a = ta + i * Math.PI / 2; g.beginPath(); g.moveTo(246, -20); g.lineTo(246 + Math.cos(a) * 11, -20 + Math.sin(a) * 11); g.stroke(); }
+    g.fillStyle = ink; g.beginPath(); g.moveTo(196, -4); g.lineTo(232, -6); g.lineTo(236, 2); g.lineTo(196, 4); g.closePath(); g.fill();
+    // skids with cross tubes, upturned at the front
     g.strokeStyle = ink; g.lineWidth = 6; g.lineCap = 'round';
-    g.beginPath(); g.moveTo(-58, 44); g.lineTo(-66, 66); g.moveTo(34, 44); g.lineTo(28, 66); g.stroke();
-    g.beginPath(); g.moveTo(74, 66); g.lineTo(-96, 66); g.quadraticCurveTo(-114, 66, -118, 54); g.stroke();
-    g.strokeStyle = '#6a7280'; g.lineWidth = 2; g.beginPath(); g.moveTo(72, 65); g.lineTo(-96, 65); g.quadraticCurveTo(-112, 65, -116, 55); g.stroke();
-    // engine housing on the roof, exhaust glowing at the back
-    g.fillStyle = ink; g.beginPath(); g.roundRect(-58, -70, 104, 28, 9); g.fill();
-    gr = g.createLinearGradient(0, -68, 0, -44); gr.addColorStop(0, '#6a7382'); gr.addColorStop(1, '#2c313a');
-    g.fillStyle = gr; g.beginPath(); g.roundRect(-54, -66, 96, 22, 7); g.fill();
-    g.fillStyle = '#15121a'; for (let i = 0; i < 6; i++) g.fillRect(4 + i * 6, -61, 3, 12);
-    g.fillStyle = ink; g.fillRect(40, -64, 20, 12); g.fillStyle = 'rgba(255,140,60,' + (0.45 + 0.25 * Math.sin(t * 20)) + ')'; g.fillRect(56, -61, 4, 6);
-    // fuselage: rounded nose, deep cabin, sweeping into the boom
-    const body = () => { g.beginPath(); g.moveTo(-140, 18); g.bezierCurveTo(-144, -12, -122, -44, -82, -50); g.lineTo(32, -52); g.bezierCurveTo(60, -52, 70, -36, 72, -26); g.lineTo(72, 26); g.bezierCurveTo(58, 46, 20, 50, -20, 50); g.lineTo(-100, 48); g.bezierCurveTo(-126, 46, -138, 34, -140, 18); g.closePath(); };
+    g.beginPath(); g.moveTo(-70, 46); g.lineTo(-80, 70); g.moveTo(36, 46); g.lineTo(30, 70); g.stroke();
+    g.beginPath(); g.moveTo(80, 70); g.lineTo(-110, 70); g.quadraticCurveTo(-130, 70, -134, 56); g.stroke();
+    g.strokeStyle = '#4a5468'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(78, 68); g.lineTo(-110, 68); g.quadraticCurveTo(-128, 68, -132, 57); g.stroke();
+    // engine cowling with intakes, twin exhausts heat-shimmering at the back
+    g.fillStyle = ink; g.beginPath(); g.roundRect(-70, -74, 130, 30, 10); g.fill();
+    g.fillStyle = blackGr(-72, -46); g.beginPath(); g.roundRect(-66, -70, 122, 24, 8); g.fill();
+    g.fillStyle = '#020203'; g.beginPath(); g.roundRect(-58, -64, 22, 12, 4); g.fill(); g.beginPath(); g.roundRect(20, -64, 22, 12, 4); g.fill();
+    g.fillStyle = 'rgba(110,120,140,0.35)'; for (let i = 0; i < 4; i++) { g.fillRect(-56 + i * 5, -62, 2, 8); g.fillRect(22 + i * 5, -62, 2, 8); }
+    g.fillStyle = ink; g.beginPath(); g.roundRect(52, -70, 20, 10, 3); g.fill(); g.beginPath(); g.roundRect(52, -58, 20, 10, 3); g.fill();
+    g.fillStyle = 'rgba(255,120,50,' + (0.25 + 0.2 * Math.sin(t * 20)) + ')'; g.fillRect(68, -68, 4, 6); g.fillRect(68, -56, 4, 6);
+    // fuselage: long sloped nose, deep cabin, a clean sweep into the boom
+    const body = () => { g.beginPath(); g.moveTo(-156, 22); g.bezierCurveTo(-158, -8, -134, -44, -90, -52); g.lineTo(44, -54); g.bezierCurveTo(70, -54, 80, -36, 82, -24); g.lineTo(82, 28); g.bezierCurveTo(64, 48, 22, 52, -20, 52); g.lineTo(-116, 50); g.bezierCurveTo(-142, 48, -154, 38, -156, 22); g.closePath(); };
     g.fillStyle = ink; g.strokeStyle = ink; g.lineWidth = 8; body(); g.stroke(); g.fill();
-    gr = g.createLinearGradient(0, -52, 0, 50); gr.addColorStop(0, '#66707e'); gr.addColorStop(0.3, hull); gr.addColorStop(0.75, '#2a2f38'); gr.addColorStop(1, '#1c1f26');
     g.save(); body(); g.clip();
-    g.fillStyle = gr; g.fillRect(-150, -60, 230, 120);
-    g.fillStyle = rust; g.fillRect(-150, 14, 230, 9);
-    g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(-150, 23, 230, 3);
-    g.fillStyle = 'rgba(255,255,255,0.10)'; g.fillRect(-150, -48, 230, 4);
-    // panel seams and rivets
-    g.strokeStyle = 'rgba(10,8,14,0.55)'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(-52, -52); g.lineTo(-52, 50); g.moveTo(58, -52); g.lineTo(58, 50); g.moveTo(-150, 34); g.lineTo(80, 34); g.stroke();
-    g.fillStyle = 'rgba(200,210,220,0.35)'; for (let i = 0; i < 10; i++) g.fillRect(-46 + i * 11, 38, 2, 2);
+    g.fillStyle = blackGr(-54, 52); g.fillRect(-170, -60, 260, 120);
+    // gloss: a long soft reflection along the shoulder, and the city's purple glow on the belly
+    g.fillStyle = 'rgba(190,205,235,0.16)'; g.beginPath(); g.moveTo(-120, -40); g.bezierCurveTo(-80, -50, 20, -50, 76, -40); g.lineTo(76, -34); g.bezierCurveTo(20, -42, -80, -42, -120, -34); g.closePath(); g.fill();
+    g.fillStyle = 'rgba(150,80,200,0.12)'; g.fillRect(-170, 40, 260, 14);
+    g.fillStyle = stripe; g.fillRect(-170, 16, 260, 3);
+    g.fillStyle = 'rgba(0,0,0,0.5)'; g.fillRect(-170, 19, 260, 2);
+    // panel seams
+    g.strokeStyle = 'rgba(0,0,0,0.8)'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(-54, -54); g.lineTo(-54, 52); g.moveTo(66, -54); g.lineTo(66, 52); g.moveTo(-170, 34); g.lineTo(90, 34); g.stroke();
+    g.strokeStyle = 'rgba(120,135,160,0.22)'; g.lineWidth = 1; g.beginPath(); g.moveTo(-53, -54); g.lineTo(-53, 52); g.moveTo(67, -54); g.lineTo(67, 52); g.stroke();
     g.restore();
-    // cockpit bubble with the pilot in it
-    const glass = () => { g.beginPath(); g.moveTo(-134, 10); g.bezierCurveTo(-136, -16, -118, -42, -84, -44); g.lineTo(-60, -44); g.lineTo(-60, 10); g.closePath(); };
-    gr = g.createLinearGradient(-130, -44, -60, 10); gr.addColorStop(0, '#3e7ea0'); gr.addColorStop(0.6, '#1c3c56'); gr.addColorStop(1, '#10202e');
+    // smoked cockpit glass, the crew barely visible behind it
+    const glass = () => { g.beginPath(); g.moveTo(-150, 12); g.bezierCurveTo(-150, -16, -130, -42, -92, -46); g.lineTo(-62, -46); g.lineTo(-62, 12); g.closePath(); };
+    let gr = g.createLinearGradient(-148, -46, -62, 12); gr.addColorStop(0, '#2c3e52'); gr.addColorStop(0.5, '#0e1620'); gr.addColorStop(1, '#05080c');
     g.fillStyle = gr; glass(); g.fill(); g.strokeStyle = ink; g.lineWidth = 3; g.stroke();
     g.save(); glass(); g.clip();
-    g.fillStyle = '#0c0a12'; g.beginPath(); g.arc(-82, -18, 10, 0, Math.PI * 2); g.fill(); g.fillRect(-96, -10, 30, 22);
-    g.fillStyle = 'rgba(255,200,80,0.8)'; g.fillRect(-92, -21, 8, 3);
-    g.fillStyle = 'rgba(190,235,255,0.35)'; g.beginPath(); g.moveTo(-126, -4); g.quadraticCurveTo(-118, -30, -90, -38); g.lineTo(-86, -32); g.quadraticCurveTo(-110, -24, -118, 0); g.closePath(); g.fill();
-    g.fillStyle = 'rgba(190,235,255,0.2)'; g.fillRect(-74, -40, 5, 46);
+    g.fillStyle = 'rgba(0,0,0,0.6)'; g.beginPath(); g.arc(-88, -20, 10, 0, Math.PI * 2); g.fill(); g.fillRect(-102, -12, 30, 24);
+    g.fillStyle = 'rgba(80,200,255,0.35)'; g.fillRect(-120, 2, 18, 4);
+    g.fillStyle = 'rgba(200,225,255,0.28)'; g.beginPath(); g.moveTo(-140, -4); g.quadraticCurveTo(-130, -30, -98, -40); g.lineTo(-94, -34); g.quadraticCurveTo(-122, -24, -132, 0); g.closePath(); g.fill();
+    g.fillStyle = 'rgba(200,225,255,0.14)'; g.fillRect(-76, -42, 5, 48);
     g.restore();
-    g.fillStyle = ink; g.fillRect(-98, -44, 4, 54);
-    // open side door, a red light inside, the slid-back door panel and the winch above it
-    g.fillStyle = '#0a0610'; g.fillRect(-46, -38, 58, 64);
-    gr = g.createRadialGradient(-17, -32, 2, -17, -20, 46); gr.addColorStop(0, 'rgba(255,70,40,0.55)'); gr.addColorStop(1, 'rgba(255,40,30,0)');
-    g.fillStyle = gr; g.fillRect(-46, -38, 58, 64);
-    g.fillStyle = ink; g.fillRect(-48, -40, 110, 4);
-    g.fillStyle = ink; g.fillRect(12, -36, 46, 62); g.fillStyle = '#4a5260'; g.fillRect(15, -33, 40, 56); g.fillStyle = '#1c3c56'; g.fillRect(22, -26, 26, 16); g.fillStyle = rust; g.fillRect(15, 14, 40, 6);
-    g.strokeStyle = ink; g.lineWidth = 4; g.beginPath(); g.moveTo(-40, -36); g.lineTo(-40, -46); g.lineTo(-18, -46); g.stroke();
-    g.fillStyle = '#8a7a6a'; g.beginPath(); g.arc(-18, -42, 4, 0, Math.PI * 2); g.fill();
-    // nose lamp and nav lights
-    g.fillStyle = ink; g.beginPath(); g.arc(-112, 44, 8, 0, Math.PI * 2); g.fill(); g.fillStyle = '#fff6d0'; g.beginPath(); g.arc(-112, 44, 5, 0, Math.PI * 2); g.fill();
+    g.fillStyle = ink; g.fillRect(-104, -46, 4, 58);
+    // rear cabin window, smoked
+    g.fillStyle = ink; g.beginPath(); g.roundRect(18, -40, 40, 28, 6); g.fill();
+    gr = g.createLinearGradient(20, -38, 56, -14); gr.addColorStop(0, '#22303e'); gr.addColorStop(1, '#05080c'); g.fillStyle = gr; g.beginPath(); g.roundRect(21, -37, 34, 22, 5); g.fill();
+    g.fillStyle = 'rgba(200,225,255,0.2)'; g.fillRect(25, -35, 4, 18);
+    // open side door with a dim red cabin light, and the winch arm above it
+    g.fillStyle = '#030206'; g.fillRect(-48, -40, 60, 66);
+    gr = g.createRadialGradient(-18, -34, 2, -18, -20, 48); gr.addColorStop(0, 'rgba(255,50,40,0.4)'); gr.addColorStop(1, 'rgba(255,30,30,0)');
+    g.fillStyle = gr; g.fillRect(-48, -40, 60, 66);
+    g.fillStyle = ink; g.fillRect(-50, -42, 120, 4);
+    g.strokeStyle = ink; g.lineWidth = 4; g.beginPath(); g.moveTo(-40, -38); g.lineTo(-40, -48); g.lineTo(-18, -48); g.stroke();
+    g.fillStyle = '#5a6272'; g.beginPath(); g.arc(-18, -43, 4, 0, Math.PI * 2); g.fill();
+    // under the nose: a camera turret and the big searchlight
+    g.fillStyle = ink; g.fillRect(-132, 40, 6, 10); g.beginPath(); g.arc(-129, 56, 11, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#2a303c'; g.beginPath(); g.arc(-129, 56, 8, 0, Math.PI * 2); g.fill(); g.fillStyle = '#0a1a2a'; g.beginPath(); g.arc(-134, 57, 4, 0, Math.PI * 2); g.fill();
+    g.fillStyle = 'rgba(120,200,255,0.7)'; g.fillRect(-136, 55, 2, 2);
+    g.fillStyle = ink; g.beginPath(); g.roundRect(-108, 42, 26, 14, 4); g.fill();
+    g.fillStyle = '#fff6d0'; g.beginPath(); g.ellipse(-108, 50, 4, 7, 0, 0, Math.PI * 2); g.fill();
+    // antennas
+    g.strokeStyle = ink; g.lineWidth = 2; g.beginPath(); g.moveTo(-30, 52); g.lineTo(-36, 64); g.moveTo(10, -74); g.lineTo(16, -84); g.moveTo(120, -20); g.lineTo(128, -32); g.stroke();
+    // nav lights and strobes
     const blink = Math.floor(t * 3) % 2 === 0;
-    if (blink) { g.fillStyle = '#ff3a2a'; g.beginPath(); g.arc(-4, -72, 5, 0, Math.PI * 2); g.fill(); g.fillStyle = 'rgba(255,60,40,0.35)'; g.beginPath(); g.arc(-4, -72, 14, 0, Math.PI * 2); g.fill(); }
-    g.fillStyle = '#3aff6a'; g.beginPath(); g.arc(66, 10, 3, 0, Math.PI * 2); g.fill();
-    if (Math.floor(t * 5) % 5 === 0) { g.fillStyle = '#ffffff'; g.beginPath(); g.arc(250, -60, 4, 0, Math.PI * 2); g.fill(); }
-    // rotor mast and the main rotor: a blurred disc with two blades flicking round
-    g.fillStyle = ink; g.fillRect(-10, -86, 12, 18); g.beginPath(); g.ellipse(-4, -86, 12, 5, 0, 0, Math.PI * 2); g.fill();
-    g.fillStyle = 'rgba(20,20,30,0.26)'; g.beginPath(); g.ellipse(-4, -88, 270, 11, 0, 0, Math.PI * 2); g.fill();
+    if (blink) { g.fillStyle = '#ff3a2a'; g.beginPath(); g.arc(-10, -76, 4, 0, Math.PI * 2); g.fill(); g.fillStyle = 'rgba(255,60,40,0.3)'; g.beginPath(); g.arc(-10, -76, 12, 0, Math.PI * 2); g.fill(); }
+    g.fillStyle = '#3aff6a'; g.beginPath(); g.arc(76, 12, 3, 0, Math.PI * 2); g.fill();
+    if (Math.floor(t * 5) % 5 === 0) { g.fillStyle = '#ffffff'; g.beginPath(); g.arc(262, -76, 4, 0, Math.PI * 2); g.fill(); g.fillStyle = 'rgba(255,255,255,0.3)'; g.beginPath(); g.arc(262, -76, 12, 0, Math.PI * 2); g.fill(); }
+    // rotor mast and four blurred blades
+    g.fillStyle = ink; g.fillRect(-10, -92, 12, 20); g.beginPath(); g.ellipse(-4, -92, 14, 5, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = 'rgba(14,14,22,0.28)'; g.beginPath(); g.ellipse(-4, -94, 300, 11, 0, 0, Math.PI * 2); g.fill();
     const ra = t * 38;
-    for (let i = 0; i < 2; i++) { const c = Math.cos(ra + i * Math.PI); g.fillStyle = 'rgba(14,12,20,0.85)'; g.fillRect(-4 + Math.min(0, c * 270), -91, Math.abs(c * 270), 5); }
+    for (let i = 0; i < 4; i++) { const c = Math.cos(ra + i * Math.PI / 2); g.fillStyle = 'rgba(4,4,8,0.85)'; g.fillRect(-4 + Math.min(0, c * 300), -97, Math.abs(c * 300), 5); }
     g.restore();
     // the chain from the winch: to her hands while she slides, then swinging free until it is gone
-    const [wx, wy] = rot(-18, -40);
+    const [wx, wy] = rot(-18, -43);
     if (!I.landed && b.z < 2000) {
       const hx = b.x - cx - b.face * (b.ex ? 47 : -18), hy = b.y - b.z - cy - (b.ex ? 194 : b.height * 0.9);
       this.chainLinks(g, wx, wy, hx, hy);
