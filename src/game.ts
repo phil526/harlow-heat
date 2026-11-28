@@ -45,6 +45,8 @@ export class Actor {
   frame = 0; atlas!: Atlas; height = 180;
   // animation polish: hit flash, squash, run lean, knockdown bounce, high/low hurt, special afterimages
   flash = 0; flashN = -1; fadeOut = 0; squash = 0; lean = 0; px = 0; py = 0; walkD = 0; bounced = false; hitLow = false; seedA = Math.random(); trail: number[][] = []; trailT = 0; dustT = 0;
+  // turn pinch, head snap, finisher spin, footstep counter, idle time
+  turnT = 0; snap = 0; spinFall = 0; stepN = 0; idleT = 0;
   set(s: string) { this.state = s; this.t = 0; }
   get hx() { return this.atlas.frames.length >= HX.count; }
   get hw() { return this.atlas.frames.length >= 23; }
@@ -327,10 +329,21 @@ export class Game {
   }
 
   tickAnim(a: Actor, dt: number) {
-    if (a.flash > 0) a.flash -= dt; if (a.squash > 0) a.squash -= dt;
+    if (a.flash > 0) a.flash -= dt; if (a.squash > 0) a.squash -= dt; if (a.turnT > 0) a.turnT -= dt; if (a.snap > 0) a.snap -= dt;
+    a.idleT = a.state === 'idle' ? a.idleT + dt : 0;
     const dx = a.x - a.px; a.px = a.x; a.walkD += Math.hypot(dx, (a.y - a.py) * 1.4); a.py = a.y;
     const target = a.state === 'walk' && dt > 0 ? clamp(dx / dt * 0.00035, -0.075, 0.075) : 0;
     a.lean += (target - a.lean) * Math.min(1, dt * 12);
+    // footfalls: a scuff of dust each step on a run, and the big ones shake the floor as they walk
+    if ((a.state === 'walk' || a.state === 'run') && a.z <= 0 && (a.kind === 'hero' || a.kind === 'enemy')) {
+      const id = a.kind === 'hero' ? (a as Hero).def.id : (a as Enemy).def.id, heavy = id === 'brick' || id === 'mama' || id === 'bulkhead';
+      const n = Math.floor(a.walkD / (a.kind === 'hero' ? (id === 'kat' ? 105 : 88) * (a.state === 'run' ? 1.65 : 1) : 80));
+      if (n !== a.stepN) { a.stepN = n;
+        if (a.state === 'run' || heavy) this.puff(a.x - Math.sign(dx || a.face) * 8, a.y, heavy ? 0.75 : 0.5);
+        if (heavy && a.kind === 'enemy') this.quake = Math.max(this.quake, 1.6);
+        if (id === 'brick' && a.state === 'run') this.quake = Math.max(this.quake, 1.2);
+      }
+    }
     // special-move afterimages
     if (a.state === 'special' || a.state === 'super' || a.state === 'dash' || a.state === 'dashatk' || a.state === 'airdash' || (a.state === 'team' && a.z > 20)) { a.trailT -= dt; if (a.trailT <= 0) { a.trailT = 0.035; a.trail.push([a.x, a.y, a.z, a.frame, a.face]); if (a.trail.length > 6) a.trail.shift(); } }
     else if (a.trail.length) { a.trailT -= dt; if (a.trailT <= 0) { a.trailT = 0.03; a.trail.shift(); } }
@@ -361,7 +374,7 @@ export class Game {
     if (a instanceof Enemy && (a.bounced || a.vz >= -240)) { a.juggle = 0; a.wallB = false; }
     if (!a.bounced && a.vz < -240) {
       const heavy = a.vz < -560 || boss || a.state === 'thrown';
-      a.bounced = true; a.set('bounce'); a.vz = Math.min(260, -a.vz * 0.38); a.z = 1; a.vx *= 0.55;
+      a.bounced = true; a.set('bounce'); a.vz = Math.min(300, -a.vz * 0.45); a.z = 1; a.vx *= 0.7;
       this.dust(a.x, a.y, 6); sfx.play('thud'); this.quake = Math.max(this.quake, boss ? 9 : 4);
       if (heavy) this.slamFx(a.x, a.y, boss ? 1.3 : 0.9);
       return;
@@ -438,7 +451,7 @@ export class Game {
       const vy = stair ? (p.y || -p.x * sdir) : p.y;
       if (ladder) { mx = 0; my = vy * (stair ? 140 : 90) * dt; }
       if (stair && vy) h.face = Math.sign(sdir * -vy) || h.face;
-      else if (p.x) h.face = p.x > 0 ? 1 : -1;
+      else if (p.x) { const f = p.x > 0 ? 1 : -1; if (f !== h.face && !ladder) h.turnT = 0.09; h.face = f; }
       const moving = !!(mx || my);
       if (moving) this.tryMove(h, mx, my);
       // stepping off the top of a flight of stairs: a little hop up onto the landing
@@ -495,6 +508,7 @@ export class Game {
     if (st === 'run') {
       h.frame = this.stepFrame(h, h.def.id === 'kat' ? 1.7 : 1.6, true);
       if (p.dashP && h.dashCool <= 0) { this.startDash(h, p); return; }
+      if (p.x * h.face < -0.3) { h.set('skid'); sfx.play('skid'); return; }
       if (p.x * h.face < 0.3) { h.set('idle'); return; }
       if (p.attackP) { if (h.weapon) { this.weaponAttack(h); return; } h.set('dashatk'); h.hitIds.clear(); sfx.play('dash'); sfx.say(this.vo(h, 'atk3')); return; }
       if (p.jumpP) { this.heroJump(h, h.face * d.jumpVX * 1.6); return; }
@@ -507,6 +521,15 @@ export class Game {
       this.pickUp(h);
       return;
     }
+    if (st === 'skid') {
+      // dig the heels in, slide on a little, then spin round; still holding the other way = straight into a run
+      h.frame = h.hx ? HX.crouch : d.fr.idle; const k = Math.max(0, 1 - h.t / 0.2);
+      this.tryMove(h, h.face * d.speed * 1.5 * k * dt, 0);
+      h.dustT -= dt; if (h.dustT <= 0) { h.dustT = 0.03; this.puff(h.x + h.face * 16, h.y, 0.9); }
+      if (h.t > 0.2) { h.face = -h.face; h.turnT = 0.09; h.set(p.x * h.face > 0.5 ? 'run' : 'idle'); }
+      return;
+    }
+    if (st === 'scoop') { h.frame = h.t < 0.14 ? HX.crouch : HX.rise; if (h.t > 0.24) h.set('idle'); return; }
     if (st === 'dashatk') {
       h.frame = h.h2 ? HX2.dashAtk : d.fr.jumpAtk;
       const k = Math.max(0, 1 - h.t / 0.44);
@@ -1026,13 +1049,15 @@ export class Game {
     if (e instanceof Enemy) { if (e.hpTrail < e.hp) e.hpTrail = e.hp; e.trailWait = 0.4; }
     e.hp = Math.max(0, e.hp - dmg); e.shake = 0.18; e.flash = 0.09; e.flashN = -1; e.squash = 0.16; e.hitLow = low;
     // both fighters freeze for a few frames: 4-5 on a jab, 9 on a knockdown blow
-    this.hitstop = Math.max(this.hitstop, kd ? 0.15 : 0.075);
+    this.hitstop = Math.max(this.hitstop, kd ? 0.13 + Math.min(0.06, dmg * 0.003) : 0.05 + Math.min(0.06, dmg * 0.004));
     this.impact(e, dir, dmg, kd, from, low);
     sfx.hit(this.hitStyle(from), kd);
     if (e instanceof Enemy) {
       if (from instanceof Hero) { from.combo++; from.comboT = 1.4; from.comboPop = 0.2; from.comboBest = Math.max(from.comboBest, from.combo); from.foe = e; from.foeT = 3; from.score += dmg * 10; e.lastHitBy = from; this.addHeat(from, dmg * 1.15); }
       if (e.state === 'hold' || e.state === 'bgrab') this.releaseHold(e, false);
       e.hurtCount++; e.hurtWindow = 1.1; if (e.dizzyCool <= 0) e.stun += dmg;
+      // jabs snap the head back, body blows fold them over, a finisher spins them round as they go down
+      if (from instanceof Hero) { if (!low && !kd && dmg <= 8) e.snap = 0.18; else if (!kd && dmg >= 10) e.hitLow = true; if (kd && !e.def.boss) e.spinFall = 0.42; }
       if (e.def.rage && !e.rage && e.hp > 0 && e.hp <= e.maxHp * 0.5) this.enrage(e);
       if (e.def.boss && !e.backup && e.hp > 0 && e.hp <= e.maxHp * 0.34) this.callBackup(e);
       if (e.def.boss && !e.last && e.hp > 0 && e.hp <= e.maxHp * 0.15) this.lastStand(e);
@@ -1051,7 +1076,7 @@ export class Game {
       else if (e.hp <= 0 || kd || e.hurtCount >= 4) { e.hurtCount = 0; this.knock(e, dir, push, lift || 280); }
       else if (e.stun >= this.stunCap(e) && e.dizzyCool <= 0) { this.startDizzy(e); e.vx = dir * 60; }
       else { e.set('hurt'); e.hurtAlt = !e.hurtAlt; e.vx = dir * (push || 8) * 9; }
-      if (e.hp <= 0 && from instanceof Hero) { from.score += e.def.score; this.stats.kos++; }
+      if (e.hp <= 0 && from instanceof Hero) { from.score += e.def.score; this.stats.kos++; if (!e.def.boss) this.gangReact(e); }
       if (e.hp <= 0 && e.def.drops && !e.dropped && Math.random() < (e.def.drops === 'bat' ? 0.75 : 0.45)) { e.dropped = true; const it = new Item(e.def.drops); it.x = e.x; it.y = e.y; it.z = 50; it.vz = 360; it.life = 16; it.atlas = ART.atlas.props; this.items.push(it); }
       const v = e.def.voice;
       if (e.hp <= 0) { const k = e.def.id === 'bulkhead' ? 'bh_ko' : v === 'v' ? 'v_ko' : v === 'g' ? 'g_ko' : Math.random() < 0.5 ? 't_ko' : 't_ko2'; if (e.def.boss) sfx.scream(k); this.bubble(e, k); }   // only bosses get the echoing death scream
@@ -1073,6 +1098,18 @@ export class Game {
       h.hurtCount++; h.hurtWindow = 1.0;
       if (h.hp <= 0 || kd || h.hurtCount >= 3) { h.hurtCount = 0; this.knock(h, dir, push || 40, lift || 300); sfx.say(this.vo(h, h.hp <= 0 ? 'ko' : 'hurt'), h.hp <= 0 ? 3 : 1); }
       else { h.set('hurt'); h.vx = dir * 95; if (Math.random() < 0.4) sfx.say(this.vo(h, 'hurt')); }
+    }
+  }
+  // the rest of the gang see a mate go down: some flinch and back off, one may point and laugh, then they come on
+  gangReact(ko: Enemy) {
+    let n = 0;
+    for (const o of this.enemies) {
+      if (o === ko || o.hp <= 0 || o.gone || o.def.boss || o.dummy || o.entering || (o.state !== 'idle' && o.state !== 'walk') || Math.abs(o.x - ko.x) > 460 || Math.abs(o.y - ko.y) > 160) continue;
+      if (n >= 2 || Math.random() < 0.3) continue; n++;
+      o.atk = null; o.face = Math.sign(ko.x - o.x) || o.face;
+      if (o.tx && Math.random() < 0.4) { o.set('taunt'); this.bubbles = this.bubbles.filter((b) => b.a !== o); this.bubbles.push({ a: o, text: ['HA! LOSER!', 'HE WAS SOFT ANYWAY.', 'GET UP, CHUMP!'][Math.floor(Math.random() * 3)], t: 0, life: 1.1 }); }
+      else { o.set('flinch'); o.vx = -o.face * rnd(140, 220); }
+      o.cool = rnd(0.15, 0.4);
     }
   }
   knock(a: Actor, dir: number, push: number, lift: number) {
@@ -1105,6 +1142,7 @@ export class Game {
         it.gone = true; h.hp = Math.min(h.maxHp, h.hp + info.heal); h.score += info.score + 200; this.stats.items++;
         this.fx.push({ kind: 'text', x: h.x, y: h.y, z: h.height + 20, vx: 0, vy: 0, vz: 60, t: 0, life: 1.2, s: 1, text: info.label, c: '#ffe14a' });
         sfx.play('pickup');
+        if (h.hx && (h.state === 'idle' || h.state === 'walk')) h.set('scoop');
       }
     }
   }
@@ -1442,6 +1480,7 @@ export class Game {
     if (st === 'door') { this.faceTarget(e, this.pickTarget(e)); e.frame = e.t < 0.32 ? d.attacks[0].frStrike : d.fr.idle; if (e.t < 0.32) this.tryMove(e, 0, 160 * dt); if (e.t > 0.55) e.set('idle'); return; }
     if (st === 'hurt') { e.frame = (e.hitLow || e.hurtAlt) && e.ex ? EX.hurtLow : d.fr.hurt; this.slide(e, dt, 9); if (e.t > (d.boss ? 0.25 : 0.38)) e.set('idle'); return; }
     if (st === 'block') { e.frame = e.tx && !d.boss ? TX.block : d.fr.idle; this.slide(e, dt, 10); if (e.t > 0.5) { e.set('idle'); e.cool = Math.min(e.cool, 0.15); } return; }
+    if (st === 'flinch') { e.frame = d.fr.hurt; this.slide(e, dt, 7); if (e.t > 0.32) { e.set('idle'); e.cool = Math.min(e.cool, 0.3); } return; }
     if (st === 'taunt') { e.frame = e.tx ? TX.taunt : d.fr.idle; this.faceTarget(e, this.pickTarget(e)); if (e.t > 1.0) { e.set('idle'); e.cool = rnd(0.2, 0.6); } return; }
     if (st === 'hold') {
       const h = e.holdHero; e.frame = e.tx ? TX.hold : d.fr.idle;
@@ -1492,7 +1531,7 @@ export class Game {
       return;
     }
     if (st === 'down') {
-      e.frame = d.fr.down; this.slide(e, dt, 6);
+      e.frame = d.fr.down; this.slide(e, dt, 4.5);
       if (e.hp <= 0) { if (e.t > 1.4) { e.gone = true; } if (e.t > 0.2 && !e.invuln) { e.invuln = 9; } return; }
       if (e.t > (d.boss ? 0.6 : 0.75)) { e.set('getup'); }
       return;
@@ -2378,12 +2417,24 @@ export class Game {
     // characters face right in the sheets
     const st = a.state;
     let sx = 1, sy = 1, rot = a.lean, piv = 0;
-    if (st === 'idle') { const b = Math.sin(this.time * 3.3 + a.seedA * 6); sy = 1 + 0.016 * b; sx = 1 - 0.008 * b; }
+    const hero = a.kind === 'hero' ? a as Hero : null, low = !!hero && hero.hp > 0 && hero.hp < hero.maxHp * 0.25;
+    if (st === 'idle' && low) { const b = Math.sin(this.time * 2.2 + a.seedA * 6); sy = 1 + 0.034 * b; sx = 1 - 0.014 * b; rot += a.face * 0.05; }   // hunched over, heaving for breath
+    else if (st === 'idle') { const b = Math.sin(this.time * 3.3 + a.seedA * 6); sy = 1 + 0.016 * b; sx = 1 - 0.008 * b; }
+    // idle personality after a few seconds standing about: Kat bounces on her toes, Brick rolls his shoulders
+    if (st === 'idle' && hero && !low && a.idleT > 3) { const u = (a.idleT - 3) % 4.5; if (u < 1.3) { const w = Math.sin(u / 1.3 * Math.PI);
+      if (hero.def.id === 'kat') y -= Math.abs(Math.sin(u * Math.PI * 3.1)) * 6 * w;
+      else { const r = Math.sin(u * Math.PI * 3); sx *= 1 + 0.035 * r * w; sy *= 1 - 0.02 * r * w; rot += 0.045 * r * w; } } }
+    if (st === 'jump' && a.t < 0.14) { const k = 1 - a.t / 0.14; sx *= 1 - 0.1 * k; sy *= 1 + 0.12 * k; }   // stretch on take-off
+    if (st === 'down' && a.t < 0.14) { const k = 1 - a.t / 0.14; sx *= 1 + 0.1 * k; sy *= 1 - 0.14 * k; }   // flattened by the floor
+    if (st === 'bounce') { sy *= 1.06; sx *= 0.96; }
+    if (st === 'skid') { rot += -a.face * 0.13; }
     if (st === 'land') { const k = Math.max(0, 1 - a.t / (a.kind === 'hero' ? 0.14 : 0.3)); sx = 1 + 0.16 * k; sy = 1 - 0.16 * k; }
     if (st === 'hurt' && a.kind === 'enemy') { const k = Math.max(0, 1 - a.t / 0.22); rot += -a.face * ((a as Enemy).hurtAlt ? 0.16 : 0.09) * k; piv = a.height * 0.2; }
     if (st === 'getup' && a.t < 0.12) { const k = 1 - a.t / 0.12; sy = 1 + 0.06 * (1 - k); }
     if (a.squash > 0) { const k = a.squash / 0.16; sx *= 1 + 0.12 * k; sy *= 1 - 0.1 * k; }
-    if (st === 'fall') { rot = -a.face * Math.min(1, a.t * 4) * (a.hx || a.ex ? 0.5 : 0.35); piv = a.height * 0.45; }
+    if (a.turnT > 0) sx *= 1 - 0.5 * (a.turnT / 0.09);   // turning round: a quick pinch rather than an instant flip
+    if (a.snap > 0 && st === 'hurt') { const k = a.snap / 0.18; rot += -a.face * 0.2 * k * k; piv = a.height * 0.45; }
+    if (st === 'fall') { rot = -a.face * Math.min(1, a.t * 4) * (a.hx || a.ex ? 0.5 : 0.35); piv = a.height * 0.45; if (a.t < a.spinFall) sx *= Math.cos(a.t / a.spinFall * Math.PI * 2); else a.spinFall = 0; }
     if (st === 'thrown') { rot = -a.face * a.t * 12; piv = a.height * 0.4; }
     if (st === 'scissor' && a.t > 0.16 && a.t < 0.46) { rot = a.face * (a.t - 0.16) / 0.3 * Math.PI * 2; piv = a.height * 0.45; }
     if (st === 'suplex' && a.t > 0.2) { rot = -a.face * Math.min(0.45, (a.t - 0.2) * 2.4); piv = a.height * 0.2; }
