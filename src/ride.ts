@@ -80,7 +80,7 @@ export class Ride {
     for (let i = 0; i < n; i++) {
       const [nm, t, gang] = gangs[i % gangs.length];
       const r = this.mkRider('rival', nm, 'rivals', t * 4); r.gang = gang;
-      r.z = SEG * (8 + (i % 4) * 4 + Math.floor(i / 4) * 2); r.x = [-0.6, 0, 0.6, -0.3, 0.3, 0.7][i % 6];
+      r.z = SEG * (0.4 + i * 0.75); r.x = [-0.7, 0.7, -0.35, 0.35, -0.8, 0.8][i % 6];   // the gangs line up behind you and come after you
       r.maxSpeed = MAXS * rnd(0.86, 0.97); r.accel = MAXS / rnd(2.6, 3.6); r.hp = r.maxHp = t === 3 ? 20 : 16; r.aggro = rnd(0.5, 1);
       r.weapon = t === 0 ? 'chain' : t === 2 ? 'wrench' : t === 3 ? 'baton' : null;
       this.riders.push(r);
@@ -349,7 +349,7 @@ export class Ride {
       if (near && this.state === 'race' && r.kind === 'rival' && !this.engaged.has(r)) {
         // waiting their turn: hang a few lengths off and keep out of the way
         const dz = r.z - near.z;
-        if (dz > SEG * 2) { r.aiLane = clamp(near.x + (r.id < 0.5 ? -0.08 : 0.08), -0.85, 0.85); if (r.speed > Math.max(near.speed * 0.9, MAXS * 0.6)) { gas = false; r.speed -= MAXS * 0.3 * dt; } }   // ahead: drop back into your path and make you go round
+        if (dz > SEG * 2) { r.aiLane = clamp(near.x + (r.x < near.x ? -0.6 : 0.6), -0.85, 0.85); gas = false; r.speed = Math.max(near.speed * 0.8, r.speed - MAXS * 0.4 * dt); }   // ahead: ease off and drop back beside you
         else { r.aiLane = near.x > 0 ? -0.65 : 0.65; if (Math.abs(dz) < SEG * 5) { if (dz > 0) r.speed = Math.min(r.speed + r.accel * dt, r.maxSpeed * 1.1); else { gas = false; r.speed -= MAXS * 0.4 * dt; } } }
       } else if (near && this.state === 'race') {
         r.aiLane = near.x + (r.x < near.x ? -0.32 : 0.32);
@@ -367,7 +367,7 @@ export class Ride {
         if (r.kind === 'hero' && punch && Math.abs(near.z - r.z) < SEG * 0.7 && Math.random() < 0.25) { r.act = 'grab'; r.grabFoe = near; r.actSide = near.x < r.x ? -1 : 1; r.actT = 0; punch = false; sfx.play('grab'); }
       } else if (r.kind === 'rival') {
         const lead = this.heroes.reduce((a, b) => (a.z > b.z ? a : b));
-        if (r.z > lead.z + SEG * 8) { gas = false; r.speed = Math.min(r.speed, Math.max(lead.speed * 0.85, MAXS * 0.6)); r.aiLane = clamp(lead.x, -0.85, 0.85); } // they're here to stop you, not race you: wait up ahead in your lane
+        if (r.z > lead.z + SEG * 4) { gas = false; r.speed = Math.min(r.speed, lead.speed * 0.75); r.aiLane = clamp(lead.x + (r.x < lead.x ? -0.6 : 0.6), -0.85, 0.85); } // they're here to stop you, not race you: never ride off ahead, drop back and come at you from the side
       } else {
         const leader = this.heroes.find((h) => !h.cpu);
         if (leader && r.z > leader.z + SEG * 6) gas = false;
