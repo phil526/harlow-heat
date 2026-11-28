@@ -89,6 +89,11 @@ export function play(name: string) {
     case 'rev': tone(t, 0.9, 60, 180, 0.35, 'sawtooth'); tone(t + 0.5, 0.7, 120, 90, 0.25, 'sawtooth'); noise(t, 0.9, 300, 1, 0.3, 'lowpass'); break;
     case 'ko': tone(t, 0.8, 300, 60, 0.4, 'sawtooth'); noise(t, 0.6, 800, 0.6, 0.4); break;
     case 'block': tone(t, 0.07, 520, 380, 0.35, 'square'); noise(t, 0.06, 3200, 3, 0.35); break;
+    case 'skid': noise(t, 0.45, 2400, 4, 0.35, 'bandpass', sfxBus, 900); break;
+    case 'bell': [0, 0.18].forEach((d) => tone(t + d, 0.14, 960, 940, 0.2, 'square')); break;
+    case 'thunder': noise(t, 1.6, 220, 0.7, 0.9, 'lowpass', sfxBus, 60); noise(t, 0.2, 1800, 0.6, 0.4, 'lowpass'); break;
+    case 'whoosh': noise(t, 0.35, 600, 1.2, 0.35, 'bandpass', sfxBus, 2400); break;
+    case 'cheer': for (let i = 0; i < 6; i++) noise(t + i * 0.05, 0.9, 900 + i * 220, 2, 0.12); break;
     case 'select': tone(t, 0.07, 990, 990, 0.18, 'square'); break;
     case 'confirm': [523, 784, 1046].forEach((f, i) => tone(t + i * 0.05, 0.12, f, f, 0.22, 'square')); break;
   }
