@@ -56,7 +56,7 @@ export class Ride {
   segs: Seg[] = []; len = 0; riders: Rider[] = []; heroes: Rider[] = []; cars: Car[] = [];
   scSeg = -99; secrets = 0; camZ = 0; camX = 0; t = 0; state: 'intro' | 'count' | 'race' | 'done' = 'intro'; countT = 0; introT = 0;
   get dimAt() { return this.timeUp ? 1.5 : 4.6; } // the results card waits for the salute
-  skyEvt: { k: string; t: number; dur: number; y: number; dir: number } | null = null; skyNext = 10; // a plane, the blimp or the black helicopter crossing the sky now and then
+  skyEvt: { k: string; t: number; dur: number; y: number; dir: number; msg?: string } | null = null; skyNext = 10; // a plane, the blimp or the black helicopter crossing the sky now and then
   result = ''; resultT = 0; banner = ''; bannerT = 0; shake = 0; skyOff = 0; fade = 1;
   finishOrder: Rider[] = []; onDone: () => void = () => {};
   smoke: { x: number; y: number; vx: number; vy: number; t: number; life: number; r: number }[] = [];
@@ -256,7 +256,7 @@ export class Ride {
     if (this.state === 'race' && (this.heroes.some((h) => !h.cpu) ? this.heroes.filter((h) => !h.cpu) : this.heroes).every((h) => h.finished)) { this.state = 'done'; this.resultT = 0; this.onDone(); }
     if (this.state === 'done') this.resultT += dt;
     if (this.skyEvt) { this.skyEvt.t += dt; if (this.skyEvt.t > this.skyEvt.dur) { this.skyEvt = null; this.skyNext = rnd(18, 28); } }
-    else if (this.state === 'race' && (this.skyNext -= dt) <= 0) { const k = pick(['plane', 'blimp', 'heli']); this.skyEvt = { k, t: 0, dur: k === 'blimp' ? 24 : k === 'plane' ? 15 : 11, y: rnd(0.21, 0.3), dir: Math.random() < 0.5 ? 1 : -1 }; }
+    else if (this.state === 'race' && (this.skyNext -= dt) <= 0) { const k = pick(['plane', 'blimp', 'heli', 'banner']); this.skyEvt = { k, t: 0, dur: k === 'blimp' ? 24 : k === 'plane' ? 15 : k === 'banner' ? 17 : 11, y: rnd(0.21, 0.3), dir: Math.random() < 0.5 ? 1 : -1, msg: pick(["EAT AT DOT'S", 'ROXY TONITE', 'GO KAT GO!', 'HARLOW FM']) }; }
     this.skyOff += this.seg(this.camZ + SEG * 4).curve * rear.speed / MAXS * dt * 0.02;
   }
   rocket(h: Rider) {
@@ -963,7 +963,29 @@ export class Ride {
     const e = this.skyEvt!, q = e.t / e.dur, x = e.dir > 0 ? -160 + (W + 320) * q : W + 160 - (W + 320) * q, y = H * e.y + Math.sin(e.t * 0.6) * 4;
     const blink = Math.floor(this.t * 2.2) % 2 === 0;
     g.save(); g.globalAlpha = Math.min(1, e.t / 0.8, (e.dur - e.t) / 0.8);
-    if (e.k === 'plane') {
+    const SA = ART.atlas.sky, fl = e.dir < 0;
+    // map a point in a sky frame (frame pixels) to the screen
+    const fx = (f: number, px: number, k: number) => x + (px - SA!.frames[f][4]) * k * (fl ? -1 : 1), fy = (f: number, py: number, k: number) => y + (py - SA!.frames[f][5]) * k;
+    if (e.k === 'plane' && SA) {
+      const k = 0.34; drawFrameX(g, SA, 1, x, y, fl, k, k, 0);
+      if (blink) { g.fillStyle = '#ff3030'; g.fillRect(fx(1, 36, k) - 1, fy(1, 17, k) - 1, 3, 3); }
+      if (Math.floor(this.t * 1.3) % 2) { g.fillStyle = '#ffffff'; g.fillRect(fx(1, 330, k) - 1, fy(1, 78, k) - 1, 2, 2); }
+    } else if (e.k === 'banner' && SA) {
+      const k = 0.5; drawFrameX(g, SA, 2, x, y, fl, k, k, Math.sin(e.t * 1.7) * 0.015);
+      const l = Math.min(fx(2, 6, k), fx(2, 180, k)), t = fy(2, 17, k), bw = 174 * k, bh = 47 * k; // text on the towed banner
+      g.save(); g.beginPath(); g.rect(l, t, bw, bh); g.clip(); const m = e.msg || "EAT AT DOT'S", fs = Math.max(6, Math.min(10, Math.floor(bw * 0.94 / m.length))); g.fillStyle = '#d0202a'; g.font = fs + 'px "Press Start 2P", monospace'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText(m, l + bw / 2 + Math.sin(e.t * 3) * 0.6, t + bh / 2 + 1); g.restore();
+    } else if (e.k === 'blimp' && SA) {
+      const k = 0.28; drawFrameX(g, SA, 0, x, y, fl, k, k, 0);
+      const l = Math.min(fx(0, 173, k), fx(0, 583, k)), t = fy(0, 82, k), bw = 410 * k, bh = 74 * k; // the neon sign on its side
+      g.save(); g.beginPath(); g.rect(l, t, bw, bh); g.clip(); g.font = '12px "Press Start 2P", monospace'; g.textAlign = 'left'; g.textBaseline = 'middle';
+      const msg = "HARLOW HEAT * EAT AT DOT'S * ROXY TONIGHT * RIVERTOWN DOCKS * ", tw = g.measureText(msg).width, sh = (this.t * 26) % tw, ty = t + bh / 2 + 1;
+      const hue = Math.floor(this.t / 3) % 2, core = hue ? '#ff5ce0' : '#5cf4ff', edge = hue ? '#8a1a7a' : '#1a6a8a';
+      const flick = Math.sin(this.t * 31) > 0.93; // the odd neon stutter
+      if (!flick) { g.fillStyle = edge; g.fillText(msg + msg, l + 4 - sh + 1, ty + 1); g.fillStyle = core; g.fillText(msg + msg, l + 4 - sh, ty); }
+      g.restore();
+      if (blink) { g.fillStyle = '#ff3030'; g.fillRect(fx(0, 415, k) - 1, fy(0, 12, k) - 1, 3, 3); }
+    } else if (e.k === 'plane') {
       g.save(); g.translate(x, y); g.scale(e.dir * 1.6, 1.6); // an airliner, side on, nav lights blinking
       g.fillStyle = night > 0.4 ? '#120c22' : '#2a1c40'; g.fillRect(-14, -2, 28, 4); g.fillRect(12, -1, 4, 2); g.fillRect(-5, -9, 6, 16); g.fillRect(-15, -8, 4, 7);
       g.fillStyle = blink ? '#ff3030' : '#ffffff'; g.fillRect(-5, -10, 2, 2); g.fillStyle = blink ? '#ffffff' : '#30ff60'; g.fillRect(-5, 7, 2, 2);
@@ -976,8 +998,8 @@ export class Ride {
       g.save(); g.beginPath(); g.rect(x - bw * 0.36, y - 6, bw * 0.72, 12); g.clip(); g.fillStyle = '#ffb02a'; g.font = '8px "Press Start 2P", monospace'; g.textAlign = 'left';
       const msg = "HARLOW HEAT * EAT AT DOT'S * ROXY TONIGHT * RIVERTOWN DOCKS * ", tw = msg.length * 8, sh = (this.t * 22) % tw; g.fillText(msg + msg, x - bw * 0.36 - sh, y + 4); g.restore();
       if (blink) { g.fillStyle = '#ff3030'; g.fillRect(x - 2, y + bh / 2 + 6, 3, 3); }
-    } else {
-      const HA = ART.atlas.heli; const k = 0.13, fl = e.dir < 0;
+    } else if (e.k === 'heli') {
+      const HA = ART.atlas.heli; const k = 0.13;
       if (HA) drawFrameX(g, HA, 0, x, y + 14, fl, k, k, Math.sin(e.t * 0.9) * 0.03); else { g.fillStyle = '#0e0a16'; g.fillRect(x - 30, y - 6, 60, 14); }
       g.fillStyle = '#0e0a16'; const rl = 50 * (0.5 + 0.5 * Math.abs(Math.sin(this.t * 40))); g.fillRect(x - rl, y - 16, rl * 2, 2);
       if (blink) { g.fillStyle = '#ff3030'; g.fillRect(x + (fl ? 24 : -26), y - 6, 3, 3); }
