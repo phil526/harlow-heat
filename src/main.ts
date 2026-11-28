@@ -1,10 +1,10 @@
 import { loadAll, ART } from './assets';
 import { Game, Hero, VW, VH } from './game';
-import { HEROES, OUTFITS, WEAPONS, ENEMIES } from './defs';
+import { HEROES, OUTFITS, WEAPONS, ENEMIES, HX2 } from './defs';
 import { skinButtons } from './buttons';
 import { pollInput, initTouch, Device, testInput, blankPad, touch } from './input';
 import * as sfx from './audio';
-import { drawFrame } from './sprites';
+import { drawFrame, drawFrameX } from './sprites';
 import { Ride } from './ride';
 import { S, saveSettings, DIFFS, diffK, scores, qualifies, addScore, ACTIONS, resetControls, Action } from './settings';
 import { lastKey, lastBtn, clearLast, keyName } from './input';
@@ -118,9 +118,12 @@ function updateSelect(devs: Device[]) {
   }
   if (sel.p1ok && sel.p2ok && sel.p2 === sel.p1) sel.p2 = 1 - sel.p1;
   const ready = sel.p1ok && (!two || sel.p2ok);
-  if (ready) { if (testStage) { run = newRun(); startGame(); startTest(); return; } if (ART.comic && !rideOnly) { playComic(ART.comic, PANELS, () => startGame()); sfx.music('title'); } else { run = newRun(); startGame(); } }
+  // hold on the picked fighters' fist-up pose for a moment before the game starts
+  if (ready && readyAt < 0) readyAt = t; else if (!ready) readyAt = -1;
+  if (ready && t - readyAt > 0.9) { readyAt = -1; if (testStage) { run = newRun(); startGame(); startTest(); return; } if (ART.comic && !rideOnly) { playComic(ART.comic, PANELS, () => startGame()); sfx.music('title'); } else { run = newRun(); startGame(); } }
 }
 const IDS: ('brick' | 'kat')[] = ['brick', 'kat'];
+const selAt = [-1, -1]; let readyAt = -1;
 function drawSelect() {
   g.fillStyle = '#120820'; g.fillRect(0, 0, VW, VH);
   const grd = g.createLinearGradient(0, 0, 0, VH); grd.addColorStop(0, '#3a1250'); grd.addColorStop(1, '#0c0618'); g.fillStyle = grd; g.fillRect(0, 0, VW, VH);
@@ -131,8 +134,17 @@ function drawSelect() {
     g.fillStyle = 'rgba(255,255,255,0.06)'; g.fillRect(cx - 170, 90, 340, 380);
     if (p1 || p2) { g.strokeStyle = p1 ? '#3aa0ff' : '#ff4a5a'; g.lineWidth = 4; g.strokeRect(cx - 170, 90, 340, 380); }
     const o = p1 ? sel.o1 : p2 ? sel.o2 : 0;
-    const a = ART.heroAtlas(id, o); const fr = (p1 && sel.p1ok) || (p2 && sel.p2ok) ? d.fr.special : d.fr.idle;
-    drawFrame(g, a, fr, cx, 380, false, 1.25);
+    const a = ART.heroAtlas(id, o), picked = !!((p1 && sel.p1ok) || (p2 && sel.p2ok));
+    // fighting stance, bouncing on the spot; once picked: a quick turn to face the camera and the fist goes up
+    if (picked && selAt[i] < 0) selAt[i] = t; else if (!picked) selAt[i] = -1;
+    const u = picked ? t - selAt[i] : 0, bounce = Math.abs(Math.sin(t * 4.2 + i * 1.3));
+    let fr = d.fr.idle, sx = 1.25, sy = 1.25 * (1 - 0.018 * bounce), y = 380 - bounce * 6;
+    if (picked) {
+      if (u < 0.1) sx = 1.25 * (1 - u / 0.1);
+      else { fr = HX2.victory; const k = Math.min(1, (u - 0.1) / 0.12); sx = 1.25 * k * (1 + 0.1 * Math.sin(k * Math.PI)); const hop = u < 0.45 ? Math.sin(Math.min(1, (u - 0.1) / 0.35) * Math.PI) * 18 : 0; y = 380 - hop - (u > 0.45 ? Math.abs(Math.sin(t * 3)) * 3 : 0); sy = 1.25; }
+    }
+    g.fillStyle = 'rgba(0,0,0,0.3)'; g.beginPath(); g.ellipse(cx, 382, 62 - (380 - y) * 0.6, 10, 0, 0, Math.PI * 2); g.fill();
+    drawFrameX(g, a, fr, cx, y, false, Math.max(0.01, sx), sy, 0);
     if (p1 || p2) text('▲ OUTFIT: ' + OUTFITS[o].name + ' ▼', cx, 486, 10, '#ffe14a');
     text(d.name, cx, 420, 22, d.colour);
     text(d.full, cx, 446, 10, '#e8e0ff');
