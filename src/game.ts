@@ -455,13 +455,25 @@ export class Game {
     if (st === 'wswing') {
       const w = h.weapon ? WEAPONS[h.weapon] : null; if (!w) { h.set('idle'); return; }
       // swings alternate: an overhead chop, then a flat backhand swing
-      const side = h.wstep % 2 === 1;
-      h.frame = !h.hx ? d.combo[d.combo.length - 1].f : side ? (h.t < w.at ? d.fr.idle : d.combo[0].f) : (h.t < w.at ? HX.lift : HX.release);
-      if (side && h.t < w.at) this.tryMove(h, -h.face * 40 * dt, 0); else if (h.t < w.at + 0.06) this.tryMove(h, h.face * 120 * dt, 0);
+      const bat = h.weapon === 'bat', side = !bat && h.wstep % 2 === 1;
+      const fin = d.combo[d.combo.length - 1].f;
+      if (bat) {
+        // the bat: cocked back behind the shoulder, then swung flat through the opponent with a step into it
+        h.frame = !h.hx ? fin : h.t < w.at - 0.035 ? HX.lift : h.t < w.at + 0.16 ? d.combo[0].f : HX.rec.fin;
+        if (h.t < w.at - 0.05) this.tryMove(h, -h.face * 50 * dt, 0); else if (h.t < w.at + 0.05) this.tryMove(h, h.face * 220 * dt, 0);
+      } else {
+        h.frame = !h.hx ? fin : side ? (h.t < w.at ? d.fr.idle : d.combo[0].f) : (h.t < w.at ? HX.lift : HX.release);
+        if (side && h.t < w.at) this.tryMove(h, -h.face * 40 * dt, 0); else if (h.t < w.at + 0.06) this.tryMove(h, h.face * 120 * dt, 0);
+      }
       if (!h.landed && h.t >= w.at) {
-        h.landed = true; this.smear(h, 'w_' + h.weapon, w.reach);
-        const n = this.heroStrike(h, { f: 0, dur: w.dur, at: w.at, reach: w.reach * (side ? 1.08 : 1), dmg: w.dmg, low: side, kd: h.wuses % 3 === 1 || h.weapon === 'bat' || (side && h.wstep % 4 === 3), push: side ? 90 : 60, lift: side ? 220 : 300 }, false);
-        if (n) { sfx.play('pipe'); h.wuses--; if (h.wuses <= 0) this.breakWeapon(h); } else sfx.play('swing');
+        h.landed = true; if (!bat) this.smear(h, 'w_' + h.weapon, w.reach);
+        const n = this.heroStrike(h, { f: 0, dur: w.dur, at: w.at, reach: w.reach * (side ? 1.08 : 1), dmg: w.dmg, low: side, kd: h.wuses % 3 === 1 || bat || (side && h.wstep % 4 === 3), push: bat ? 150 : side ? 90 : 60, lift: bat ? 260 : side ? 220 : 300 }, false);
+        if (n && bat) {
+          // WHACK: a wooden crack on top of the hit, a longer freeze, the screen jolts
+          sfx.play('wood'); sfx.play('hitHeavy'); this.hitstop = Math.max(this.hitstop, 0.12); this.quake = Math.max(this.quake, 7);
+          this.fx.push({ kind: 'text', x: h.x + h.face * w.reach * 0.75, y: h.y, z: h.height * 0.95, vx: h.face * 40, vy: 0, vz: 90, t: 0, life: 0.7, s: 1.3, text: 'WHACK!', c: '#ffe14a' });
+        }
+        if (n) { if (!bat) sfx.play('pipe'); h.wuses--; if (h.wuses <= 0) this.breakWeapon(h); } else sfx.play('swing');
       }
       if (p.attackP && h.t > w.at) h.buffered = true;
       if (h.t >= w.dur) { if (h.buffered && h.weapon) this.weaponAttack(h); else h.set('idle'); }
@@ -905,7 +917,6 @@ export class Game {
     if (boss && (e.state === 'wind' || e.state === 'strike')) { e.atk = null; e.set('hurt'); }
     this.hitstop = Math.max(this.hitstop, 0.16); this.addHeat(h, 8); h.score += 300; sfx.play('hitHeavy');
     this.fx.push({ kind: 'text', x: e.x, y: e.y, z: e.height + 26, vx: 0, vy: 0, vz: 70, t: 0, life: 0.9, s: 1, text: 'COUNTER!', c: '#ff4a4a' });
-    this.fx.push({ kind: 'ring', x: e.x, y: e.y, z: e.height * 0.6, vx: 0, vy: 0, vz: 0, t: 0, life: 0.22, s: 110, c: '#ff4a4a' });
   }
   // 2. wall bounce: knocked hard into a wall or the edge of the fight, they bounce back into reach
   wallBounce(e: Enemy) {
@@ -1799,7 +1810,15 @@ export class Game {
       else if (st === 'hurt') ang = 0.9;
       else if (st === 'pickup') { if (t < 0.12) ang = 0; else ang = carry - (1 - ease((t - 0.12) / 0.16)) * Math.PI * 2; }
       else if (st === 'wthrow') ang = t < 0.12 ? -2.6 + t * 2 : -0.6;
-      else if (st === 'wswing') {
+      else if (st === 'wswing' && type === 'bat') {
+        // cocked right back over the shoulder, whipped round flat into the opponent, follow through, back to the shoulder
+        const at = w.at;
+        // the whip lands exactly on the hit frame, so the hit-stop freezes the bat buried in the opponent
+        if (t < at - 0.05) ang = -2.1 - 0.85 * ease(t / (at - 0.05));
+        else if (t < at) ang = -2.95 + 2.95 * ease((t - at + 0.05) / 0.05);
+        else if (t < at + 0.16) ang = 0.45 * ease((t - at) / 0.16);
+        else ang = 0.45 - 2.55 * ease((t - at - 0.16) / (w.dur - at - 0.16));
+      } else if (st === 'wswing') {
         if (a.wstep % 2 === 1) ang = t < w.at ? -2.3 - 0.7 * ease(t / w.at) : t < w.dur * 0.7 ? -1.2 + 1.3 * ease((t - w.at) / 0.06) : 0.1 - 0.4 * ease((t - w.dur * 0.7) / (w.dur * 0.3));
         else ang = t < w.at ? -2.0 - 0.95 * ease(t / w.at) : t < w.dur * 0.7 ? -1.35 + 1.95 * ease((t - w.at) / 0.06) : 0.6 - 0.3 * ease((t - w.dur * 0.7) / (w.dur * 0.3));
       } else ang = carry + Math.sin(this.time * 3) * 0.03;
@@ -1820,8 +1839,19 @@ export class Game {
     const type = a.weapon!; const w = WEAPONS[type];
     const hx = x + a.face * p.hx * sx, hy = y + p.hy * sy;
     // swing smear: an arc swept by the weapon's tip right after the blow
-    const swinging = (a.state === 'wswing' && a.t > w.at - 0.03 && a.t < w.at + 0.1) || (a.state === 'strike' && a.t < 0.12);
-    if (swinging) {
+    const swinging = (a.state === 'wswing' && a.t > w.at - (type === 'bat' ? 0.05 : 0.03) && a.t < w.at + 0.1) || (a.state === 'strike' && a.t < 0.12);
+    if (swinging && type === 'bat' && a instanceof Hero) {
+      const q = clamp((a.t - w.at) / 0.1, 0, 1), r1 = w.len * 1.3, r0 = w.len * 0.85, a1 = p.ang, a0 = Math.max(-2.6, a1 - 1.9);
+      // the trail swings round the shoulder, which sits behind the outstretched hand
+      const ox = hx - a.face * w.len * 0.55, oy = hy + 4;
+      if (a1 - a0 < 0.05) { this.drawWeapon(g, type, hx, hy, p.ang, a.face, 0.14); return; }
+      g.save(); g.globalAlpha = 0.7 * (1 - q); g.fillStyle = '#fff4d8'; g.beginPath();
+      const n = 14, pt = (ang: number, rr: number) => [ox + a.face * Math.cos(ang) * rr, oy + Math.sin(ang) * rr];
+      for (let i = 0; i <= n; i++) { const t2 = a0 + (a1 - a0) * i / n; const [px, py] = pt(t2, r1); g.lineTo(px, py); }
+      for (let i = n; i >= 0; i--) { const t2 = a0 + (a1 - a0) * i / n, rr = r1 - (r1 - r0) * Math.sin(Math.PI * 0.5 * i / n); const [px, py] = pt(t2, rr); g.lineTo(px, py); }
+      g.closePath(); g.fill(); g.globalAlpha = 0.9 * (1 - q); g.strokeStyle = '#ffffff'; g.lineWidth = 3; g.beginPath();
+      for (let i = Math.floor(n * 0.4); i <= n; i++) { const t2 = a0 + (a1 - a0) * i / n; const [px, py] = pt(t2, r1); g.lineTo(px, py); } g.stroke(); g.restore();
+    } else if (swinging) {
       g.save(); g.strokeStyle = type === 'bat' ? 'rgba(255,230,180,0.55)' : 'rgba(225,240,255,0.6)'; g.lineWidth = 12; g.lineCap = 'round'; g.beginPath();
       const r = w.len * 0.92; const a0 = a instanceof Hero && a.wstep % 2 === 1 ? -0.9 : -2.4, a1 = p.ang;
       if (a.face > 0) g.arc(hx, hy, r, a0, a1); else g.arc(hx, hy, r, Math.PI - a1, Math.PI - a0);
@@ -1933,8 +1963,6 @@ export class Game {
       g.fillStyle = f.c!; star(r, 0.42, 9); g.fill();
       g.fillStyle = '#ffffff'; star(r * 0.55, 0.5, 7); g.fill();
       g.restore();
-      g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.5 * (1 - k);
-      const gr = g.createRadialGradient(x, y, 0, x, y, r * 1.8); gr.addColorStop(0, f.c!); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x - r * 2, y - r * 2, r * 4, r * 4); g.restore();
     } else if (f.kind === 'lines') {
       // speed lines blasting out the far side of the hit
       g.save(); g.globalAlpha = 1 - k; g.strokeStyle = '#ffffff'; g.lineCap = 'round';
@@ -1947,7 +1975,6 @@ export class Game {
       g.save(); g.globalCompositeOperation = 'lighter';
       g.globalAlpha = 0.45 * a; let gr = g.createRadialGradient(x, gy, 0, x, gy, R); gr.addColorStop(0, f.c!); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr;
       g.beginPath(); g.ellipse(x, gy, R, R * 0.3, 0, 0, Math.PI * 2); g.fill();
-      g.globalAlpha = 0.22 * a; gr = g.createRadialGradient(x, y, 0, x, y, R * 1.3); gr.addColorStop(0, f.c!); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x - R * 1.3, y - R * 1.3, R * 2.6, R * 2.6);
       if (this.room.id !== 'basement') { g.globalAlpha = 0.32 * a; g.translate(x, gy + 6); g.scale(1, 4); gr = g.createRadialGradient(0, 0, 0, 0, 0, 16 * f.s); gr.addColorStop(0, f.c!); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(-16 * f.s, 0, 32 * f.s, 16 * f.s); }
       g.restore();
     } else if (f.kind === 'smear') {

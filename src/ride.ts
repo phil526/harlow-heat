@@ -1,7 +1,7 @@
 import { S } from './settings';
 // THE RIDE: pseudo-3D combat motorbike race between stages.
 import { Atlas, drawFrame, drawFrameX } from './sprites';
-import { HX } from './defs';
+import { HX, HX2 } from './defs';
 import { ART } from './assets';
 import { Pad, blankPad, rumble, touch } from './input';
 import * as sfx from './audio';
@@ -18,7 +18,9 @@ const ease = (a: number, b: number, p: number) => a + (b - a) * ((-Math.cos(p * 
 
 interface Seg { i: number; z: number; curve: number; y: number; y2: number; sprites: { k: string; x: number; f: number; s: number }[]; dark: boolean; city: number; finish?: boolean; start?: boolean;
   // scenery and hazards (stage 3)
-  tunnel?: boolean; portal?: boolean; overpass?: boolean; arch?: string; crowd?: boolean; oil?: number; cross?: boolean; block?: number; barrel?: number; mark?: { name: string; side: number; col: string; neon: string }; shortcut?: boolean; scArrow?: boolean }
+  tunnel?: boolean; portal?: boolean; overpass?: boolean; arch?: string; crowd?: boolean; oil?: number; cross?: boolean; block?: number; barrel?: number; mark?: { name: string; side: number; col: string; neon: string }; shortcut?: boolean; scArrow?: boolean;
+  // ride 2: spike strips (lane centres), launch ramps, slalom cones, checkpoints
+  spikes?: number[]; ramp?: number; cone?: number[]; checkpoint?: boolean; police?: boolean }
 const G = 9000 * 1.32;                      // gravity for jumps (world units / s^2)
 const TAUNTS: Record<string, string[]> = { JACKAL: ['EAT MY DUST!', 'NICE BIKE. MINE NOW.'], SAINT: ['TOO SLOW, SUGAR!', 'CATCH ME!'], RUSTY: ["YOU'RE SCRAP!", 'MOVE IT!'], OFFICER: ['PULL OVER!', 'LICENCE AND REGISTRATION!'], KAT: ['SEE YA!', 'TOO EASY!'], BRICK: ['OUTTA MY ROAD!', 'LATER!'] };
 const pick = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)];
@@ -36,8 +38,11 @@ export interface Rider {
   // stage 3: jumps, wobble, tuck, oil, shortcut, celebration, taunts, last screen position
   ay: number; vAir: number; air: number; inAir: boolean; airT: number; wob: number; tuckT: number; oilT: number; alley: number; usedShortcut: boolean;
   celebrate: number; wheelie: number; bubble: { text: string; t: number } | null; tauntCool: number; sx: number; sy: number; unit: number;
+  // ride 2: nitro, slipstream, shoves, crash style, auto-aim target, grabs, rocket start, boss, weapon wear
+  nitro: number; boostT: number; slipT: number; pushX: number; crashKind: string; crashVX: number; lastHitT: number; target: Rider | null; grabFoe: Rider | null;
+  gasAt: number; startDone: boolean; bogT: number; whooshCool: number; boss: boolean; wuses: number; bigAir: boolean; bottleCool: number;
 }
-interface Car { z: number; x: number; speed: number; k: string; w: number }
+interface Car { z: number; x: number; speed: number; k: string; w: number; wrong?: [number, number] }
 
 export class Ride {
   sparks: { x: number; y: number; vx: number; vy: number; t: number; life: number }[] = [];
@@ -50,6 +55,12 @@ export class Ride {
   floats: { x: number; y: number; text: string; t: number; c: string }[] = [];
   crossSeg = 0; trainT = 0; trainStarted = false; bellT = 0; flashT = 0; boltT = 6; rain: { x: number; y: number }[] = [];
   nearLayer: HTMLCanvasElement | null = null; stars: [number, number, number][] = [];
+  // ride 2
+  stopT = 0; fovK = 1; timeLeft = 75; respawnT = 0; engaged = new Set<Rider>(); timeUp = false; tickS = 99; cps: number[] = []; cpNext = 0; goAt = -9; respawns = 0; wrongA = 0; wrongB = 0; police: number[] = []; policeNext = 0;
+  impacts: { x: number; y: number; t: number; big: boolean }[] = [];
+  bottles: { z: number; x: number; z0: number; x0: number; tz: number; tx: number; t: number; dur: number }[] = [];
+  fires: { z: number; x: number; t: number }[] = [];
+  boss: Rider | null = null; bossSeg = 0; bossEnd = 0; bossState: 'wait' | 'on' | 'done' = 'wait';
   constructor(heroes: { hero: 'brick' | 'kat'; device: string; score?: number }[]) {
     this.build();
     heroes.forEach((h, i) => {
@@ -68,7 +79,10 @@ export class Ride {
       r.weapon = t === 0 ? 'chain' : t === 2 ? 'wrench' : t === 3 ? 'baton' : null;
       this.riders.push(r);
     }
-    for (let z = SEG * 40; z < this.len - SEG * 60; z += SEG * rnd(22, 40)) if (Math.abs(z / SEG - this.crossSeg) > 30) this.spawnCar(z);
+    // traffic: none on the grid, and spread well apart so the ride is about fighting the gangs
+    for (let z = SEG * 300; z < this.len - SEG * 60; z += SEG * rnd(75, 125)) if (Math.abs(z / SEG - this.crossSeg) > 30 && (z / SEG < this.wrongA - 20 || z / SEG > this.wrongB + 20)) this.spawnCar(z);
+    // a one-way street the wrong way round: oncoming cars in the left two lanes
+    for (let i = 0; i < 5; i++) this.cars.push({ z: (this.wrongA + 20 + i * 50) * SEG, x: i % 2 ? -0.66 : 0, speed: -MAXS * rnd(0.22, 0.32), k: i % 3 ? 'taxi' : 'sedan', w: 720, wrong: [this.wrongA * SEG, this.wrongB * SEG] });
     for (const r of this.riders) r.ay = this.groundY(r.z);
     for (let i = 0; i < 140; i++) this.rain.push({ x: Math.random() * VW, y: Math.random() * VH });
     for (let i = 0; i < 90; i++) this.stars.push([Math.random() * 2400, Math.random() * VH * 0.42, Math.random()]);
@@ -79,7 +93,8 @@ export class Ride {
   mkRider(kind: 'hero' | 'rival', name: string, atlas: string, frBase: number): Rider {
     return { id: Math.random(), kind, name, atlas, frBase, z: 0, x: 0, speed: 0, maxSpeed: MAXS, accel: MAXS / 5, hp: 100, maxHp: 100, act: 'ride', actT: 0, actSide: 1, crashT: 0, out: false, hitDone: false, place: 0,
       weapon: null, cpu: true, device: '', pad: blankPad(), slot: -1, cash: 0, kos: 0, finished: false, finishT: 0, aiLane: rnd(-0.7, 0.7), aiCool: rnd(1, 3), aggro: 1, gang: '', lastHit: null, flash: 0, lean: 0, crashSide: 1,
-      ay: 0, vAir: 0, air: 0, inAir: false, airT: 0, wob: 0, tuckT: 0, oilT: 0, alley: 0, usedShortcut: false, celebrate: 0, wheelie: 0, bubble: null, tauntCool: rnd(2, 6), sx: -999, sy: -999, unit: 0 };
+      ay: 0, vAir: 0, air: 0, inAir: false, airT: 0, wob: 0, tuckT: 0, oilT: 0, alley: 0, usedShortcut: false, celebrate: 0, wheelie: 0, bubble: null, tauntCool: rnd(2, 6), sx: -999, sy: -999, unit: 0,
+      nitro: 0, boostT: 0, slipT: 0, pushX: 0, crashKind: 'tumble', crashVX: 0, lastHitT: -9, target: null, grabFoe: null, gasAt: 99, startDone: true, bogT: 0, whooshCool: 0, boss: false, wuses: 8, bigAir: false, bottleCool: rnd(6, 10) };
   }
   spawnCar(z: number) {
     const kinds: [string, number][] = [['taxi', 720], ['sedan', 700], ['truck', 900], ['bus', 980], ['taxi', 720]];
@@ -140,6 +155,20 @@ export class Ride {
     for (let i = c2 + 20; i < fin - 60; i += 37) if (!S[i].tunnel) S[i].barrel = i % 2 ? 1.5 : -1.5;
     const marks: [number, string, number, string, string][] = [[260, 'THE ROXY', -1, '#6a2030', '#ff4a8a'], [640, "DOT'S DINER", 1, '#2a4a6a', '#4af0ff'], [1700, 'PAWN', -1, '#4a3420', '#ffd24a'], [c2 + 700, 'PIER 9', 1, '#2a3238', '#9dff7a'], [c2 + 1400, 'CRANE CORP', -1, '#20202a', '#ff6a3a']];
     for (const [i, name, side, col, neon] of marks) { S[i].mark = { name, side, col, neon }; for (let j = i - 3; j < i + 4; j++) S[j].sprites = S[j].sprites.filter((q) => Math.sign(q.x) !== side || Math.abs(q.x) < 1.6); }
+    // ---- ride 2 pacing ----
+    const clearAt = (i: number) => { for (let j = i - 6; j < i + 6; j++) { delete S[j].oil; delete S[j].block; } };
+    // launch ramps in one lane
+    for (const i of [360, 760, 1360, 1820, c2 + 300, c2 + 1250, c2 + 1650]) if (S[i] && !S[i].tunnel && i < fin - 60) { clearAt(i); S[i].ramp = [-0.66, 0, 0.66][Math.floor(R() * 3)]; }
+    // cone slalom through Southside
+    for (let i = 1550, k = 0; i < 1700; i += 11, k++) { const x = k % 2 ? 0.34 : -0.34; S[i].cone = [x]; S[i].sprites.push({ k: 'cone', x, f: 4, s: 1 }); clearAt(i); }
+    // the wrong-way stretch at the end of Southside
+    this.wrongA = 1900; this.wrongB = 2120; S[this.wrongA - 4].arch = 'WRONG WAY!  ONCOMING TRAFFIC';
+    // checkpoints add time to the clock
+    for (const i of [1100, 2200, 3300, 4400]) if (i < fin - 120) { let j = i; while (S[j].arch || S[j].tunnel || S[j].overpass) j += 3; S[j].checkpoint = true; S[j].arch = 'CHECKPOINT'; this.cps.push(j); }
+    // police blocks on the docks: spike strips across two lanes, one gap to find
+    for (const i of [c2 + 820, c2 + 1330]) { clearAt(i); const gap = Math.floor(R() * 3); S[i].spikes = [-0.66, 0, 0.66].filter((_, k) => k !== gap); for (let j = i - 2; j < i + 3; j++) S[j].police = true; this.police.push(i); }
+    // the Chrome Jackals' leader rides out on the bridge
+    this.bossSeg = c1 + 120; this.bossEnd = c2 + 200;
   }
   engineLevel() { if (this.state === 'intro') return 0.1; const me = this.heroes.find((h) => !h.cpu) || this.heroes[0]; return me.act === 'crash' ? 0.15 : 0.15 + 0.85 * me.speed / MAXS; }
   seg(z: number) { const n = this.segs.length; return this.segs[((Math.floor(z / SEG) % n) + n) % n]; }
@@ -153,6 +182,9 @@ export class Ride {
     for (const p of this.confetti) { p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 260 * dt; p.vx *= 0.99; } this.confetti = this.confetti.filter((p) => p.t < 4 && p.y < VH + 20);
     for (const f of this.floats) f.t += dt; this.floats = this.floats.filter((f) => f.t < 1.4);
     if (this.flashT > 0) this.flashT -= dt;
+    for (const f of this.impacts) f.t += dt; this.impacts = this.impacts.filter((f) => f.t < 0.28);
+    // hit-stop: the world nearly freezes for a few frames when a blow lands
+    if (this.stopT > 0) { this.stopT -= dt; dt *= 0.08; }
     // level crossing: a freight train rolls across when the leading hero gets close
     const lead = this.heroes.reduce((a, b) => (a.z > b.z ? a : b));
     if (!this.trainStarted && this.state === 'race' && lead.z > (this.crossSeg - 225) * SEG) { this.trainStarted = true; this.trainT = 3.6; this.banner = 'TRAIN COMING!'; this.bannerT = 1.6; }
@@ -163,11 +195,23 @@ export class Ride {
     if (this.state === 'count' || (this.state === 'intro' && this.introT > 0.6)) for (const h of this.heroes) if (h.sx > -900 && Math.random() < 0.6) this.smoke.push({ x: h.sx + rnd(-0.12, 0.12) * h.unit, y: h.sy - rnd(0, 0.06) * h.unit, vx: rnd(-90, 90), vy: -rnd(20, 70), t: 0, life: rnd(0.8, 1.4), r: h.unit * 0.1 });
     if (this.fade > 0 && this.state !== 'done') this.fade = Math.max(0, this.fade - dt * 1.5);
     for (const h of this.heroes) if (!h.cpu) h.pad = pads[h.device] || blankPad();
-    if (this.state === 'intro') { this.introT += dt; if (this.introT > 1.3 || (this.introT > 0.3 && this.heroes.some((h) => !h.cpu && (h.pad.attackP || h.pad.startP)))) { this.state = 'count'; this.countT = TICK * 3 - 0.01; sfx.play('beep'); } }
-    else if (this.state === 'count') { const was = Math.ceil(this.countT / TICK); this.countT -= dt; if (Math.ceil(this.countT / TICK) !== was && this.countT > 0) sfx.play('beep'); if (this.countT <= 0) { this.state = 'race'; sfx.play('go'); sfx.say('a_go', 2); this.banner = 'GO!'; this.bannerT = 1; for (const h of this.heroes) h.wheelie = 1.0; sfx.play('rev'); } }
+    if (this.state === 'intro') { this.introT += dt; if (this.introT > 1.3 || (this.introT > 0.3 && this.heroes.some((h) => !h.cpu && (h.pad.attackP || h.pad.startP)))) { this.state = 'count'; this.countT = TICK * 3 - 0.01; sfx.play('beep'); for (const h of this.heroes) h.gasAt = 99; } }
+    else if (this.state === 'count') {
+      // rocket start: hit the gas right as the lights go, not before
+      for (const h of this.heroes) if (!h.cpu) { if (h.pad.jumpP) h.gasAt = this.countT; if (!h.pad.jump) h.gasAt = 99; }
+      if (this.countT - dt <= 0) { this.goAt = this.t; for (const h of this.heroes) { if (h.cpu) continue; if (h.gasAt <= 0.3) this.rocket(h); else if (h.gasAt < 99) { h.bogT = 0.9; h.startDone = true; this.banner = 'TOO EARLY!'; this.bannerT = 0.9; sfx.play('skid'); } else h.startDone = false; } }
+      const was = Math.ceil(this.countT / TICK); this.countT -= dt; if (Math.ceil(this.countT / TICK) !== was && this.countT > 0) sfx.play('beep'); if (this.countT <= 0) { this.state = 'race'; sfx.play('go'); sfx.say('a_go', 2); this.banner = 'GO!'; this.bannerT = 1; for (const h of this.heroes) h.wheelie = 1.0; sfx.play('rev'); } }
     const racing = this.state === 'race' || this.state === 'done';
+    if (this.state === 'race') this.raceEvents(dt);
+    // only the two closest gang riders (plus VIPER) take you on at once; the rest circle and wait their turn
+    this.engaged.clear();
+    for (const h of this.heroes) this.riders.filter((o) => o.kind === 'rival' && !o.out && o.act !== 'crash' && !o.boss && Math.abs(o.z - h.z) < SEG * 9).sort((a, b) => Math.abs(a.z - h.z) - Math.abs(b.z - h.z)).slice(0, 2).forEach((o) => this.engaged.add(o));
+    if (this.boss) this.engaged.add(this.boss);
     for (const r of this.riders) this.updateRider(r, dt, racing);
-    for (const c of this.cars) { c.z += c.speed * dt; if (c.z > this.len) c.z -= this.len; }
+    // traffic waits until GO; wrong-way cars loop round their one-way stretch
+    if (racing) for (const c of this.cars) { c.z += c.speed * dt; if (c.wrong) { if (c.z < c.wrong[0]) c.z = c.wrong[1]; } else if (c.z > this.len) c.z -= this.len; }
+    for (const b of this.bottles) { b.t += dt; const p = Math.min(1, b.t / b.dur); b.z = b.z0 + (b.tz - b.z0) * p; b.x = b.x0 + (b.tx - b.x0) * p; if (p >= 1) { this.fires.push({ z: b.tz, x: b.tx, t: 3.2 }); sfx.play('glass'); } }
+    this.bottles = this.bottles.filter((b) => b.t < b.dur); for (const f of this.fires) f.t -= dt; this.fires = this.fires.filter((f) => f.t > 0);
     this.combat();
     // places
     const order = [...this.riders].sort((a, b) => (b.finished ? 1e9 - b.finishT * 1000 : b.z) - (a.finished ? 1e9 - a.finishT * 1000 : a.z));
@@ -177,15 +221,58 @@ export class Ride {
     const rear = ref.reduce((a, b) => (a.z < b.z ? a : b));
     const front = this.heroes.reduce((a, b) => (a.z > b.z ? a : b));
     if (front.z - rear.z > SEG * 24) front.speed = Math.min(front.speed, rear.speed); // keep the pair together
-    this.camZ = rear.z - PLAYERZ; this.camX += ((ref.reduce((s, h) => s + h.x, 0) / ref.length) * ROADW * 0.75 - this.camX) * Math.min(1, dt * 4);
-    if (this.state === 'race' && this.heroes.filter((h) => !h.cpu).every((h) => h.finished)) { this.state = 'done'; this.resultT = 0; this.onDone(); }
+    // the camera pulls in and the view widens as the speed builds (keeps your bike the same size)
+    { const me = ref[0], sp = me.speed / MAXS; const want = 1 - 0.1 * clamp((sp - 0.7) / 0.3, 0, 1) - (me.boostT > 0 ? 0.16 : 0); this.fovK += (want - this.fovK) * Math.min(1, dt * 3); }
+    this.camZ = rear.z - PLAYERZ * this.fovK; this.camX += ((ref.reduce((s, h) => s + h.x, 0) / ref.length) * ROADW * 0.75 - this.camX) * Math.min(1, dt * 4);
+    if (this.state === 'race' && (this.heroes.some((h) => !h.cpu) ? this.heroes.filter((h) => !h.cpu) : this.heroes).every((h) => h.finished)) { this.state = 'done'; this.resultT = 0; this.onDone(); }
     if (this.state === 'done') this.resultT += dt;
     this.skyOff += this.seg(this.camZ + SEG * 4).curve * rear.speed / MAXS * dt * 0.02;
+  }
+  rocket(h: Rider) {
+    h.startDone = true; h.speed = Math.max(h.speed, MAXS * 0.72); h.nitro = Math.min(100, h.nitro + 30); h.wheelie = 1.3;
+    this.banner = 'ROCKET START!'; this.bannerT = 1.2; sfx.play('dash'); sfx.play('rev'); rumble(h.device, 0.8, 200);
+    if (h.sx > -900) for (let i = 0; i < 14; i++) this.smoke.push({ x: h.sx + rnd(-0.2, 0.2) * h.unit, y: h.sy, vx: rnd(-200, 200), vy: -rnd(10, 80), t: 0, life: rnd(0.6, 1.1), r: h.unit * 0.09 });
+  }
+  float(r: Rider, text: string, c = '#ffe14a') { if (r.sx > -900) this.floats.push({ x: r.sx, y: r.sy - r.unit * 1.4, text, t: 0, c }); }
+  // per-frame race rules: clock, checkpoints, the gang boss, police warnings, fresh rivals
+  raceEvents(dt: number) {
+    const hs = this.heroes.filter((h) => !h.cpu); const ref = hs.length ? hs : this.heroes; const lead = ref.reduce((a, b) => (a.z > b.z ? a : b));
+    for (const h of this.heroes) if (!h.startDone && this.t - this.goAt < 0.3 && h.pad.jumpP) this.rocket(h); else if (this.t - this.goAt >= 0.3) h.startDone = true;
+    // the clock
+    if (!ref.every((h) => h.finished)) {
+      this.timeLeft -= dt; const s = Math.ceil(this.timeLeft); if (s !== this.tickS) { this.tickS = s; if (s <= 10 && s > 0) sfx.play('beep'); }
+      if (this.timeLeft <= 0) { this.timeLeft = 0; this.timeUp = true; this.banner = 'TIME UP!'; this.bannerT = 3; sfx.play('error'); for (const h of this.heroes) if (!h.finished) { h.finished = true; h.finishT = this.t; } this.state = 'done'; this.resultT = 0; this.onDone(); return; }
+    }
+    if (this.cpNext < this.cps.length && lead.z >= this.cps[this.cpNext] * SEG) { this.cpNext++; this.timeLeft += 35; this.banner = 'CHECKPOINT! +35 SEC'; this.bannerT = 1.4; sfx.play('confirm'); for (const h of this.heroes) h.cash += 1000; }
+    // VIPER, the Chrome Jackals' leader, rides out on the bridge and sticks with you until one of you goes down
+    if (this.bossState === 'wait' && lead.z > this.bossSeg * SEG) {
+      const b = this.mkRider('rival', 'VIPER', 'rivals', 0); b.boss = true; b.gang = 'CHROME JACKALS'; b.hp = b.maxHp = 220; b.weapon = 'chain'; b.maxSpeed = MAXS * 1.02; b.accel = MAXS / 2.2; b.aggro = 1.8;
+      b.z = lead.z - SEG * 3; b.x = lead.x > 0 ? -0.6 : 0.6; b.speed = lead.speed * 1.12; b.ay = this.groundY(b.z); this.riders.push(b); this.boss = b; this.bossState = 'on';
+      this.banner = 'VIPER: JACKALS LEADER!'; this.bannerT = 2; sfx.play('boss'); this.say(b, 'THIS IS MY ROAD!');
+    }
+    if (this.bossState === 'on' && this.boss) { const b = this.boss; if (b.hp <= 0 || b.out) this.bossState = 'done'; else if (lead.z > this.bossEnd * SEG) { this.riders = this.riders.filter((o) => o !== b); this.bossState = 'done'; this.banner = 'VIPER GOT AWAY!'; this.bannerT = 1.6; } }
+    // police block warning
+    if (this.policeNext < this.police.length && lead.z > (this.police[this.policeNext] - 70) * SEG) { this.policeNext++; this.banner = 'POLICE BLOCK! FIND THE GAP!'; this.bannerT = 1.8; sfx.play('bell'); }
+    // keep the fight going: when fewer than two gang riders are near, a fresh one roars in from behind
+    const fin = (this.segs.length - 40) * SEG;
+    this.respawnT -= dt;
+    if (lead.z < fin - SEG * 250 && this.respawns < 30 && this.respawnT <= 0) {
+      const near = this.riders.filter((o) => o.kind === 'rival' && !o.out && o.act !== 'crash' && Math.abs(o.z - lead.z) < SEG * 45).length;
+      const spare = this.riders.find((o) => o.kind === 'rival' && !o.boss && (o.out || o.z < this.camZ - SEG * 80 || o.z > lead.z + SEG * 70));
+      if (near < 2 && spare) {
+        this.respawns++; this.respawnT = 2.5; const t = Math.floor(spare.frBase / 4);
+        Object.assign(spare, { out: false, act: 'ride', actT: 0, crashT: 0, hp: spare.maxHp, z: lead.z - SEG * rnd(5, 9), x: rnd(-0.7, 0.7), speed: lead.speed * 1.12 + MAXS * 0.1, wob: 0, flash: 0, pushX: 0, inAir: false, air: 0, finished: false, lastHit: null, target: null, grabFoe: null });
+        spare.ay = this.groundY(spare.z); spare.weapon = t === 0 ? 'chain' : t === 2 ? 'wrench' : t === 3 ? 'baton' : null; spare.tauntCool = 0; this.say(spare, pick(TAUNTS[spare.name] || ['HEY!']));
+      }
+    }
   }
   updateRider(r: Rider, dt: number, racing: boolean) {
     r.actT += dt; if (r.flash > 0) r.flash -= dt;
     r.tauntCool -= dt; if (r.bubble) { r.bubble.t += dt; if (r.bubble.t > 1.8) r.bubble = null; }
     if (r.wob > 0) r.wob -= dt; if (r.celebrate > 0) r.celebrate -= dt; if (r.wheelie > 0) r.wheelie -= dt; if (r.oilT > 0) r.oilT -= dt;
+    if (r.bogT > 0) r.bogT -= dt; if (r.whooshCool > 0) r.whooshCool -= dt; r.bottleCool -= dt;
+    // shoves from hits carry the bike sideways for a moment instead of teleporting it
+    if (r.pushX) { r.x += r.pushX * dt; r.pushX *= Math.exp(-dt * 6); if (Math.abs(r.pushX) < 0.02) r.pushX = 0; }
     // the alley shortcut: off the main road for a couple of seconds, gaining ground
     if (r.alley > 0) {
       r.alley -= dt; r.speed = Math.max(r.speed, r.maxSpeed * 0.85); r.z += r.speed * dt * 1.9; r.ay = this.groundY(r.z); r.air = 0; r.inAir = false;
@@ -195,12 +282,16 @@ export class Ride {
     if (r.out) { r.speed = Math.max(0, r.speed - MAXS * dt); r.z += r.speed * dt; return; }
     if (r.act === 'crash') {
       r.speed = Math.max(0, r.speed - MAXS * (r.kind === 'rival' && r.hp <= 0 ? 0.45 : 1.4) * dt); r.z += r.speed * dt; r.crashT -= dt;
-      if (r.crashT <= 0) { if (r.kind === 'rival' && r.hp <= 0) { r.out = true; return; } r.act = 'ride'; r.x = clamp(r.x, -0.8, 0.8); if (r.kind === 'hero') { r.hp = Math.max(r.hp, r.maxHp * 0.6); r.flash = 2; } }
+      // the bike skids sideways as it goes down; it stays on the tarmac so the remount happens where it lies
+      r.x = clamp(r.x + r.crashVX * dt, -0.95, 0.95); r.crashVX *= Math.exp(-dt * 2.5);
+      if (r.crashT <= 0) { if (r.kind === 'rival' && r.hp <= 0) { r.out = true; return; } r.act = 'ride'; r.x = clamp(r.x, -0.95, 0.95); r.pushX = 0;
+        if (r.kind === 'hero') { r.hp = Math.max(r.hp, r.maxHp * 0.6); r.flash = 2; r.wheelie = 0.5; r.speed = MAXS * 0.2; sfx.play('rev'); if (r.sx > -900) for (let i = 0; i < 8; i++) this.smoke.push({ x: r.sx + rnd(-0.2, 0.2) * r.unit, y: r.sy, vx: rnd(-140, 140), vy: -rnd(10, 60), t: 0, life: 0.8, r: r.unit * 0.08 }); } }
       return;
     }
     let gas = false, brake = false, steer = 0, punch = false, kick = false;
     if (r.kind === 'hero' && !r.cpu) {
       const p = r.pad; steer = p.x; gas = p.jump || (touch.active && r.device === 'touch' && !(p.y > 0.5)); brake = p.y > 0.5; punch = p.attackP; kick = p.specialP;
+      if (p.dashP && racing && r.nitro >= 25 && r.boostT <= 0 && r.act !== 'crash') this.fireNitro(r);
       if (r.finished) { gas = false; brake = true; }
     } else {
       // AI: hold a lane, dodge cars, pick fights
@@ -208,22 +299,33 @@ export class Ride {
       const ahead = this.cars.find((c) => c.z > r.z && c.z - r.z < SEG * 12 && Math.abs(c.x - r.x) < 0.45);
       if (ahead) r.aiLane = ahead.x > 0 ? ahead.x - 0.75 : ahead.x + 0.75;
       for (let k = 1; k < 14; k++) { const q = this.seg(r.z + SEG * k); if (q.block !== undefined && Math.abs(q.block - r.aiLane) < 0.5) { r.aiLane = q.block > 0 ? -0.1 : 0.1; break; } }
-      const foes = this.riders.filter((o) => o !== r && !o.out && o.act !== 'crash' && (r.kind === 'hero' ? o.kind === 'rival' : o.kind === 'hero') && Math.abs(o.z - r.z) < SEG * 1.2);
+      const foes = this.riders.filter((o) => o !== r && !o.out && o.act !== 'crash' && (r.kind === 'hero' ? o.kind === 'rival' : o.kind === 'hero') && Math.abs(o.z - r.z) < SEG * (r.kind === 'rival' ? 9 : 3));
       const near = foes.sort((a, b) => Math.abs(a.z - r.z) - Math.abs(b.z - r.z))[0];
-      if (near && this.state === 'race') {
+      if (near && this.state === 'race' && r.kind === 'rival' && !this.engaged.has(r)) {
+        // waiting their turn: hang a few lengths off and keep out of the way
+        r.aiLane = near.x > 0 ? -0.65 : 0.65; const dz = r.z - near.z;
+        if (Math.abs(dz) < SEG * 5) { if (dz > 0) r.speed = Math.min(r.speed + r.accel * dt, r.maxSpeed * 1.1); else { gas = false; r.speed -= MAXS * 0.4 * dt; } }
+      } else if (near && this.state === 'race') {
         r.aiLane = near.x + (r.x < near.x ? -0.32 : 0.32);
-        if (Math.abs(near.x - r.x) < 0.5 && r.aiCool <= 0 && r.act === 'ride') { (Math.random() < 0.6 ? (punch = true) : (kick = true)); r.aiCool = rnd(0.8, 2.2) / r.aggro; }
-        // match the target's speed while fighting
+        if (Math.abs(near.x - r.x) < 0.55 && Math.abs(near.z - r.z) < SEG * 1.3 && r.aiCool <= 0 && r.act === 'ride') { (Math.random() < 0.6 ? (punch = true) : (kick = true)); r.aiCool = rnd(0.8, 2.2) / r.aggro; }
+        // match the target's speed while fighting; rivals behind put the throttle down to catch up
         if (r.z > near.z + SEG * 0.3) gas = false;
+        if (r.kind === 'rival' && r.z < near.z - SEG * 0.5) r.speed = Math.min(r.speed + r.accel * 0.6 * dt, r.maxSpeed * 1.15);
+        // Rust Dogs lob fire bottles into your path when they're ahead of you
+        if (r.name === 'RUSTY' && r.bottleCool <= 0 && r.z > near.z + SEG * 1.5 && this.t - this.goAt > 8) { r.bottleCool = rnd(6, 10); const tz = near.z + near.speed * 0.9 + SEG * rnd(3, 5); this.bottles.push({ z: r.z, x: r.x, z0: r.z, x0: r.x, tz, tx: clamp(near.x + rnd(-0.1, 0.1), -0.85, 0.85), t: 0, dur: 0.85 }); this.say(r, 'HEADS UP!'); sfx.play('swing'); }
+        // the CPU partner grabs now and then, and hits nitro on open road
+        if (r.kind === 'hero' && punch && Math.abs(near.z - r.z) < SEG * 0.7 && Math.random() < 0.25) { r.act = 'grab'; r.grabFoe = near; r.actSide = near.x < r.x ? -1 : 1; r.actT = 0; punch = false; sfx.play('grab'); }
       } else if (r.kind === 'rival') {
         const lead = this.heroes.reduce((a, b) => (a.z > b.z ? a : b));
-        if (r.z > lead.z + SEG * 30) gas = Math.random() < 0.5; // rubber band
+        if (r.z > lead.z + SEG * 16) { gas = false; r.speed = Math.min(r.speed, lead.speed * 0.92); } // rubber band: hang back for a fight
       } else {
         const leader = this.heroes.find((h) => !h.cpu);
         if (leader && r.z > leader.z + SEG * 6) gas = false;
       }
       steer = clamp((r.aiLane - r.x) * 4, -1, 1);
-      if (r.kind === 'rival' && r.z < this.camZ - SEG * 6) gas = true;
+      if (r.boss) { const lead = this.heroes.reduce((a, b) => (a.z > b.z ? a : b)); if (r.z > lead.z + SEG * 1.2) gas = false; if (r.z < lead.z - SEG * 2) r.speed = Math.min(r.speed + MAXS * 0.8 * dt, MAXS * 1.25); }
+      if (r.kind === 'hero' && r.nitro >= 60 && r.boostT <= 0 && racing && !this.cars.some((c) => c.z > r.z && c.z - r.z < SEG * 20)) this.fireNitro(r);
+      if (r.kind === 'rival' && r.z < this.camZ - SEG * 6) { gas = true; r.speed = Math.min(r.speed + r.accel * dt, r.maxSpeed * 1.3); }
       const toCross = this.crossSeg * SEG - r.z; if (this.trainT > 0 && toCross > 0 && toCross < SEG * 40) { gas = false; if (toCross < SEG * 14) r.speed = Math.max(0, r.speed - MAXS * 1.5 * dt); }
       // rivals jeer as they pass a hero
       if (r.kind === 'rival' && r.tauntCool <= 0 && this.state === 'race' && this.heroes.some((h) => Math.abs(h.z - r.z) < SEG * 1.5 && r.speed > h.speed)) this.say(r, pick(TAUNTS[r.name] || ['HA!']));
@@ -234,11 +336,14 @@ export class Ride {
     const sg = this.seg(r.z);
     // tuck down at full throttle on a straight for a little extra speed
     if (r.kind === 'hero' && gas && r.speed > r.maxSpeed * 0.93 && Math.abs(steer) < 0.25 && !r.inAir && r.act === 'ride') r.tuckT += dt; else r.tuckT = 0;
-    const top = r.maxSpeed * (r.kind === 'rival' && r.z < this.camZ ? 1.15 : 1) * (r.tuckT > 0.6 ? 1.06 : 1);
-    if (gas) r.speed += r.accel * dt; else if (brake) r.speed -= MAXS * 1.2 * dt; else r.speed -= MAXS * 0.25 * dt;
+    // slipstream: tuck in right behind a rival and the air pulls you along
+    if (r.kind === 'hero' && racing && r.act === 'ride' && !r.inAir && this.riders.some((o) => o.kind === 'rival' && !o.out && o.act !== 'crash' && o.z - r.z > SEG * 0.6 && o.z - r.z < SEG * 4 && Math.abs(o.x - r.x) < 0.2)) { r.slipT += dt; if (r.slipT > 0.5) r.nitro = Math.min(100, r.nitro + 10 * dt); } else r.slipT = Math.max(0, r.slipT - dt * 2);
+    if (r.boostT > 0) { r.boostT -= dt; gas = true; brake = false; }
+    const top = r.maxSpeed * (r.kind === 'rival' && r.z < this.camZ ? 1.15 : 1) * (r.tuckT > 0.6 ? 1.06 : 1) * (r.slipT > 0.5 ? 1.1 : 1) * (r.boostT > 0 ? 1.3 : 1);
+    if (gas) r.speed += r.accel * (r.bogT > 0 ? 0.25 : 1) * (r.slipT > 0.5 ? 1.6 : 1) * dt + (r.boostT > 0 ? MAXS * 1.2 * dt : 0); else if (brake) r.speed -= MAXS * 1.2 * dt; else r.speed -= MAXS * 0.25 * dt;
     const offroad = Math.abs(r.x) > 1.0;
     if (offroad && r.speed > MAXS * 0.35) r.speed -= MAXS * 0.9 * dt;
-    r.speed = clamp(r.speed, 0, top);
+    r.speed = clamp(r.speed, 0, Math.max(top, r.speed - MAXS * 0.8 * dt));
     const sp = r.speed / MAXS;
     r.lean += ((r.kind === 'hero' ? steer : clamp(steer - sg.curve * 0.3, -1, 1)) - r.lean) * Math.min(1, dt * 7);
     r.x += steer * dt * 1.6 * Math.max(0.25, sp);
@@ -256,7 +361,7 @@ export class Ride {
     }
     if (r.inAir) {
       r.airT += dt; r.vAir -= G * dt; r.ay += r.vAir * dt;
-      if (r.ay <= gy) { r.ay = gy; r.inAir = false; if (r.airT > 0.25) { r.wob = 0.35; r.speed *= 0.97; if (r.kind === 'hero') { this.shake = Math.max(this.shake, 4); sfx.play('thud'); rumble(r.device, 0.7, 120); } if (r.sx > -900) for (let i = 0; i < 10; i++) this.smoke.push({ x: r.sx + rnd(-0.3, 0.3) * r.unit, y: r.sy, vx: rnd(-160, 160), vy: -rnd(10, 60), t: 0, life: 0.7, r: r.unit * 0.06 }); } }
+      if (r.ay <= gy) { r.ay = gy; r.inAir = false; if (r.bigAir && r.airT > 0.6 && r.kind === 'hero') { r.cash += 500; r.nitro = Math.min(100, r.nitro + 15); this.float(r, 'BIG AIR! +$500', '#4af0ff'); } r.bigAir = false; if (r.airT > 0.25) { r.wob = 0.35; r.speed *= 0.97; if (r.kind === 'hero') { this.shake = Math.max(this.shake, 4); sfx.play('thud'); rumble(r.device, 0.7, 120); } if (r.sx > -900) for (let i = 0; i < 10; i++) this.smoke.push({ x: r.sx + rnd(-0.3, 0.3) * r.unit, y: r.sy, vx: rnd(-160, 160), vy: -rnd(10, 60), t: 0, life: 0.7, r: r.unit * 0.06 }); } }
     }
     r.air = Math.max(0, r.ay - gy);
     if (r.kind === 'hero' && !r.cpu && r.z >= this.scSeg * SEG && r.z < (this.scSeg + 8) * SEG && r.x > 0.95 && !r.usedShortcut && racing) { r.usedShortcut = true; r.alley = 2.2; r.cash += 5000; this.secrets++; this.banner = 'SECRET SHORTCUT! +$5000'; this.bannerT = 1.6; sfx.play('whoosh'); sfx.play('cash'); return; }
@@ -265,53 +370,123 @@ export class Ride {
     if (!r.finished && before < fz && r.z >= fz && racing) { r.finished = true; r.finishT = this.t; if (r.kind === 'hero') { r.celebrate = 3.2; this.say(r, r.place === 1 ? 'YEAH!' : pick(TAUNTS[r.name])); for (let i = 0; i < 140; i++) this.confetti.push({ x: rnd(0, VW), y: rnd(-80, 0), vx: rnd(-80, 80), vy: rnd(40, 200), t: 0, c: pick(['#ff4a8a', '#ffe14a', '#4af0ff', '#9dff7a', '#ffffff']), r: rnd(3, 6) }); sfx.play('cheer'); }
       if (r.kind === 'hero' && !r.cpu) { sfx.play('confirm'); sfx.say('a_finish', 3); this.banner = r.place === 1 ? '1ST PLACE!' : `${r.place}${['ST', 'ND', 'RD'][r.place - 1] || 'TH'} PLACE`; this.bannerT = 2.5; r.cash += [5000, 3000, 2000, 1000][r.place - 1] || 500; } }
     // actions
-    if (r.act !== 'ride' && r.actT > 0.32) r.act = 'ride';
+    if (r.act === 'grab') this.updateGrab(r, dt);
+    else if (r.act !== 'ride' && r.actT > 0.32) { r.act = 'ride'; r.target = null; }
     if (r.act === 'ride' && (punch || kick)) {
-      const foe = this.riders.filter((o) => o !== r && !o.out && o.act !== 'crash' && o.kind !== r.kind && Math.abs(o.z - r.z) < SEG * 0.9).sort((a, b) => Math.abs(a.x - r.x) - Math.abs(b.x - r.x))[0];
-      r.actSide = foe ? (foe.x < r.x ? -1 : 1) : (steer < 0 ? -1 : 1);
-      r.act = kick ? 'kick' : 'punch'; r.actT = 0; r.hitDone = false; sfx.play('swing');
+      // auto-aim: lock on to the best rival in a generous window, on the side you're steering if there's a choice
+      const foe = this.riders.filter((o) => o !== r && !o.out && o.act !== 'crash' && o.kind !== r.kind && Math.abs(o.z - r.z) < SEG * 2.4 && Math.abs(o.x - r.x) < 1.0)
+        .sort((a, b) => (Math.abs(a.x - r.x) + Math.abs(a.z - r.z) / SEG * 0.25 + (steer && (a.x - r.x) * steer < 0 ? 0.4 : 0)) - (Math.abs(b.x - r.x) + Math.abs(b.z - r.z) / SEG * 0.25 + (steer && (b.x - r.x) * steer < 0 ? 0.4 : 0)))[0];
+      r.actSide = foe ? (foe.x < r.x ? -1 : 1) : (steer < 0 ? -1 : 1); r.target = foe || null;
+      // punch while pushing the stick into a rival right alongside: grab him
+      if (punch && r.kind === 'hero' && !r.cpu && foe && Math.abs(foe.z - r.z) < SEG * 0.8 && Math.abs(foe.x - r.x) < 0.5 && r.pad.x * r.actSide > 0.5) { r.act = 'grab'; r.grabFoe = foe; r.actT = 0; sfx.play('grab'); }
+      else { r.act = kick ? 'kick' : 'punch'; r.actT = 0; r.hitDone = false; sfx.play('swing'); }
+    }
+    // lunge: during the wind-up the attacker leans in and the two bikes line up, so the blow lands where it looks like it should
+    if ((r.act === 'punch' || r.act === 'kick') && r.target && r.actT < 0.2 && !r.target.out && r.target.act !== 'crash') {
+      const tg = r.target, k = Math.min(1, dt * 10);
+      r.x += (tg.x - r.actSide * 0.34 - r.x) * k * 0.6;
+      if (r.kind === 'hero') tg.z += (r.z - tg.z) * k * 0.5; else r.z += (tg.z - r.z) * k * 0.5;
     }
     // traffic & roadside crashes
     if (r.act !== 'crash' && racing) {
       for (const c of this.cars) {
         const dz = c.z - r.z;
-        if (dz < SEG * 0.6 && c.z - before > -SEG * 0.3 && Math.abs(c.x - r.x) < (c.w / ROADW) * 0.42 && r.speed > c.speed) {
-          if (r.speed > MAXS * 0.4) { this.crash(r, 18); r.x += c.x > r.x ? -0.3 : 0.3; } else { r.speed = c.speed * 0.8; }
+        const coll = (c.w / ROADW) * 0.42, adx = Math.abs(c.x - r.x);
+        if (dz < SEG * 0.6 - c.speed * dt && c.z - before > -SEG * 0.3 && adx < coll && r.speed > c.speed && r.air < 150) {
+          if (r.speed > MAXS * 0.4 || c.wrong) { this.crash(r, c.wrong ? 22 : 18, true); r.crashVX = (c.x > r.x ? -1 : 1) * 0.9; } else { r.speed = c.speed * 0.8; }
           break;
         }
+        // passing a car: a whoosh, and a close call pays out
+        if (r.kind === 'hero' && c.z - before > 0 && dz <= 0 && r.speed > MAXS * 0.5) {
+          if (adx >= coll && adx < coll + 0.28 && r.air < 60) { r.cash += 200; r.nitro = Math.min(100, r.nitro + 12); this.float(r, 'CLOSE CALL! +$200', '#4af0ff'); sfx.play('whoosh'); r.whooshCool = 0.3; }
+          else if (adx < coll + 0.7 && r.whooshCool <= 0) { sfx.play('whoosh'); r.whooshCool = 0.3; }
+        }
       }
-      if (offroad && r.speed > MAXS * 0.3) for (const s of sg.sprites) if (Math.abs(s.x - r.x) < 0.22 && ['lamp', 'sign', 'hydrant', 'cone'].includes(s.k)) { this.crash(r, 14); break; }
+      if (offroad && r.speed > MAXS * 0.3) for (const s of sg.sprites) if (Math.abs(s.x - r.x) < 0.22 && ['lamp', 'sign', 'hydrant', 'cone'].includes(s.k)) { this.crash(r, 14, true); break; }
+      for (const f of this.fires) if (f.z > before - SEG * 0.6 && f.z < r.z + SEG * 0.6 && Math.abs(f.x - r.x) < 0.2 && r.air < 60 && r.act !== 'crash') { this.crash(r, 12, true, 'FIRE!'); break; }
       // check every segment crossed this frame: at top speed a rider covers about one per frame
       if (r.air < 120) for (let i = Math.floor(before / SEG); i <= Math.floor(r.z / SEG) && r.act !== 'crash'; i++) {
         const sg = this.segs[i % this.segs.length];
-        if (sg.block !== undefined && Math.abs(sg.block - r.x) < 0.3 && r.speed > MAXS * 0.25) { this.crash(r, 16); r.x += sg.block > r.x ? -0.35 : 0.35; }
+        if (sg.block !== undefined && Math.abs(sg.block - r.x) < 0.3 && r.speed > MAXS * 0.25) { this.crash(r, 16, true); r.crashVX = sg.block > r.x ? -0.9 : 0.9; }
+        if (sg.spikes && r.air < 40 && sg.spikes.some((l) => Math.abs(l - r.x) < 0.36) && r.speed > MAXS * 0.2) this.crash(r, 14, true, 'SPIKES!');
+        if (sg.ramp !== undefined && !r.inAir && Math.abs(sg.ramp - r.x) < 0.3 && r.speed > MAXS * 0.3) { r.inAir = true; r.airT = 0; r.vAir = 1700 + r.speed * 0.11; r.ay = this.groundY(r.z); r.bigAir = true; if (r.kind === 'hero') sfx.play('whoosh'); }
+        if (sg.cone && !r.inAir) { const ci = sg.cone.findIndex((cx) => Math.abs(cx - r.x) < 0.13); if (ci >= 0) { const cx = sg.cone[ci]; sg.cone.splice(ci, 1); sg.sprites = sg.sprites.filter((q) => !(q.k === 'cone' && q.x === cx)); r.wob = 0.5; r.speed *= 0.85; if (r.kind === 'hero') { sfx.play('thud'); this.float(r, 'CONE!', '#ff9a3a'); } } }
         if (sg.oil !== undefined && Math.abs(sg.oil - r.x) < 0.18 && r.oilT <= 0) { r.oilT = 1.1; r.wob = 1.1; if (r.kind === 'hero') { sfx.play('skid'); if (!r.cpu) { this.banner = 'OIL SLICK!'; this.bannerT = 0.9; } } }
       }
-      if (this.trainT > 0 && before < this.crossSeg * SEG + SEG * 0.8 && r.z > this.crossSeg * SEG - SEG * 0.8) { this.crash(r, 22); r.speed = 0; r.z = this.crossSeg * SEG - SEG * 1.5; }
+      if (this.trainT > 0 && before < this.crossSeg * SEG + SEG * 0.8 && r.z > this.crossSeg * SEG - SEG * 0.8) { this.crash(r, 22, true); r.speed = 0; r.z = this.crossSeg * SEG - SEG * 1.5; }
     }
   }
-  crash(r: Rider, dmg: number) {
-    if (r.act === 'crash') return;
-    r.act = 'crash'; r.crashT = r.kind === 'hero' ? 2.1 : 1.4; r.crashSide = Math.random() < 0.5 ? -1 : 1; r.hp = Math.max(0, r.hp - dmg); r.flash = 0;
-    if (r.kind === 'hero') { this.shake = 8; sfx.play('crash'); rumble(r.device, 1, 300); } else { sfx.play('hitHeavy'); if (r.hp <= 0) { sfx.play('bikecrash'); r.crashT = 2.2; } }
+  crash(r: Rider, dmg: number, env = false, why = '') {
+    if (r.act === 'crash' || r.out) return;
+    r.act = 'crash'; r.crashT = r.kind === 'hero' ? 2.45 : 1.4; r.crashSide = r.pushX ? Math.sign(r.pushX) : Math.random() < 0.5 ? -1 : 1; r.flash = 0;
+    r.crashKind = r.kind === 'hero' ? pick(['tumble', 'highside', 'slide']) : pick(['cart', 'slide']);
+    r.crashVX = r.crashSide * (r.crashKind === 'slide' ? 1.1 : 0.35); r.boostT = 0; r.grabFoe = null; r.target = null; r.pushX = 0; r.slipT = 0;
+    r.hp = Math.max(0, r.hp - dmg);
+    // knocked into a car, a lamp post or a roadblock right after you hit him: that's a KO with a bonus
+    const smashed = env && r.kind === 'rival' && r.lastHit && r.lastHit.kind === 'hero' && this.t - r.lastHitT < 1.6;
+    if (smashed) r.hp = 0;
+    if (r.kind === 'hero') { this.shake = 8; sfx.play('crash'); rumble(r.device, 1, 300); if (why && !r.cpu) { this.banner = why; this.bannerT = 1; } }
+    else { sfx.play('hitHeavy'); if (r.hp <= 0) { sfx.play('bikecrash'); r.crashT = 2.2; } }
+    if (smashed) this.award(r.lastHit!, r, 'SMASHED!', 2500);
+  }
+  fireNitro(r: Rider) {
+    r.nitro -= 30; r.boostT = 1.5; sfx.play('dash'); sfx.play('rev'); rumble(r.device, 0.6, 250);
+    if (!r.cpu) { this.banner = 'NITRO!'; this.bannerT = 0.7; }
+  }
+  // a blow connects: damage, a shove that carries the bike sideways, hit-stop, a flash at the contact point
+  landHit(r: Rider, foe: Rider, dmg: number, side: number, heavy: boolean, label = '') {
+    foe.hp -= dmg; foe.flash = 0.15; foe.wob = heavy ? 0.9 : 0.6; foe.pushX += side * (heavy ? 1.7 : 1.0); foe.lastHit = r; foe.lastHitT = this.t;
+    if (r.kind === 'hero' || foe.kind === 'hero') { this.stopT = Math.max(this.stopT, heavy ? 0.09 : 0.055); this.shake = Math.max(this.shake, heavy ? 5 : 3); }
+    if (foe.sx > -900) this.impacts.push({ x: foe.sx - side * foe.unit * 0.12, y: foe.sy - foe.unit * 0.8, t: 0, big: heavy });
+    sfx.play(heavy ? 'hitHeavy' : 'hit');
+    if (label) this.float(foe, label, '#ffe14a');
+    if (r.kind === 'hero') {
+      r.cash += dmg * 10; r.nitro = Math.min(100, r.nitro + 6); rumble(r.device, heavy ? 0.7 : 0.5, 90);
+      if (r.weapon && --r.wuses <= 0) { this.banner = r.weapon.toUpperCase() + ' BROKE!'; this.bannerT = 1; r.weapon = null; }
+    }
+    if (foe.kind === 'hero') { foe.speed *= 0.93; rumble(foe.device, 0.6, 120); }
+    if (r.kind === 'rival' && r.tauntCool <= 0 && Math.random() < 0.4) this.say(r, pick(TAUNTS[r.name] || ['HA!']));
+    if (foe.hp <= 0) this.knockOut(r, foe, foe.boss ? 'VIPER IS DOWN!' : 'WIPEOUT!');
+  }
+  knockOut(r: Rider, foe: Rider, how: string) {
+    foe.hp = 0; this.crash(foe, 0); foe.speed *= 0.3;
+    if (r.kind === 'hero' && foe.kind === 'rival') this.award(r, foe, how, foe.boss ? 10000 : 1000);
+  }
+  award(r: Rider, foe: Rider, how: string, cash: number) {
+    r.kos++; r.cash += cash; r.nitro = Math.min(100, r.nitro + 30); this.float(foe, `${how} +$${cash}`, '#9dff7a');
+    if (foe.weapon && !r.weapon) { r.weapon = foe.weapon; r.wuses = 8; this.banner = 'GOT A ' + r.weapon.toUpperCase() + '!'; this.bannerT = 1.2; sfx.play('pickup'); }
+    if (foe.boss) { this.bossState = 'done'; this.banner = 'VIPER IS DOWN!'; this.bannerT = 2; sfx.play('cheer'); }
+    if (Math.random() < 0.6) this.say(r, pick(TAUNTS[r.name]));
+  }
+  // grabs: Brick drags a rival alongside and headbutts him; Kat leaps across and boots him off his bike
+  updateGrab(r: Rider, dt: number) {
+    const f = r.grabFoe, side = r.actSide;
+    if (!f || f.out || f.act === 'crash') { r.act = 'ride'; r.grabFoe = null; return; }
+    const at = (t: number) => r.actT - dt < t && r.actT >= t;
+    if (r.name === 'BRICK') {
+      const k = Math.min(1, dt * 12); f.z += (r.z - f.z) * k; f.x += (r.x + side * 0.3 - f.x) * k; f.speed = r.speed;
+      if (at(0.18)) this.landHit(r, f, 13, side, true, 'HEADBUTT!');
+      if (at(0.38) && f.act !== 'crash') this.landHit(r, f, 13, side, true);
+      if (r.actT >= 0.56) { if (f.act !== 'crash') { f.pushX = side * 2.6; f.wob = 0.9; } r.act = 'ride'; r.grabFoe = null; }
+    } else {
+      const k = Math.min(1, dt * 10); f.z += (r.z - f.z) * k; f.speed = r.speed;
+      if (at(0.26)) { this.landHit(r, f, f.boss ? 28 : 40, side, true, 'FLYING KICK!'); if (f.act !== 'crash') f.pushX = side * 3; }
+      if (r.actT >= 0.56) { r.act = 'ride'; r.grabFoe = null; }
+    }
   }
   combat() {
     for (const r of this.riders) {
-      if ((r.act !== 'punch' && r.act !== 'kick') || r.hitDone || r.actT < 0.1) continue;
-      r.hitDone = true;
-      const reach = r.act === 'kick' ? 0.55 : r.weapon ? 0.6 : 0.42;
-      const foe = this.riders.find((o) => o !== r && !o.out && o.act !== 'crash' && o.kind !== r.kind && Math.abs(o.z - r.z) < SEG * 0.9 && (o.x - r.x) * r.actSide > 0 && Math.abs(o.x - r.x) < reach);
+      if ((r.act !== 'punch' && r.act !== 'kick') || r.hitDone || r.actT < 0.06 || r.actT > 0.24 || r.out) continue;
+      // the swing is live for a few frames and the reach is generous, so a blow that looks like it lands does land
+      const reach = r.act === 'kick' ? 0.66 : r.weapon ? 0.72 : 0.56;
+      const ok = (o: Rider | null): o is Rider => !!o && o !== r && !o.out && o.act !== 'crash' && o.kind !== r.kind && Math.abs(o.z - r.z) < SEG * 1.5 && (o.x - r.x) * r.actSide > -0.05 && Math.abs(o.x - r.x) < reach;
+      const foe = ok(r.target) ? r.target : this.riders.filter(ok).sort((a, b) => Math.abs(a.x - r.x) - Math.abs(b.x - r.x))[0];
       if (!foe) continue;
-      const dmg = (r.act === 'kick' ? 12 : 8) + (r.weapon ? 6 : 0);
-      foe.hp -= dmg; foe.flash = 0.15; foe.wob = 0.7; foe.x += r.actSide * (r.act === 'kick' ? 0.28 : 0.15); foe.lastHit = r;
-      if (r.kind === 'rival' && r.tauntCool <= 0 && Math.random() < 0.4) this.say(r, pick(TAUNTS[r.name] || ['HA!']));
-      sfx.play(r.act === 'kick' ? 'hitHeavy' : 'hit');
-      if (r.kind === 'hero') { r.cash += dmg * 10; rumble(r.device, 0.5, 90); }
-      // steal the weapon on a kick
-      if (r.act === 'kick' && foe.weapon && r.kind === 'hero' && !r.weapon && Math.random() < 0.5) { r.weapon = foe.weapon; foe.weapon = null; this.banner = 'GOT A ' + r.weapon.toUpperCase() + '!'; this.bannerT = 1.2; sfx.play('pickup'); }
-      if (foe.hp <= 0) { this.crash(foe, 0); if (r.kind === 'hero') { r.kos++; r.cash += 1000; if (foe.sx > -900) { this.floats.push({ x: foe.sx, y: foe.sy - foe.unit * 1.4, text: 'WIPEOUT! +$1000', t: 0, c: '#9dff7a' }); } if (Math.random() < 0.6) this.say(r, pick(TAUNTS[r.name])); } foe.speed *= 0.3; }
-      else if (foe.kind === 'hero') { foe.speed *= 0.92; if (foe.hp <= 0) this.crash(foe, 0); if (foe.hp < 0) foe.hp = 0; }
-      if (foe.kind === 'hero' && foe.hp <= 0) { this.crash(foe, 0); foe.hp = 0; }
+      r.hitDone = true;
+      const dmg = Math.round(((r.act === 'kick' ? 12 : 8) + (r.weapon ? 6 : 0)) * (r.kind === 'rival' ? 0.75 : 1));
+      const steal = r.act === 'kick' && foe.weapon && r.kind === 'hero' && !r.weapon && foe.hp > dmg && Math.random() < 0.5;
+      this.landHit(r, foe, dmg, r.actSide, r.act === 'kick' || !!r.weapon);
+      if (steal && foe.weapon) { r.weapon = foe.weapon; r.wuses = 8; foe.weapon = null; this.banner = 'GOT A ' + r.weapon.toUpperCase() + '!'; this.bannerT = 1.2; sfx.play('pickup'); }
     }
   }
 
@@ -319,7 +494,10 @@ export class Ride {
   draw(g: CanvasRenderingContext2D) {
     const W = VW, H = VH;
     const ox = this.shake > 0 && S.shake ? rnd(-1, 1) * this.shake : 0;
-    g.save(); g.translate(ox, 0);
+    const meS = this.heroes.find((h) => !h.cpu) || this.heroes[0], spdS = this.state === 'race' ? meS.speed / MAXS : 0;
+    // a fine judder at top speed and under nitro
+    const oy = S.shake && (spdS > 0.9 || meS.boostT > 0) ? Math.sin(this.t * 61) * (meS.boostT > 0 ? 2.2 : 1) : 0;
+    g.save(); g.translate(ox, oy);
     // sky + skyline
     // sunset to night over the length of the race
     const night = clamp(this.camZ / this.len * 1.15, 0, 1), storm = this.seg(this.camZ + PLAYERZ).city === 1;
@@ -329,7 +507,8 @@ export class Ride {
     if (night > 0.25) { g.fillStyle = '#fff'; for (const [x, y, b] of this.stars) { g.globalAlpha = Math.min(1, (night - 0.25) * 2) * (0.4 + 0.6 * Math.abs(Math.sin(this.t * 2 + b * 9))) * (storm ? 0.2 : 1); g.fillRect(((x - this.skyOff * 300) % 2400 + 2400) % 2400 * W / 2400 * 1.4 - 40, y, 2, 2); } g.globalAlpha = 1; }
     const sk = ART.bg.skyline;
     const introLift = this.state === 'intro' ? Math.max(0, 1 - this.introT / 1.3) : 0;
-    const camH = CAMH + introLift * 5200;
+    const camH = CAMH * (1 - 0.12 * clamp(spdS, 0, 1)) + introLift * 5200; // camera drops lower as you go faster
+    const depth = DEPTH * this.fovK, pz = PLAYERZ * this.fovK;
     // far layer: Crane Tower and its crane, blinking light
     { const tx = ((W * 0.72 - this.skyOff * 2000 * 0.25) % (W * 2) + W * 2) % (W * 2) - W * 0.3, ty = H * 0.08 + introLift * 140;
       g.fillStyle = mix([60, 30, 70], [14, 10, 30]); g.fillRect(tx, ty, 70, H * 0.45); g.fillRect(tx + 30, ty - 60, 6, 60); g.fillRect(tx - 60, ty - 60, 170, 6);
@@ -345,8 +524,8 @@ export class Ride {
     for (let x = -noff - nw; x < W + nw; x += nw) g.drawImage(nl, Math.floor(x), H * 0.33 + introLift * 140);
     if (storm) { g.fillStyle = 'rgba(20,20,40,0.35)'; g.fillRect(-20, 0, W + 40, H * 0.55); }
     const base = this.seg(this.camZ), basePct = (this.camZ % SEG) / SEG;
-    const playerSeg = this.seg(this.camZ + PLAYERZ);
-    const camY = camH + ease(playerSeg.y, playerSeg.y2, ((this.camZ + PLAYERZ) % SEG) / SEG);
+    const playerSeg = this.seg(this.camZ + pz);
+    const camY = camH + ease(playerSeg.y, playerSeg.y2, ((this.camZ + pz) % SEG) / SEG);
     let x = 0, dx = -(base.curve * basePct); let maxy = H;
     const proj: { sx1: number; sy1: number; w1: number; sx2: number; sy2: number; w2: number; sc1: number; sc2: number; clip: number; seg: Seg; looped: number }[] = [];
     const n = this.segs.length;
@@ -356,7 +535,7 @@ export class Ride {
       const cx1 = -this.camX - x, cx2 = -this.camX - x - dx;
       x += dx; dx += s.curve;
       if (z1 <= 1) { continue; }
-      const sc1 = DEPTH / z1, sc2 = DEPTH / z2;
+      const sc1 = depth / z1, sc2 = depth / z2;
       const sx1 = W / 2 + sc1 * cx1 * W / 2, sy1 = H / 2 - sc1 * (s.y - camY) * H / 2, w1 = sc1 * ROADW * W / 2;
       const sx2 = W / 2 + sc2 * cx2 * W / 2, sy2 = H / 2 - sc2 * (s.y2 - camY) * H / 2, w2 = sc2 * ROADW * W / 2;
       proj.push({ sx1, sy1, w1, sx2, sy2, w2, sc1, sc2, clip: maxy, seg: s, looped });
@@ -371,6 +550,9 @@ export class Ride {
       this.drawScenery(g, p, night);
       for (const sp of s.sprites) this.drawSprite(g, 'road', sp.f, p.sx1 + p.sc1 * sp.x * ROADW * W / 2, p.sy1, p.sc1, sp.k === 'bldg' ? 2600 : sp.k === 'board' ? 1500 : sp.k === 'lamp' ? 700 : sp.k === 'sign' ? 900 : sp.k === 'rail' ? 650 : 320, p.clip, sp.s < 0);
       for (const c of carsAt.get(s.i) || []) { const pc = (c.z % SEG) / SEG; const sc = p.sc1 + (p.sc2 - p.sc1) * pc; const sx = p.sx1 + (p.sx2 - p.sx1) * pc + sc * c.x * ROADW * W / 2; const sy = p.sy1 + (p.sy2 - p.sy1) * pc; this.drawSprite(g, 'traffic', ({ taxi: 0, sedan: 1, truck: 2, bus: 3 } as any)[c.k], sx, sy, sc, c.w, p.clip, false); }
+      for (const f of this.fires) if (this.seg(f.z).i === s.i) this.drawFire(g, p.sx1 + p.sc1 * f.x * ROADW * W / 2, p.sy1, p.sc1, Math.min(1, f.t * 2));
+      for (const b of this.bottles) if (this.seg(b.z).i === s.i) { const q = b.t / b.dur, h = Math.sin(q * Math.PI) * 700 + 260 * (1 - q), bx = p.sx1 + p.sc1 * b.x * ROADW * W / 2, by = p.sy1 - h * p.sc1 * W / 2, bs = Math.max(2, 60 * p.sc1 * W / 2);
+        g.save(); g.translate(bx, by); g.rotate(b.t * 14); g.fillStyle = '#6a8a3a'; g.fillRect(-bs * 0.3, -bs * 0.6, bs * 0.6, bs * 1.2); g.fillStyle = '#ff9a2a'; g.beginPath(); g.arc(0, -bs * 0.8, bs * 0.35, 0, 7); g.fill(); g.restore(); }
       for (const r of this.riders) {
         if (this.seg(r.z).i !== s.i || r.out && r.speed <= 0 && r.z < this.camZ || r.alley > 0) continue;
         const pc = (r.z % SEG) / SEG; const sc = p.sc1 + (p.sc2 - p.sc1) * pc;
@@ -434,7 +616,7 @@ export class Ride {
     // overhead banner gantry
     if (s.arch) {
       const top = p.sy1 - h1(1550), bot = p.sy1 - h1(1250); g.fillStyle = '#3a3048'; g.fillRect(X(-1.25) - h1(40), top, h1(80), p.sy1 - top); g.fillRect(X(1.25) - h1(40), top, h1(80), p.sy1 - top);
-      g.fillStyle = s.arch === 'FINISH' ? '#e8343c' : '#1a0d2a'; g.fillRect(X(-1.25), top, X(1.25) - X(-1.25), bot - top);
+      g.fillStyle = s.arch === 'FINISH' ? '#e8343c' : s.checkpoint ? '#1a6a3a' : s.arch.startsWith('WRONG') ? '#a01a1a' : '#1a0d2a'; g.fillRect(X(-1.25), top, X(1.25) - X(-1.25), bot - top);
       g.strokeStyle = '#ffe14a'; g.lineWidth = Math.max(1, h1(16)); g.strokeRect(X(-1.25), top, X(1.25) - X(-1.25), bot - top);
       const fs = Math.max(5, (bot - top) * 0.5); g.font = `${fs}px "Press Start 2P", monospace`; g.textAlign = 'center'; g.fillStyle = '#ffe14a'; g.fillText(s.arch, p.sx1, bot - (bot - top) * 0.28);
     }
@@ -468,6 +650,13 @@ export class Ride {
         if (this.trainT > 0) { g.fillStyle = '#fff'; g.fillRect(Math.min(px, X(side * 0.15)), p.sy1 - h1(300), Math.abs(px - X(side * 0.15)), h1(30)); g.fillStyle = '#e8343c'; for (let k = 0; k < 4; k++) g.fillRect(Math.min(px, X(side * 0.15)) + k * Math.abs(px - X(side * 0.15)) / 4, p.sy1 - h1(300), Math.abs(px - X(side * 0.15)) / 8, h1(30)); } }
       if (this.trainT > 0) { const th = h1(1100), off = ((3.6 - this.trainT) * h1(9000)) % h1(1600); g.fillStyle = '#3a4a5a'; g.fillRect(-20, p.sy1 - th, W + 40, th * 0.9); g.fillStyle = '#c86a2a'; for (let k = -1; k < 20; k++) { const cx = k * h1(1600) - off; g.fillRect(cx + h1(40), p.sy1 - th * 0.95, h1(1520), th * 0.72); } g.fillStyle = '#111'; g.fillRect(-20, p.sy1 - th * 0.16, W + 40, th * 0.16); }
     }
+    // launch ramp: a yellow and black wedge in one lane
+    if (s.ramp !== undefined) { const rx = X(s.ramp), rw = p.w1 * 0.3, rh = h1(150); g.fillStyle = '#2a2236'; g.beginPath(); g.moveTo(rx - rw / 2, p.sy1); g.lineTo(rx + rw / 2, p.sy1); g.lineTo(rx + rw * 0.42, p.sy1 - rh); g.lineTo(rx - rw * 0.42, p.sy1 - rh); g.closePath(); g.fill();
+      g.fillStyle = '#ffe14a'; for (let k = 0; k < 5; k++) if (k % 2 === 0) g.fillRect(rx - rw * 0.42 + k * rw * 0.168, p.sy1 - rh, rw * 0.168, rh * 0.35); g.fillStyle = '#ff7a20'; g.fillRect(rx - rw * 0.42, p.sy1 - rh - h1(8), rw * 0.84, h1(10)); }
+    // police block: spike strips in two lanes, squad cars on the kerbs with lights going
+    if (s.spikes) for (const l of s.spikes) { const lx = X(l), lw = p.w1 * 0.3, sh = h1(26); g.fillStyle = '#2a2a30'; g.fillRect(lx - lw / 2, p.sy1 - sh * 0.5, lw, sh * 0.5); g.fillStyle = '#d8d8e8'; const n = 10; for (let k = 0; k < n; k++) { const tx = lx - lw / 2 + (k + 0.5) * lw / n; g.beginPath(); g.moveTo(tx - lw / n * 0.4, p.sy1 - sh * 0.5); g.lineTo(tx, p.sy1 - sh * 1.4); g.lineTo(tx + lw / n * 0.4, p.sy1 - sh * 0.5); g.fill(); } }
+    if (s.police && s.spikes) for (const side of [-1, 1]) { const cx = X(side * 1.35), cw = h1(520), ch = h1(260); g.fillStyle = '#e8e8f0'; g.fillRect(cx - cw / 2, p.sy1 - ch, cw, ch * 0.75); g.fillStyle = '#1a1a2a'; g.fillRect(cx - cw / 2, p.sy1 - ch * 0.62, cw, ch * 0.22); g.fillRect(cx - cw * 0.4, p.sy1 - ch * 0.25, cw * 0.18, ch * 0.25); g.fillRect(cx + cw * 0.22, p.sy1 - ch * 0.25, cw * 0.18, ch * 0.25);
+      g.fillStyle = flash ? '#3a8aff' : '#ff3a3a'; g.fillRect(cx - cw * 0.2, p.sy1 - ch * 1.12, cw * 0.18, ch * 0.14); g.fillStyle = flash ? '#ff3a3a' : '#3a8aff'; g.fillRect(cx + cw * 0.02, p.sy1 - ch * 1.12, cw * 0.18, ch * 0.14); }
     // the alley shortcut: arrow signs, then a dark gap between the buildings on the right
     if (s.scArrow) { const sx = X(1.55), sw = h1(420), sh = h1(160); g.fillStyle = '#ffe14a'; g.fillRect(sx - sw / 2, p.sy1 - h1(520), sw, sh); g.fillStyle = '#1a0d2a'; g.font = `${Math.max(4, sh * 0.32)}px "Press Start 2P", monospace`; g.textAlign = 'center'; g.fillText('SHORTCUT >', sx, p.sy1 - h1(520) + sh * 0.65); g.fillStyle = '#555'; g.fillRect(sx - h1(12), p.sy1 - h1(360), h1(24), h1(360)); }
     if (s.shortcut) { const sx = X(1.6), sw = h1(700), sh = h1(1300); g.fillStyle = '#0a0612'; g.fillRect(sx - sw / 2, p.sy1 - sh, sw, sh); g.fillStyle = '#ff4a8a'; g.fillRect(sx - sw / 2, p.sy1 - sh, sw, h1(40)); }
@@ -478,6 +667,17 @@ export class Ride {
     // speed lines when flat out or tucked
     if (this.state === 'race' && (spd > 0.85 || me.tuckT > 0.6)) { g.save(); g.strokeStyle = 'rgba(255,255,255,0.35)'; g.lineWidth = 2; const n = me.tuckT > 0.6 ? 22 : 12;
       for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2 + i * 1.7, ph = ((this.t * 3 + i * 0.37) % 1); const r0 = 260 + ph * 300, r1 = r0 + 80 + ph * 120; g.globalAlpha = 0.5 * (1 - ph); g.beginPath(); g.moveTo(W / 2 + Math.cos(a) * r0, H * 0.45 + Math.sin(a) * r0 * 0.6); g.lineTo(W / 2 + Math.cos(a) * r1, H * 0.45 + Math.sin(a) * r1 * 0.6); g.stroke(); } g.restore(); }
+    // nitro: orange streaks and a hot vignette
+    if (me.boostT > 0) { g.save(); g.globalCompositeOperation = 'lighter'; g.strokeStyle = 'rgba(255,150,50,0.6)'; g.lineWidth = 3; for (let i = 0; i < 26; i++) { const a = (i / 26) * Math.PI * 2 + i * 0.9, ph = ((this.t * 5 + i * 0.29) % 1); const r0 = 180 + ph * 360, r1 = r0 + 120 + ph * 160; g.globalAlpha = 0.6 * (1 - ph); g.beginPath(); g.moveTo(W / 2 + Math.cos(a) * r0, H * 0.45 + Math.sin(a) * r0 * 0.6); g.lineTo(W / 2 + Math.cos(a) * r1, H * 0.45 + Math.sin(a) * r1 * 0.6); g.stroke(); }
+      g.globalAlpha = 1; const vg = g.createRadialGradient(W / 2, H / 2, H * 0.35, W / 2, H / 2, W * 0.65); vg.addColorStop(0, 'rgba(255,90,20,0)'); vg.addColorStop(1, 'rgba(255,90,20,0.28)'); g.fillStyle = vg; g.fillRect(0, 0, W, H); g.restore(); }
+    // slipstream: wind lines wrapping round your bike
+    if (me.slipT > 0.5 && me.sx > -900 && me.act === 'ride') { g.save(); g.strokeStyle = 'rgba(220,240,255,0.55)'; g.lineWidth = 2; for (let i = 0; i < 8; i++) { const side = i % 2 ? 1 : -1, ph = (this.t * 4 + i * 0.23) % 1, x = me.sx + side * me.unit * (0.35 + 0.1 * (i % 3)), y = me.sy - me.unit * (1.3 - ph * 1.2); g.globalAlpha = 0.7 * (1 - ph); g.beginPath(); g.moveTo(x, y); g.lineTo(x + side * me.unit * 0.06, y + me.unit * 0.35); g.stroke(); }
+      g.globalAlpha = 1; g.font = '9px "Press Start 2P", monospace'; g.textAlign = 'center'; g.fillStyle = '#bfe8ff'; g.fillText('SLIPSTREAM', me.sx, me.sy - me.unit * 1.55); g.restore(); }
+    // impact bursts where blows land
+    for (const f of this.impacts) { const q = f.t / 0.28, rr = (f.big ? 46 : 32) * (0.5 + q); g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = 1 - q; g.strokeStyle = '#fff6c0'; g.lineWidth = f.big ? 4 : 3; g.beginPath(); for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4 + f.x; g.moveTo(f.x + Math.cos(a) * rr * 0.3, f.y + Math.sin(a) * rr * 0.3); g.lineTo(f.x + Math.cos(a) * rr, f.y + Math.sin(a) * rr); } g.stroke(); g.fillStyle = '#ffffff'; g.beginPath(); g.arc(f.x, f.y, rr * 0.28 * (1 - q), 0, 7); g.fill(); g.restore(); }
+    // the rival you'd hit right now gets a marker over his head
+    if (this.state === 'race' && me.act === 'ride' && !me.cpu) { const tg = this.riders.filter((o) => o.kind === 'rival' && !o.out && o.act !== 'crash' && Math.abs(o.z - me.z) < SEG * 2.4 && Math.abs(o.x - me.x) < 0.75 && o.sx > -900).sort((a, b) => Math.abs(a.z - me.z) - Math.abs(b.z - me.z))[0];
+      if (tg) { const y = tg.sy - tg.unit * (tg.boss ? 2.2 : 1.75) - Math.abs(Math.sin(this.t * 8)) * 5; g.fillStyle = '#ffe14a'; g.strokeStyle = '#1a0d2a'; g.lineWidth = 2; g.beginPath(); g.moveTo(tg.sx - 9, y - 12); g.lineTo(tg.sx + 9, y - 12); g.lineTo(tg.sx, y); g.closePath(); g.fill(); g.stroke(); } }
     // rain on the bridge
     if (storm) { g.strokeStyle = 'rgba(180,200,255,0.45)'; g.lineWidth = 1.5; g.beginPath(); for (const d of this.rain) { d.y += 22 + spd * 10; d.x -= 6 + spd * 4; if (d.y > H) { d.y = -20; d.x = Math.random() * (W + 200); } g.moveTo(d.x, d.y); g.lineTo(d.x - 6, d.y + 22); } g.stroke(); }
     // a rival right behind you: warning chevron on that side
@@ -519,13 +719,34 @@ export class Ride {
     if (sy > clip) { g.save(); g.beginPath(); g.rect(0, 0, VW, clip); g.clip(); drawFrame(g, a, f, sx, sy, flip, k); g.restore(); }
     else drawFrame(g, a, f, sx, sy, flip, k);
   }
+  // the bike on its own: the lower part of the frame, so the rider isn't on it
+  drawBike(g: CanvasRenderingContext2D, a: Atlas, f: number, x: number, y: number, k: number, rot: number) {
+    const fr = a.frames[f]; if (!fr) return; const h = fr[3] * k, w = fr[2] * k;
+    g.save(); g.translate(x, y); if (rot) g.rotate(rot); g.beginPath(); g.rect(-w, -h * 0.42, w * 2, h * 0.5); g.clip(); drawFrameX(g, a, f, 0, 0, false, k, k, 0); g.restore();
+  }
+  drawFire(g: CanvasRenderingContext2D, x: number, y: number, sc: number, alpha: number) {
+    const s = sc * VW / 2, w = 380 * s, h = 300 * s; if (w < 1) return;
+    g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = alpha;
+    for (let k = 0; k < 3; k++) { const fl = Math.sin(this.t * 13 + k * 2 + x * 0.05) * 0.2 + 1; g.fillStyle = ['rgba(255,80,20,0.7)', 'rgba(255,170,40,0.6)', 'rgba(255,240,160,0.5)'][k]; g.beginPath(); g.ellipse(x, y - h * 0.45 * fl * (1 - k * 0.2), w * (0.5 - k * 0.12), h * 0.5 * fl * (1 - k * 0.2), 0, 0, 7); g.fill(); }
+    g.restore();
+  }
+  // Kat's flying kick: she springs off her bike, boots the rival, and lands back in the saddle
+  drawKatLeap(g: CanvasRenderingContext2D, r: Rider, a: Atlas, f: number, sx: number, sy: number, k: number, unit: number, sc: number) {
+    this.drawBike(g, a, BF.straight, sx, sy, k, 0);
+    const heroA = ART.atlas.kat, foe = r.grabFoe; if (!heroA || !foe) return;
+    const q = r.actT / 0.52, out = q < 0.5 ? q * 2 : (1 - q) * 2;
+    const tx = foe.sx > -900 ? foe.sx - r.actSide * foe.unit * 0.2 : sx + r.actSide * unit * 0.8, ty = foe.sx > -900 ? foe.sy : sy;
+    const hk = (RIDERW * 1.1 * sc * VW / 2) / heroA.frames[0][3];
+    const x = sx + (tx - sx) * out, y = sy + (ty - sy) * out - Math.sin(out * Math.PI / 2) * unit * 0.45 - unit * 0.5;
+    drawFrameX(g, heroA, r.actT > 0.18 && r.actT < 0.36 ? HX2.wall : HX2.air, x, y, r.actSide < 0, hk, hk, 0);
+  }
   drawRider(g: CanvasRenderingContext2D, r: Rider, sx: number, sy: number, sc: number, clip: number) {
     let f: number, flip = false;
     if (r.kind === 'hero') {
       f = BF.straight;
       const steer = r.cpu ? 0 : r.pad.x;
       if (r.act === 'crash') f = BF.crash;
-      else if (r.act === 'punch') f = r.actSide < 0 ? BF.punchL : BF.punchR;
+      else if (r.act === 'punch' || (r.act === 'grab' && r.name === 'BRICK')) f = r.actSide < 0 ? BF.punchL : BF.punchR;
       else if (r.act === 'kick') f = r.actSide < 0 ? BF.kickL : BF.kickR;
       else if (steer < -0.3) f = BF.leanL; else if (steer > 0.3) f = BF.leanR;
     } else {
@@ -535,8 +756,9 @@ export class Ride {
     if (r.kind === 'hero' && r.celebrate > 0 && r.act === 'ride') f = Math.floor(this.t * 5) % 2 ? BF.punchL : BF.punchR;
     if (r.flash > 0 && r.kind === 'hero' && Math.floor(this.t * 16) % 2) return;
     const a = ART.atlas[r.atlas]; if (!a) return;
-    const k = (RIDERW * 1.9 * sc * VW / 2) / a.frames[0][3];
-    const unit = RIDERW * sc * VW / 2, spd = r.speed / MAXS;
+    const big = r.boss ? 1.35 : 1; // VIPER is a size bigger than his gang
+    const k = (RIDERW * 1.9 * sc * VW / 2) / a.frames[0][3] * big;
+    const unit = RIDERW * sc * VW / 2 * big, spd = r.speed / MAXS;
     const gy = sy; sy = sy - r.air * sc * VH / 2; // lifted off the ground on jumps
     const sh = 1 / (1 + r.air / 300);
     g.fillStyle = `rgba(0,0,0,${0.35 * sh})`; g.beginPath(); g.ellipse(sx, gy, RIDERW * 0.36 * sc * VW / 2 * sh, RIDERW * 0.07 * sc * VW / 2 * sh, 0, 0, Math.PI * 2); g.fill();
@@ -546,8 +768,11 @@ export class Ride {
       // wipe-out: the bike cartwheels off the road, then lies there smoking
       const ct = r.out ? 2.2 : 2.2 - r.crashT, side = r.crashSide, p = Math.min(1, ct / 1.1);
       if (ct < 1.4 && Math.random() < 0.9) spark(3, -side);
-      const bx = sx + side * unit * (p * 0.9), by = sy - Math.sin(p * Math.PI) * unit * 0.5;
-      const rot = side * (p < 1 ? p * 7.5 : Math.PI / 2 + Math.sin(ct * 3) * 0.02);
+      const slide = r.crashKind === 'slide', e = 1 - (1 - p) * (1 - p);
+      // cartwheel: the bike flips end over end off the road; slide: it goes down flat and spins along the tarmac in a shower of sparks
+      const bx = sx + side * unit * (slide ? e * 1.2 : p * 0.9), by = sy - (slide ? 0 : Math.sin(p * Math.PI) * unit * 0.5);
+      const rot = slide ? side * (Math.PI / 2) + Math.sin(ct * 22) * 0.25 * (1 - p) : side * (p < 1 ? p * 7.5 : Math.PI / 2 + Math.sin(ct * 3) * 0.02);
+      if (slide && p < 1) spark(2, -side);
       drawFrameX(g, a, f, bx, by, flip, k, k, rot, 1, a.frames[f][3] * k * 0.45);
       if (ct > 1.1 && Math.random() < 0.15) this.smoke.push({ x: bx + rnd(-0.1, 0.1) * unit, y: by - unit * 0.2, vx: rnd(-20, 20), vy: -rnd(30, 70), t: 0, life: 0.9, r: unit * 0.07 });
       // cartoon stars over the wreck
@@ -555,19 +780,49 @@ export class Ride {
       return;
     }
     if (r.act === 'crash') {
-      const ct = (r.kind === 'hero' ? 2.1 : 1.4) - r.crashT; const side = r.crashSide;
+      const side = r.crashSide;
       const heroA = r.kind === 'hero' ? ART.atlas[r.atlas === 'bike_kat' ? 'kat' : 'brick'] : null;
-      if (ct < 0.9 && Math.random() < 0.8) spark(2, -side);
-      if (!heroA || heroA.frames.length < HX.count || ct < 0.3) { drawFrameX(g, a, f, sx + side * ct * unit * 0.3, sy, flip, k, k, side * Math.min(ct, 0.3) * 0.5); return; }
-      // the bike lies where it fell; the rider tumbles up the road, gets up and runs back
-      const bikeX = sx + side * 0.09 * unit, fh = a.frames[f][3] * k;
-      g.save(); g.beginPath(); g.rect(0, sy - fh * 0.42, VW, fh); g.clip(); drawFrameX(g, a, f, bikeX, sy, flip, k, k, side * 0.15); g.restore();
-      const hk = (RIDERW * 1.1 * sc * VW / 2) / heroA.frames[0][3];
-      const far = 1.25 * unit;
-      if (ct < 1.0) { const p = (ct - 0.3) / 0.7; drawFrameX(g, heroA, p < 0.75 ? HX.tumble : HX.bounce, sx + side * far * Math.min(1, p * 1.1), sy - Math.sin(Math.min(1, p) * Math.PI) * unit * 0.7 - unit * 0.15 * (1 - p), side < 0, hk, hk, p < 0.75 ? side * p * 9 : 0, 1, heroA.frames[HX.tumble][3] * hk * 0.4); }
-      else if (ct < 1.35) drawFrameX(g, heroA, ct < 1.18 ? HX.knee : HX.rise, sx + side * far, sy, side > 0, hk, hk, 0);
-      else if (ct < 1.85) { const p = (ct - 1.35) / 0.5; drawFrameX(g, heroA, HX.walk[Math.floor(ct * 16) % 8], sx + side * far * (1 - p * 0.85), sy - Math.abs(Math.sin(ct * 16)) * unit * 0.03, side > 0, hk, hk, -side * 0.12); }
-      else drawFrameX(g, heroA, HX.crouch, sx + side * far * 0.15 * (1 - (ct - 1.85) / 0.25), sy - unit * 0.25 * Math.sin((ct - 1.85) / 0.25 * Math.PI), side > 0, hk, hk, 0);
+      if (!heroA || heroA.frames.length < HX.count) { const ct = 1.4 - r.crashT; if (ct < 0.9 && Math.random() < 0.8) spark(2, -side); drawFrameX(g, a, f, sx, sy, flip, k, k, side * Math.min(ct, 0.3) * 1.2 * (1 - Math.max(0, ct - 1) / 0.4)); return; }
+      // three ways to come off: a sideways tumble, a high-side over the bars, a low slide along the tarmac
+      const ct = 2.45 - r.crashT, kind = r.crashKind;
+      const hk = (RIDERW * 1.1 * sc * VW / 2) / heroA.frames[0][3], fhH = heroA.frames[HX.tumble][3] * hk;
+      const lie = side * 1.3, far = (kind === 'highside' ? 1.5 : kind === 'slide' ? 0.95 : 1.2) * unit;
+      // the bike goes down, lies there, then gets hauled upright for the remount
+      let bRot = lie;
+      if (ct < 0.2) bRot = lie * (ct / 0.2);
+      else if (ct > 1.85 && ct < 2.1) bRot = lie * (1 - ease(0, 1, (ct - 1.85) / 0.25));
+      else if (ct >= 2.1) bRot = 0;
+      if (ct < 0.18) drawFrameX(g, a, f, sx, sy, flip, k, k, bRot);
+      else this.drawBike(g, a, BF.straight, sx, sy, k, bRot);
+      if (((kind === 'slide' && ct < 1.0) || ct < 0.45) && Math.random() < 0.8) spark(2, -side);
+      if (ct < 0.18) return;
+      const face = side > 0;
+      if (ct < 1.2) {
+        if (kind === 'highside') {
+          // thrown high over the bars, two full turns in the air, then a thump
+          const p = Math.min(1, (ct - 0.18) / 0.87);
+          if (ct < 1.05) drawFrameX(g, heroA, HX.tumble, sx + side * far * p, sy - Math.sin(p * Math.PI) * unit * 1.5 - unit * 0.3 * p, side < 0, hk, hk, side * p * 12.6, 1, fhH * 0.4);
+          else drawFrameX(g, heroA, HX.bounce, sx + side * far, sy - unit * 0.3 - Math.sin((ct - 1.05) / 0.15 * Math.PI) * unit * 0.12, side < 0, hk, hk, 0);
+        } else if (kind === 'slide') {
+          // flat on the back, skidding along beside the bike in a shower of sparks
+          const p = Math.min(1, (ct - 0.18) / 0.9), e = 1 - (1 - p) * (1 - p);
+          drawFrameX(g, heroA, HX.bounce, sx + side * far * e, sy, side < 0, hk, hk, side * 0.08 * Math.sin(ct * 30) * (1 - p));
+          if (p < 1 && Math.random() < 0.7) this.sparks.push({ x: sx + side * far * e, y: sy - unit * 0.05, vx: -side * rnd(80, 260), vy: -rnd(60, 200), t: 0, life: rnd(0.15, 0.35) });
+        } else {
+          const p = Math.min(1, (ct - 0.18) / 0.8);
+          if (ct < 0.98) drawFrameX(g, heroA, p < 0.75 ? HX.tumble : HX.bounce, sx + side * far * Math.min(1, p * 1.1), sy - Math.sin(Math.min(1, p) * Math.PI) * unit * 0.7 - unit * 0.15 * (1 - p), side < 0, hk, hk, p < 0.75 ? side * p * 9 : 0, 1, fhH * 0.4);
+          else drawFrameX(g, heroA, HX.bounce, sx + side * far, sy, side < 0, hk, hk, 0);
+        }
+        return;
+      }
+      const back = kind === 'highside' ? sy - unit * 0.3 : sy;
+      if (ct < 1.45) { drawFrameX(g, heroA, ct < 1.32 ? HX.knee : HX.rise, sx + side * far, back, face, hk, hk, 0); return; }
+      // run back to the bike, haul it upright, vault into the saddle
+      const near = side * unit * 0.42;
+      if (ct < 1.85) { const p = (ct - 1.45) / 0.4; drawFrameX(g, heroA, HX.walk[Math.floor(ct * 18) % 8], sx + side * far + (near - side * far) * p, back + (sy - back) * p - Math.abs(Math.sin(ct * 18)) * unit * 0.03, face, hk, hk, -side * 0.12); return; }
+      if (ct < 2.1) { drawFrameX(g, heroA, HX.lift, sx + near, sy, face, hk, hk, 0); return; }
+      const p = (ct - 2.1) / 0.35;
+      drawFrameX(g, heroA, HX2.air, sx + near * (1 - p), sy - Math.sin(p * Math.PI) * unit * 0.45 - unit * 0.2 * p, face, hk, hk, -side * 0.3 * (1 - p));
       return;
     }
     // engine shake, lean blend, sparks on hard leans
@@ -578,7 +833,14 @@ export class Ride {
     if (r.tuckT > 0.6) { kx = k * 1.05; ky = k * 0.9; } // tucked low for top speed
     if (r.wheelie > 0) { const w = Math.min(1, r.wheelie * 2.5); ky = k * (1 + 0.1 * w); lift = unit * 0.08 * w; rot += Math.sin(this.t * 20) * 0.03 * w; }
     if (r.celebrate > 0) lift += Math.abs(Math.sin(this.t * 10)) * unit * 0.06;
+    if (r.act === 'grab' && r.name === 'KAT' && r.grabFoe && r.actT < 0.52) { this.drawKatLeap(g, r, a, f, sx, sy + shakeY, k, unit, sc); return; }
+    // nitro flames out of the exhaust
+    if (r.boostT > 0) { g.save(); g.globalCompositeOperation = 'lighter'; for (const ex of [-1, 1]) { const fx = sx + ex * unit * 0.13, fy = sy + shakeY - unit * 0.2, fl = unit * (0.22 + Math.random() * 0.12); for (let q = 0; q < 3; q++) { g.fillStyle = ['rgba(255,80,20,0.7)', 'rgba(255,170,40,0.7)', 'rgba(255,250,200,0.8)'][q]; g.beginPath(); g.ellipse(fx, fy + fl * 0.5 * (1 - q * 0.25), unit * 0.05 * (1 - q * 0.25), fl * (1 - q * 0.28), 0, 0, 7); g.fill(); } } g.restore(); }
+    if (r.boss) { g.save(); g.globalCompositeOperation = 'lighter'; const gr = g.createRadialGradient(sx, sy - unit * 0.7, 0, sx, sy - unit * 0.7, unit * 0.9); gr.addColorStop(0, 'rgba(255,40,60,0.28)'); gr.addColorStop(1, 'rgba(255,40,60,0)'); g.fillStyle = gr; g.fillRect(sx - unit, sy - unit * 1.6, unit * 2, unit * 1.8); g.restore(); }
+    // Brick's headbutt: a quick forward snap on each blow
+    if (r.act === 'grab' && r.name === 'BRICK') { const q = r.actT; rot += r.actSide * (q < 0.18 || (q > 0.26 && q < 0.38) ? -0.06 : 0.14) ; }
     drawFrameX(g, a, f, sx, sy + shakeY - lift, flip, kx, ky, rot);
+    if (r.boss && r.unit > 18) { g.font = '9px "Press Start 2P", monospace'; g.textAlign = 'center'; g.lineWidth = 3; g.strokeStyle = '#1a0d2a'; g.strokeText('VIPER', sx, sy - unit * 1.75); g.fillStyle = '#ff4a5a'; g.fillText('VIPER', sx, sy - unit * 1.75); }
     // weapon / fist swoosh arc on swings
     if ((r.act === 'punch' || r.act === 'kick') && r.actT < 0.24) {
       const q = r.actT / 0.24, side = r.actSide, cx = sx + side * unit * 0.12, cy = sy - unit * (r.act === 'kick' ? 0.45 : 0.8);
@@ -614,7 +876,14 @@ export class Ride {
     const me = this.heroes.find((h) => !h.cpu) || this.heroes[0];
     // speedo + place
     const mph = Math.round(me.speed / BASE * 150);
-    g.fillStyle = 'rgba(10,4,25,0.7)'; g.fillRect(16, VH - 66, 170, 52); text(String(mph), 120, VH - 26, 22, '#ffe14a', 'right'); text('MPH', 170, VH - 26, 9, '#fff', 'right');
+    g.fillStyle = 'rgba(10,4,25,0.7)'; g.fillRect(16, VH - 66, 170, 52); text(String(mph), 120, VH - 26, 22, me.boostT > 0 ? '#ff9a3a' : '#ffe14a', 'right'); text('MPH', 170, VH - 26, 9, '#fff', 'right');
+    // nitro gauge: each blast uses 30
+    { const nx = 16, ny = VH - 88; g.fillStyle = '#1a0d2a'; g.fillRect(nx, ny, 170, 16); g.fillStyle = '#3a2a4a'; g.fillRect(nx + 3, ny + 3, 164, 10); g.fillStyle = me.boostT > 0 ? (Math.floor(this.t * 20) % 2 ? '#fff' : '#ff9a3a') : '#ff6a1a'; g.fillRect(nx + 3, ny + 3, 164 * me.nitro / 100, 10);
+      g.fillStyle = '#1a0d2a'; for (const q of [0.3, 0.6, 0.9]) g.fillRect(nx + 3 + 164 * q, ny + 3, 2, 10); text('NITRO', nx + 4, ny - 4, 8, '#fff', 'left'); if (me.nitro >= 30 && me.boostT <= 0 && Math.floor(this.t * 3) % 2) text(touch.active ? 'DASH!' : 'DASH = NITRO', nx + 166, ny - 4, 7, '#ff9a3a', 'right'); }
+    // the clock
+    if (this.state === 'race' || this.state === 'done') { const tl = Math.ceil(this.timeLeft), low = tl <= 10 && this.state === 'race'; text('TIME', VW / 2, 22, 8, '#fff'); text(String(tl), VW / 2, 50, 24, low ? (Math.floor(this.t * 4) % 2 ? '#ff3a3a' : '#fff') : '#ffe14a'); }
+    // the gang boss's health
+    if (this.bossState === 'on' && this.boss) { const b = this.boss, bw = 300, bx0 = VW / 2 - bw / 2, by0 = 112; text('VIPER  ·  CHROME JACKALS', VW / 2, by0 - 6, 9, '#ff6a7a'); g.fillStyle = '#1a0d2a'; g.fillRect(bx0 - 3, by0 - 1, bw + 6, 14); g.fillStyle = '#5a1020'; g.fillRect(bx0, by0 + 2, bw, 8); g.fillStyle = '#ff3a4a'; g.fillRect(bx0, by0 + 2, bw * Math.max(0, b.hp) / b.maxHp, 8); }
     g.fillStyle = 'rgba(10,4,25,0.7)'; g.fillRect(VW - 186, VH - 66, 170, 52); text(`${me.place}/${this.riders.length}`, VW - 100, VH - 26, 22, '#ffe14a'); text('POS', VW - 160, VH - 46, 8, '#fff');
     // progress bar
     const fz = this.segs.findIndex((s) => s.finish) * SEG; const bx = VW / 2 - 220, by = VH - 34;
@@ -622,12 +891,12 @@ export class Ride {
     for (const r of this.riders) { const p = clamp(r.z / fz, 0, 1); g.fillStyle = r.kind === 'hero' ? (r.atlas === 'bike_kat' ? '#ff3a4a' : '#9db64a') : '#d8d0e8'; g.fillRect(bx + p * 440 - 3, by - (r.kind === 'hero' ? 7 : 3), 6, r.kind === 'hero' ? 14 : 8); }
     text('RIVERTOWN', bx + 440, by - 8, 7, '#fff', 'right'); text(`${Math.max(0, (fz - me.z) / fz * 4.6).toFixed(1)} MI`, VW / 2, VH - 44, 9, '#fff');
     if (this.state === 'intro') { g.fillStyle = 'rgba(10,4,25,0.55)'; g.fillRect(0, VH / 2 - 70, VW, 110); text('THE RIDE', VW / 2, VH / 2 - 26, 30, '#ff7a20'); text('SOUTHSIDE TO RIVERTOWN', VW / 2, VH / 2 + 14, 14, '#ffe14a'); }
-    if (this.state === 'count') text(String(Math.ceil(this.countT / TICK)), VW / 2, VH / 2, 48, '#ffe14a');
+    if (this.state === 'count') { text(String(Math.ceil(this.countT / TICK)), VW / 2, VH / 2, 48, '#ffe14a'); text(touch.active ? 'HIT GAS ON GO FOR A ROCKET START!' : 'PRESS GAS RIGHT ON GO FOR A ROCKET START!', VW / 2, VH / 2 + 44, 10, '#ff9ad0'); }
     if (this.bannerT > 0 && !(this.state === 'done' && this.resultT > 1.5)) text(this.banner, VW / 2, VH / 2 - 60, 26, '#ffe14a');
-    if (this.state === 'race' && this.t < 30 && this.introT >= 0) text(touch.active ? 'STICK STEER · HIT PUNCH · SPECIAL KICK · PULL DOWN BRAKE' : 'HOLD JUMP = GAS · ATTACK = PUNCH · SPECIAL = KICK · DOWN = BRAKE', VW / 2, 96, 9, '#e8e0ff');
+    if (this.state === 'race' && this.t - this.goAt < 14 && this.introT >= 0) { text(touch.active ? 'STICK STEER · HIT PUNCH · SPECIAL KICK · DASH NITRO · DOWN BRAKE' : 'HOLD JUMP = GAS · ATTACK = PUNCH · SPECIAL = KICK · DASH = NITRO · DOWN = BRAKE', VW / 2, 82, 9, '#e8e0ff'); text('PUNCH WHILE PUSHING INTO A RIVAL ALONGSIDE = GRAB', VW / 2, 96, 8, '#bfe8ff'); }
     if (this.state === 'done' && this.resultT > 1.5) {
       g.fillStyle = `rgba(10,4,25,${Math.min(0.8, this.resultT - 1.5)})`; g.fillRect(0, 0, VW, VH);
-      text('RIDE COMPLETE', VW / 2, 140, 30, '#ffe14a');
+      text(this.timeUp ? 'TIME UP!' : 'RIDE COMPLETE', VW / 2, 140, 30, this.timeUp ? '#ff6a7a' : '#ffe14a');
       this.heroes.forEach((h, i) => text(`${h.name}  ${h.place}${['ST', 'ND', 'RD'][h.place - 1] || 'TH'} PLACE  ·  RIVALS FLOORED ${h.kos}  ·  $${h.cash}`, VW / 2, 220 + i * 36, 12, i ? '#ff6a7a' : '#5ab4ff'));
       if (this.secrets) text('SECRET SHORTCUT FOUND!', VW / 2, 330, 12, '#9dff7a');
       text('ARRIVING AT RIVERTOWN DOCKS...', VW / 2, 380, 14, '#ff9ad0');

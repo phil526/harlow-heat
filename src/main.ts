@@ -1,6 +1,7 @@
 import { loadAll, ART } from './assets';
 import { Game, Hero, VW, VH } from './game';
 import { HEROES, OUTFITS, WEAPONS } from './defs';
+import { skinButtons } from './buttons';
 import { pollInput, initTouch, Device, testInput, blankPad, touch } from './input';
 import * as sfx from './audio';
 import { drawFrame } from './sprites';
@@ -19,7 +20,7 @@ function resize() {
   canvas.width = Math.round(VW * K); canvas.height = Math.round(VH * K);
 }
 addEventListener('resize', resize); resize();
-initTouch(document.getElementById('touch')!);
+skinButtons(); initTouch(document.getElementById('touch')!);
 
 const FONT = '"Press Start 2P", monospace';
 type Scene = 'loading' | 'title' | 'select' | 'game' | 'help' | 'ride' | 'comic' | 'options' | 'levelend' | 'scores';
@@ -656,7 +657,7 @@ function frame(now: number) {
   g.setTransform(K, 0, 0, K, 0, 0); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
   const devs = scene === 'loading' ? [] : pollInput();
   document.getElementById('touch')!.classList.toggle('inplay', (scene === 'game' || scene === 'ride') && !paused);
-  const jb = document.querySelector('[data-btn=jump]'); if (jb) { const lbl = scene === 'ride' ? 'GAS' : 'JUMP'; if (jb.textContent !== lbl) jb.textContent = lbl; }
+  const jb = document.querySelector('[data-btn=jump]'); if (jb) { const lbl = scene === 'ride' ? 'GAS' : 'JUMP'; if (jb.textContent !== lbl) jb.textContent = lbl; const db = document.querySelector('[data-btn=dash]'); if (db) { const dl = scene === 'ride' ? 'NITRO' : 'DASH'; if (db.textContent !== dl) db.textContent = dl; } }
   if (scene === 'loading') {
     g.fillStyle = '#120820'; g.fillRect(0, 0, VW, VH);
     text('HARLOW HEAT', VW / 2, VH / 2 - 20, 28, '#ff7a20'); bar(VW / 2 - 200, VH / 2 + 10, 400, 10, loadF, '#ffe14a', '#2a1840');
