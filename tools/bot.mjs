@@ -10,8 +10,8 @@ await p.addInitScript((d) => { try { localStorage.setItem('hh_settings', JSON.st
 await p.goto((process.env.URL || 'http://localhost:8765/harlow-heat.html') + '?test');
 await p.waitForFunction(() => window.__hh && window.__hh.scene !== 'loading', null, { timeout: 20000 });
 for (let r = 0; r < +runs; r++) {
-  const res = await p.evaluate(({ hero, base }) => {
-    const g = window.__hh.start([{ hero, device: 'bot' }]); window.__hh.scene = 'bot';   // main loop idles; we step the game ourselves
+  const res = await p.evaluate(({ hero, base, partner }) => {
+    const g = window.__hh.start(partner ? [{ hero, device: 'bot' }, { hero: hero === 'kat' ? 'brick' : 'kat', device: 'cpu' }] : [{ hero, device: 'bot' }]); window.__hh.scene = 'bot';   // main loop idles; we step the game ourselves
     const route = { street: base ? 'basement' : 'alley', basement: 'street', alley: 'roof', roof: 'cinema' };
     const seen = new Set(); const log = []; let roomT = 0, roomHp = 0, last = g.room.id, stuck = 0, lx = 0, ly = 0;
     const h = g.heroes[0]; const dt = 1 / 60; let t = 0;
@@ -45,8 +45,8 @@ for (let r = 0; r < +runs; r++) {
       const keepCpu = h.cpu; h.cpu = false; const save = g.cpuPad; h.pad = pad; g.update(dt); g.cpuPad = save; h.cpu = keepCpu;
     }
     log.push({ room: last, t: Math.round(roomT), dmg: mark - lost() });
-    return { result: g.result || 'timeout@' + g.room.id + ' wave ' + g.waveI + ' live ' + g.waveLive + ' at ' + Math.round(h.x) + ',' + Math.round(h.y), time: Math.round(t), score: h.score, lives: h.lives, cont: g.continues, dmgTaken: g.dmgTaken, kos: g.stats.kos, secrets: g.stats.secrets, comboBest: h.comboBest, timeOver, log, waves: waves.join(' ') };
-  }, { hero, base: +base });
+    return { result: g.result || 'timeout@' + g.room.id + ' wave ' + g.waveI + ' live ' + g.waveLive + ' at ' + Math.round(h.x) + ',' + Math.round(h.y), time: Math.round(t), score: h.score, lives: h.lives, cont: g.continues, dmgTaken: g.dmgTaken, kos: g.stats.kos, secrets: g.stats.secrets, comboBest: h.comboBest, pscore: g.heroes[1] ? g.heroes[1].score + '/' + g.heroes[1].lives : '-', timeOver, log, waves: waves.join(' ') };
+  }, { hero, base: +base, partner: !!process.env.PARTNER });
   console.log(JSON.stringify(res));
 }
 console.log('errors:', errs.slice(0, 5));

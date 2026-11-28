@@ -61,6 +61,8 @@ export class Ride {
   bottles: { z: number; x: number; z0: number; x0: number; tz: number; tx: number; t: number; dur: number }[] = [];
   fires: { z: number; x: number; t: number }[] = [];
   boss: Rider | null = null; bossSeg = 0; bossEnd = 0; bossState: 'wait' | 'on' | 'done' = 'wait';
+  // VIPER's chase in stages: chain from range, ramming, calling the pack, then one on one
+  vPhase = 0; vT = 0; vStage = 0; vCool = 2; vPack: Rider[] = []; lash: { from: Rider; to: Rider; t: number; hit: boolean } | null = null;
   constructor(heroes: { hero: 'brick' | 'kat'; device: string; score?: number }[]) {
     this.build();
     heroes.forEach((h, i) => {
@@ -206,7 +208,7 @@ export class Ride {
     // only the two closest gang riders (plus VIPER) take you on at once; the rest circle and wait their turn
     this.engaged.clear();
     for (const h of this.heroes) this.riders.filter((o) => o.kind === 'rival' && !o.out && o.act !== 'crash' && !o.boss && Math.abs(o.z - h.z) < SEG * 9).sort((a, b) => Math.abs(a.z - h.z) - Math.abs(b.z - h.z)).slice(0, 2).forEach((o) => this.engaged.add(o));
-    if (this.boss) this.engaged.add(this.boss);
+    if (this.boss) { if (this.vPhase === 3 && this.bossState === 'on') this.engaged.clear(); this.engaged.add(this.boss); }
     for (const r of this.riders) this.updateRider(r, dt, racing);
     // traffic waits until GO; wrong-way cars loop round their one-way stretch
     if (racing) for (const c of this.cars) { c.z += c.speed * dt; if (c.wrong) { if (c.z < c.wrong[0]) c.z = c.wrong[1]; } else if (c.z > this.len) c.z -= this.len; }
@@ -250,6 +252,7 @@ export class Ride {
       b.z = lead.z - SEG * 3; b.x = lead.x > 0 ? -0.6 : 0.6; b.speed = lead.speed * 1.12; b.ay = this.groundY(b.z); this.riders.push(b); this.boss = b; this.bossState = 'on';
       this.banner = 'VIPER: JACKALS LEADER!'; this.bannerT = 2; sfx.play('boss'); this.say(b, 'THIS IS MY ROAD!');
     }
+    if (this.bossState === 'on' && this.boss) this.viper(dt);
     if (this.bossState === 'on' && this.boss) { const b = this.boss; if (b.hp <= 0 || b.out) this.bossState = 'done'; else if (lead.z > this.bossEnd * SEG) { this.riders = this.riders.filter((o) => o !== b); this.bossState = 'done'; this.banner = 'VIPER GOT AWAY!'; this.bannerT = 1.6; } }
     // police block warning
     if (this.policeNext < this.police.length && lead.z > (this.police[this.policeNext] - 70) * SEG) { this.policeNext++; this.banner = 'POLICE BLOCK! FIND THE GAP!'; this.bannerT = 1.8; sfx.play('bell'); }
@@ -264,6 +267,34 @@ export class Ride {
         Object.assign(spare, { out: false, act: 'ride', actT: 0, crashT: 0, hp: spare.maxHp, z: lead.z - SEG * rnd(5, 9), x: rnd(-0.7, 0.7), speed: lead.speed * 1.12 + MAXS * 0.1, wob: 0, flash: 0, pushX: 0, inAir: false, air: 0, finished: false, lastHit: null, target: null, grabFoe: null });
         spare.ay = this.groundY(spare.z); spare.weapon = t === 0 ? 'chain' : t === 2 ? 'wrench' : t === 3 ? 'baton' : null; spare.tauntCool = 0; this.say(spare, pick(TAUNTS[spare.name] || ['HEY!']));
       }
+    }
+  }
+  vTarget() { const b = this.boss; if (!b) return null; return this.heroes.filter((h) => !h.out && h.act !== 'crash').sort((a, c) => Math.abs(a.z - b.z) - Math.abs(c.z - b.z))[0] || null; }
+  viper(dt: number) {
+    const b = this.boss!; const k = b.hp / b.maxHp; this.vT -= dt; this.vCool -= dt; this.vStage += dt;
+    if (this.lash) {
+      const l = this.lash; l.t += dt;
+      if (!l.hit && l.t >= 0.4) { l.hit = true; if (l.to.act !== 'crash' && !l.to.out && Math.abs(l.to.z - b.z) < SEG * 3 && Math.abs(l.to.x - b.x) < 1.35) this.landHit(b, l.to, 11, Math.sign(l.to.x - b.x) || 1, true, 'CHAIN LASH!'); else sfx.play('swing'); }
+      if (l.t > 0.6) this.lash = null;
+    }
+    if (b.act === 'crash') return;
+    if (this.vPhase === 0 && (k < 0.7 || this.vStage > 11)) { this.vPhase = 1; this.vStage = 0; this.vCool = 1; this.banner = 'VIPER IS RAMMING!'; this.bannerT = 1.4; this.say(b, 'OFF MY ROAD!'); }
+    if (this.vPhase === 1 && (k < 0.45 || this.vStage > 11)) {
+      this.vPhase = 2; this.vStage = 0; this.vT = 10; this.banner = 'VIPER CALLS THE PACK!'; this.bannerT = 1.6; this.say(b, 'JACKALS! TAKE HIM!'); sfx.play('rev');
+      const tg = this.vTarget(); this.vPack = [];
+      if (tg) for (const spare of this.riders.filter((o) => o.kind === 'rival' && !o.boss && (o.out || o.act === 'crash' || Math.abs(o.z - tg.z) > SEG * 30)).slice(0, 2)) {
+        const t = Math.floor(spare.frBase / 4), side = this.vPack.length ? 1 : -1;
+        Object.assign(spare, { out: false, act: 'ride', actT: 0, crashT: 0, hp: spare.maxHp, z: tg.z - SEG * rnd(4, 7), x: side * 0.6, speed: tg.speed * 1.15 + MAXS * 0.1, wob: 0, flash: 0, pushX: 0, inAir: false, air: 0, finished: false, lastHit: null, target: null, grabFoe: null });
+        spare.ay = this.groundY(spare.z); spare.weapon = t === 0 ? 'chain' : t === 2 ? 'wrench' : t === 3 ? 'baton' : null; spare.tauntCool = 0; this.say(spare, pick(TAUNTS[spare.name] || ['HEY!'])); this.vPack.push(spare);
+      }
+    }
+    if (this.vPhase === 2 && (this.vT <= 0 || this.vPack.every((o) => o.out || o.act === 'crash' || o.hp <= 0))) { this.vPhase = 3; b.aggro = 2.4; this.banner = 'ONE ON ONE!'; this.bannerT = 1.6; this.say(b, 'JUST YOU AND ME!'); sfx.play('boss'); }
+    const tg = this.vTarget(); if (!tg || this.vCool > 0) return;
+    const dz = Math.abs(tg.z - b.z), dx = Math.abs(tg.x - b.x);
+    if (this.vPhase === 0 && dz < SEG * 2.5 && dx > 0.35 && dx < 1.3 && !this.lash) { this.lash = { from: b, to: tg, t: 0, hit: false }; this.vCool = rnd(2.2, 3); this.say(b, 'EAT CHAIN!'); sfx.play('whoosh'); }
+    if (this.vPhase === 1 && dz < SEG * 0.9 && dx < 0.55) {
+      // ram you sideways towards the traffic
+      const side = Math.sign(tg.x - b.x) || 1; this.landHit(b, tg, 8, side, true, 'RAMMED!'); tg.pushX = side * 2.9; tg.wob = 1; this.vCool = rnd(2, 2.8); sfx.play('bikecrash'); this.shake = Math.max(this.shake, 7);
     }
   }
   updateRider(r: Rider, dt: number, racing: boolean) {
@@ -324,6 +355,9 @@ export class Ride {
       }
       steer = clamp((r.aiLane - r.x) * 4, -1, 1);
       if (r.boss) { const lead = this.heroes.reduce((a, b) => (a.z > b.z ? a : b)); if (r.z > lead.z + SEG * 1.2) gas = false; if (r.z < lead.z - SEG * 2) r.speed = Math.min(r.speed + MAXS * 0.8 * dt, MAXS * 1.25); }
+      if (r.boss && this.vPhase === 0) { punch = kick = false; const tg = this.vTarget(); if (tg) { steer = clamp(((tg.x > 0 ? tg.x - 0.62 : tg.x + 0.62) - r.x) * 4, -1, 1); if (r.z > tg.z + SEG * 0.5) gas = false; } }   // keep a chain's length away
+      if (r.boss && this.vPhase === 1) { const tg = this.vTarget(); if (tg) { steer = clamp((tg.x - r.x) * 5, -1, 1); if (r.z > tg.z + SEG * 0.3) gas = false; } }   // steer straight into you
+      if (r.boss && this.vPhase === 2) { punch = kick = false; const lead = this.heroes.reduce((a, b) => (a.z > b.z ? a : b)); if (r.z > lead.z - SEG * 4) gas = false; }   // hang back while the pack does the work
       if (r.kind === 'hero' && r.nitro >= 60 && r.boostT <= 0 && racing && !this.cars.some((c) => c.z > r.z && c.z - r.z < SEG * 20)) this.fireNitro(r);
       if (r.kind === 'rival' && r.z < this.camZ - SEG * 6) { gas = true; r.speed = Math.min(r.speed + r.accel * dt, r.maxSpeed * 1.3); }
       const toCross = this.crossSeg * SEG - r.z; if (this.trainT > 0 && toCross > 0 && toCross < SEG * 40) { gas = false; if (toCross < SEG * 14) r.speed = Math.max(0, r.speed - MAXS * 1.5 * dt); }
@@ -674,6 +708,11 @@ export class Ride {
     if (me.slipT > 0.5 && me.sx > -900 && me.act === 'ride') { g.save(); g.strokeStyle = 'rgba(220,240,255,0.55)'; g.lineWidth = 2; for (let i = 0; i < 8; i++) { const side = i % 2 ? 1 : -1, ph = (this.t * 4 + i * 0.23) % 1, x = me.sx + side * me.unit * (0.35 + 0.1 * (i % 3)), y = me.sy - me.unit * (1.3 - ph * 1.2); g.globalAlpha = 0.7 * (1 - ph); g.beginPath(); g.moveTo(x, y); g.lineTo(x + side * me.unit * 0.06, y + me.unit * 0.35); g.stroke(); }
       g.globalAlpha = 1; g.font = '9px "Press Start 2P", monospace'; g.textAlign = 'center'; g.fillStyle = '#bfe8ff'; g.fillText('SLIPSTREAM', me.sx, me.sy - me.unit * 1.55); g.restore(); }
     // impact bursts where blows land
+    if (this.lash && this.lash.from.sx > -900 && this.lash.to.sx > -900) {
+      const l = this.lash, a = l.from, b = l.to, q = Math.min(1, l.t / 0.4), ax = a.sx, ay = a.sy - a.unit * 1.1, bx = ax + (b.sx - ax) * q, by = ay + (b.sy - b.unit * 0.8 - ay) * q - Math.sin(q * Math.PI) * a.unit * 0.6;
+      g.save(); g.strokeStyle = '#d8d8f0'; g.lineWidth = Math.max(2, a.unit * 0.05); g.setLineDash([Math.max(3, a.unit * 0.06), Math.max(2, a.unit * 0.03)]);
+      g.beginPath(); g.moveTo(ax, ay); g.quadraticCurveTo((ax + bx) / 2, Math.min(ay, by) - a.unit * 0.5, bx, by); g.stroke(); g.setLineDash([]); g.restore();
+    }
     for (const f of this.impacts) { const q = f.t / 0.28, rr = (f.big ? 46 : 32) * (0.5 + q); g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = 1 - q; g.strokeStyle = '#fff6c0'; g.lineWidth = f.big ? 4 : 3; g.beginPath(); for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4 + f.x; g.moveTo(f.x + Math.cos(a) * rr * 0.3, f.y + Math.sin(a) * rr * 0.3); g.lineTo(f.x + Math.cos(a) * rr, f.y + Math.sin(a) * rr); } g.stroke(); g.fillStyle = '#ffffff'; g.beginPath(); g.arc(f.x, f.y, rr * 0.28 * (1 - q), 0, 7); g.fill(); g.restore(); }
     // the rival you'd hit right now gets a marker over his head
     if (this.state === 'race' && me.act === 'ride' && !me.cpu) { const tg = this.riders.filter((o) => o.kind === 'rival' && !o.out && o.act !== 'crash' && Math.abs(o.z - me.z) < SEG * 2.4 && Math.abs(o.x - me.x) < 0.75 && o.sx > -900).sort((a, b) => Math.abs(a.z - me.z) - Math.abs(b.z - me.z))[0];

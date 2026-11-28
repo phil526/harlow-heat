@@ -1,6 +1,6 @@
 import { S, diffK } from './settings';
 import { HEROES, ENEMIES, HeroDef, EnemyDef, Hit, EnemyAttack, HX, EX, HX2, HX3, TX, WEAPONS, HAND } from './defs';
-import { Atlas, drawFrame, drawFrameX, silhouette } from './sprites';
+import { Atlas, drawFrame, drawFrameX, silhouette, battered } from './sprites';
 import { Ambient } from './ambient';
 import { Pad, blankPad, rumble } from './input';
 import { STAGE, Room, Rect, Wave, Exit } from './stage';
@@ -60,6 +60,8 @@ export class Hero extends Actor {
   held: Enemy | null = null; grabHits = 0; contactT = 0; contactWith = 0;
   foe: Enemy | null = null; foeT = 0; out = false; continueT = 0; respawnT = 0; downT = 0;
   hurtCount = 0; hurtWindow = 0; cpu = false; cpuThink = 0; cpuGoal = { x: 0, y: 0 };
+  // the CPU partner's own plan: scout, size a thug up, go in, back off
+  cpuMode = 'scout'; cpuT = 0; cpuFoe: Enemy | null = null; cpuSide = 1; cpuSpot = { x: 0, y: 0 }; cpuOpen = '';
   // heat meter, weapons, running, Kat's air moves, being held from behind, team-ups
   heat = 0; weapon: string | null = null; wuses = 0; outfit = 0; tapDir = 0; tapT = -9; airDashed = false; walls = 0; superX = 0;
   combo = 0; comboT = 0; comboBest = 0; comboPop = 0; comboMsg = ''; comboMsgT = 0;
@@ -83,6 +85,8 @@ export class Enemy extends Actor {
   hurtAlt = false; hpTrail = -1; trailWait = 0;
   // juggles, wall bounce, dizzy meter, stomps taken, a weapon picked up off the floor, extra slam damage from a hero's throw
   juggle = 0; wallB = false; stun = 0; dizzyCool = 0; stomps = 0; weapon: string | null = null; wuses = 0; slam = 0;
+  // bosses: backup called, last stand, next arena hazard, the moves they've seen you spam, battle damage shown
+  backup = false; last = false; hazT = rnd(5, 7); reads: [string, number][] = []; scar = 0;
   constructor(def: EnemyDef, variant = 0) {
     super(); this.def = def; this.hp = this.maxHp = Math.round(def.hp * diffK().hp); this.variant = variant; this.height = def.height;
     this.atlas = ART.enemyAtlas(def.id, variant);
@@ -99,7 +103,7 @@ export class Item extends Actor {
 }
 
 interface Shot { kind: 'knife' | 'molotov'; x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; rot: number; by: Hero | Enemy; gone: boolean }
-interface Fx { kind: 'spark' | 'dust' | 'shard' | 'text' | 'ring' | 'whoosh' | 'flame' | 'burst' | 'lines' | 'glow' | 'smear' | 'drop' | 'hat' | 'crack' | 'glint'; x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; life: number; s: number; c?: string; text?: string; rot?: number; f?: number; w?: string; h?: number }
+interface Fx { kind: 'cash' | 'spark' | 'dust' | 'shard' | 'text' | 'ring' | 'whoosh' | 'flame' | 'burst' | 'lines' | 'glow' | 'smear' | 'drop' | 'hat' | 'crack' | 'glint'; x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; life: number; s: number; c?: string; text?: string; rot?: number; f?: number; w?: string; h?: number }
 
 export const ITEM_INFO: Record<string, { heal: number; score: number; label: string }> = {
   chicken: { heal: 70, score: 0, label: 'ROAST CHICKEN' }, burger: { heal: 35, score: 0, label: 'BURGER' }, soda: { heal: 15, score: 0, label: 'SODA' },
@@ -143,6 +147,8 @@ export class Game {
   // fight visuals: anime impact frames, directional camera kick, zoom pulse, super cut-ins, smashed scenery
   impactT = 0; impactCool = 0; impactA: Actor[] = []; kickX = 0; kickY = 0; kickT = 9; pulse = 0;
   cutin: { a: Hero; b?: Hero; t: number; life: number; name: string } | null = null; broken = new Set<string>();
+  // boss arena hazards: Mama's burning drums, the Roxy chandelier
+  hazards: { kind: 'drum' | 'chand'; x: number; y: number; z: number; vx: number; vy: number; t: number; warn: number; rot: number; hit: Set<number>; landed: boolean; gone: boolean }[] = [];
 
   constructor(players: { hero: 'brick' | 'kat'; device: string; outfit?: number }[]) {
     players.forEach((p, i) => this.heroes.push(new Hero(HEROES[p.hero], i, p.device, p.outfit || 0)));
@@ -153,7 +159,7 @@ export class Game {
   // ---------- rooms ----------
   enterRoom(id: string, exit: Exit | null) {
     const room = STAGE.rooms[id];
-    this.room = room; this.enemies = []; this.items = []; this.fx = []; this.pending = []; this.shots = []; this.fires = []; this.bubbles = []; this.lock = null; this.waveLive = false;
+    this.room = room; this.enemies = []; this.items = []; this.fx = []; this.pending = []; this.shots = []; this.fires = []; this.bubbles = []; this.hazards = []; sfx.intense(false); this.lock = null; this.waveLive = false;
     const done = this.roomsDone.has(id);
     this.waveI = done ? room.waves.length : this.waveProg[id] || 0;
     this.props = this.visited.has(id) ? [] : room.props.map((p) => { const o = new Prop(p.type, p.drop); o.x = p.x; o.y = p.y; o.atlas = ART.atlas.props; return o; });
@@ -280,7 +286,7 @@ export class Game {
     if (this.freezeT > 0) { this.freezeT -= dtReal; if (this.superBy) { this.updateHero(this.superBy, dt); this.tickAnim(this.superBy, dt); } this.updateFx(dt); this.zoom += (1.14 - this.zoom) * Math.min(1, dt * 10); if (this.superBy) { this.zoomAt.x = this.superBy.x; this.zoomAt.y = this.superBy.y - this.superBy.height * 0.5; } return; }
     for (const h of this.heroes) this.updateHero(h, dt);
     for (const e of this.enemies) this.updateEnemy(e, dt);
-    this.updateShots(dt);
+    this.updateShots(dt); this.updateHazards(dt);
     for (const b of this.bubbles) b.t += dt; this.bubbles = this.bubbles.filter((b) => b.t < b.life && !b.a.gone);
     for (const a of [...this.heroes, ...this.enemies]) this.tickAnim(a, dt);
     this.amb.update(dt, this);
@@ -522,9 +528,10 @@ export class Game {
     }
     if (st === 'grabbed') {
       const e = h.grabbedBy; h.frame = h.hx ? HX.hurtHigh : d.fr.hurt;
-      if (!e || e.gone || e.state !== 'hold') { h.grabbedBy = null; h.set('idle'); return; }
+      if (!e || e.gone || (e.state !== 'hold' && e.state !== 'bgrab')) { h.grabbedBy = null; h.z = 0; h.set('idle'); return; }
       if (p.leftP || p.rightP || p.attackP || p.jumpP || p.upP || p.downP || p.specialP) { h.escape++; h.shake = 0.12; }
       if (h.cpu && Math.random() < 0.12) h.escape++;
+      if (e.state === 'bgrab') { if (h.escape >= 9) this.bossBreak(e, h); return; }
       if (h.escape >= 7 || h.t > 2.6) this.releaseHold(e, true);
       return;
     }
@@ -795,8 +802,8 @@ export class Game {
   // ---- held from behind ----
   releaseHold(e: Enemy, escaped: boolean) {
     const h = e.holdHero; e.holdHero = null;
-    if (h) { h.grabbedBy = null; if (h.state === 'grabbed') { h.set('idle'); h.invuln = 0.5; } }
-    if (e.state === 'hold') { if (escaped && h) { e.set('hurt'); e.vx = -h.face * 420; this.spark(e.x, e.y, e.height * 0.6, 0.8); sfx.play('hit'); } else e.set('idle'); }
+    if (h) { h.grabbedBy = null; if (h.state === 'grabbed') { h.set('idle'); h.invuln = 0.5; h.z = 0; } }
+    if (e.state === 'hold' || e.state === 'bgrab') { if (escaped && h) { e.set('hurt'); e.vx = -h.face * 420; this.spark(e.x, e.y, e.height * 0.6, 0.8); sfx.play('hit'); } else e.set('idle'); }
     e.cool = 1.2;
   }
   // ---- heat: supers and team-ups ----
@@ -955,6 +962,7 @@ export class Game {
   }
   // 2. wall bounce: knocked hard into a wall or the edge of the fight, they bounce back into reach
   wallBounce(e: Enemy) {
+    this.amb.jolt(e.x, this);
     const vx = e.vx; e.wallB = true; e.juggle = Math.max(0, e.juggle - 1);
     const x = e.x + Math.sign(vx) * 24;
     this.damage(e, 6, e.lastHitBy, true, 0, Math.max(360, e.vz)); e.vx = -vx * 0.5; e.face = Math.sign(vx) || 1;
@@ -982,6 +990,7 @@ export class Game {
   }
   damage(e: Enemy | Hero, dmg: number, from: Hero | Enemy | null, kd: boolean, push: number, lift: number, low = false) {
     if (e.invuln > 0 || e.state === 'dead') return;
+    if (e instanceof Enemy && e.def.boss && from instanceof Hero && e.hp > 0 && this.readMove(e, from)) return;
     if (e instanceof Hero && e.combo) this.endCombo(e, true);
     if (e instanceof Hero) { dmg = Math.max(1, Math.round(dmg * diffK().dmg)); if (!e.cpu) this.dmgTaken += dmg; }
     const dir = from ? (Math.sign(e.x - from.x) || from.face) : 1;
@@ -993,9 +1002,13 @@ export class Game {
     sfx.hit(this.hitStyle(from), kd);
     if (e instanceof Enemy) {
       if (from instanceof Hero) { from.combo++; from.comboT = 1.4; from.comboPop = 0.2; from.comboBest = Math.max(from.comboBest, from.combo); from.foe = e; from.foeT = 3; from.score += dmg * 10; e.lastHitBy = from; this.addHeat(from, dmg * 1.15); }
-      if (e.state === 'hold') this.releaseHold(e, false);
+      if (e.state === 'hold' || e.state === 'bgrab') this.releaseHold(e, false);
       e.hurtCount++; e.hurtWindow = 1.1; if (e.dizzyCool <= 0) e.stun += dmg;
       if (e.def.rage && !e.rage && e.hp > 0 && e.hp <= e.maxHp * 0.5) this.enrage(e);
+      if (e.def.boss && !e.backup && e.hp > 0 && e.hp <= e.maxHp * 0.34) this.callBackup(e);
+      if (e.def.boss && !e.last && e.hp > 0 && e.hp <= e.maxHp * 0.15) this.lastStand(e);
+      if (e.def.boss) { const lv = e.hp <= e.maxHp * 0.33 ? 2 : e.hp <= e.maxHp * 0.66 ? 1 : 0; if (lv > e.scar) { e.scar = lv; this.bossTear(e, lv); } }
+      if (e.def.boss && e.hp <= 0) this.bossKO(e, from);
       if (e.def.boss && e.hp <= 0) { if (e.def.id !== 'bulkhead') { setTimeout(() => this.onEvent('bossdown', e.def.id), 2500); this.pending = this.pending.filter((p) => p.wave !== e.wave); } this.koT = 2.2; this.koAt = { x: e.x, y: e.y - e.height * 0.5 }; this.slow = 0.22; this.slowT = 2.2; this.hitstop = 0.35; this.quake = 14; this.flashT = 0.25; this.fx.push({ kind: 'ring', x: e.x, y: e.y, z: e.height * 0.5, vx: 0, vy: 0, vz: 0, t: 0, life: 0.6, s: 260, c: '#ffffff' }); }
       if (e.def.armour) {
         e.armourDmg += dmg;
@@ -1068,11 +1081,18 @@ export class Game {
 
   // ---------- CPU partner ----------
   cpuPad(h: Hero, dt: number): Pad {
-    const p = h.pad; p.attackP = p.jumpP = p.specialP = p.startP = p.upP = false; p.x = p.y = 0;
+    const p = h.pad; p.attackP = p.jumpP = p.specialP = p.startP = p.upP = p.dashP = p.tauntP = false; p.x = p.y = 0;
+    h.cpuT -= dt;
+    // openers: a jump kick or a dash attack straight out of sizing them up
+    if (h.state === 'jump' && h.cpuOpen === 'jump' && h.vz < 120 && h.z > 30) { p.attackP = true; h.cpuOpen = ''; return p; }
+    if (h.state === 'dash' && h.cpuOpen === 'dash' && h.t > 0.06) { p.attackP = true; h.cpuOpen = ''; return p; }
+    // hit and run: after a finisher, or after taking a hit, back off and circle again
+    if (h.cpuMode === 'engage' && ((h.state === 'attack' && h.step >= 3 && Math.random() < (h.def.id === 'kat' ? 1 : 0.35)) || h.state === 'hurt' || h.state === 'fall')) { h.cpuMode = 'retreat'; h.cpuT = h.def.id === 'kat' ? rnd(0.5, 0.9) : rnd(0.3, 0.5); }
     if (!['idle', 'walk', 'climb'].includes(h.state)) { if (h.state === 'attack' && Math.random() < 0.5 && this.enemies.some((e) => this.hittable(e) && Math.abs(e.x - h.x) < 140 && Math.abs(e.y - h.y) < 30)) p.attackP = true; if (h.state === 'grab') { p.attackP = Math.random() < 0.08; } return p; }
     h.cpuThink -= dt;
     const leader = this.heroes.find((o) => o !== h && !o.cpu && !o.out);
     const foes = this.enemies.filter((e) => this.hittable(e) || e.state === 'wind' || e.state === 'strike');
+    if (leader) return this.cpuPartner(h, p, leader, foes);
     let goal: { x: number; y: number } | null = null;
     const near = foes.sort((a, b) => Math.hypot(a.x - h.x, a.y - h.y) - Math.hypot(b.x - h.x, b.y - h.y))[0];
     if (h.hp < 55) { const it = this.items.find((i) => (ITEM_INFO[i.type]?.heal || 0) > 0); if (it) goal = { x: it.x, y: it.y }; }
@@ -1095,12 +1115,99 @@ export class Game {
         return p;
       }
     }
-    if (!goal && leader) goal = { x: leader.x - leader.face * 120, y: leader.y + 10 };
     if (!goal && !leader && this.autoGoal) goal = this.autoGoal; // test autopilot
     if (!goal) return p;
     const step = this.navStep(h, goal.x, goal.y);
     const dx = step.x - h.x, dy = step.y - h.y;
     if (Math.abs(dx) > 5) p.x = Math.sign(dx); if (Math.abs(dy) > 4) p.y = Math.sign(dy) * Math.min(1, Math.abs(dy) / 20 + 0.4);
+    return p;
+  }
+
+  // where the partner stands when tagging along: behind you on the same floor, or right where you are on stairs and ladders
+  followPoint(h: Hero, l: Hero) {
+    const fx = l.x - l.face * 110, fy = l.y + 10;
+    if (this.onLadder(l) || this.rectsAt(l.x, l.y).some((r) => r.ladder) || !this.walkable(fx, fy) || this.onLadder(h)) return { x: l.x, y: l.y };
+    return { x: fx, y: fy };
+  }
+  cpuPartner(h: Hero, p: Pad, leader: Hero, foes: Enemy[]): Pad {
+    const view = (x: number) => Math.abs(x - this.cam.x - VW / 2) < VW / 2 + 40, kat = h.def.id === 'kat';
+    const live = foes.filter((e) => view(e.x) && Math.abs(e.y - h.y) < 260);
+    const D = (a: Actor, b: Actor) => Math.hypot(a.x - b.x, (a.y - b.y) * 2);
+    let goal: { x: number; y: number } | null = null;
+    if (h.hp < 55) { const it = this.items.find((i) => (ITEM_INFO[i.type]?.heal || 0) > 0 && view(i.x)); if (it) goal = { x: it.x, y: it.y }; }
+    const charger = this.enemies.find((e) => e.state === 'wind' && e.atk && (e.atk.kind === 'dash' || e.atk.kind === 'lunge' || e.atk.kind === 'super') && Math.abs(e.y - h.y) < 30 && Math.abs(e.x - h.x) < 700);
+    if (charger) { if (charger.atk!.kind === 'super' && Math.abs(charger.x - h.x) < 360) { if (charger.t > charger.atk!.wind - 0.3) p.jumpP = true; return p; } const up = this.walkable(h.x, h.y - 40); p.y = up && (h.y <= charger.y || !this.walkable(h.x, h.y + 40)) ? -1 : 1; return p; }
+    if (h.grabbedBy) return p;
+    // the leader on another floor, or far away: catch up (up the stairs and ladders by itself)
+    const apart = Math.abs(leader.y - h.y) > 150 || Math.abs(leader.x - h.x) > 560 || this.onLadder(leader);
+    if (!goal && live.length && !apart) {
+      // pick its own thug: free a grabbed partner first, otherwise one the leader isn't already fighting
+      const grabber = live.find((e) => e.holdHero === leader);
+      let foe = grabber || (h.cpuFoe && live.includes(h.cpuFoe) && h.cpuFoe.hp > 0 ? h.cpuFoe : null);
+      if (!foe) {
+        const theirs = live.slice().sort((a, b) => D(a, leader) - D(b, leader))[0];
+        const pool = live.filter((e) => e !== theirs || live.length === 1 || e.def.boss);
+        foe = pool.sort((a, b) => D(a, h) - D(b, h))[0];
+        h.cpuFoe = foe; h.cpuMode = 'stalk'; h.cpuT = rnd(0.5, 1.3) * (kat ? 1 : 0.6); h.cpuOpen = '';
+        h.cpuSide = Math.sign(h.x - foe.x) || 1;
+        if (Math.sign(leader.x - foe.x) === h.cpuSide && Math.abs(leader.x - foe.x) < 260 && this.walkable(foe.x - h.cpuSide * 170, foe.y)) h.cpuSide = -h.cpuSide;   // come at them from the other side
+      }
+      if (grabber) { h.cpuFoe = grabber; h.cpuMode = 'engage'; }
+      const fit = (x: number, y: number) => this.walkable(x, y) ? { x, y } : this.walkable(x, foe!.y) ? { x, y: foe!.y } : { x: foe!.x, y: foe!.y };
+      if (h.cpuMode === 'stalk') {
+        // size them up: hover at a distance, drifting up and down the street
+        const r = kat ? 200 : 165, sw = Math.sin(this.time * 2.3 + h.id) * 48;
+        if (!this.walkable(foe.x + h.cpuSide * r, foe.y)) h.cpuSide = -h.cpuSide;
+        goal = fit(foe.x + h.cpuSide * r, foe.y + sw);
+        if (Math.abs(h.x - goal.x) < 40) h.face = Math.sign(foe.x - h.x) || h.face;
+        if (h.cpuT <= 0) {
+          h.cpuMode = 'engage'; h.cpuT = rnd(2.5, 4.5);
+          const adx = Math.abs(h.x - foe.x), ady = Math.abs(h.y - foe.y), roll = Math.random(), dir = Math.sign(foe.x - h.x) || 1;
+          if (ady < 18 && adx > 120 && adx < 270 && roll < (kat ? 0.3 : 0.4) && h.dashCool <= 0) { p.x = dir; p.dashP = true; h.cpuOpen = 'dash'; return p; }
+          if (ady < 18 && adx > 90 && adx < 210 && roll < 0.6) { h.face = dir; p.x = dir; p.jumpP = true; h.cpuOpen = 'jump'; return p; }
+          if (roll > 0.93 && foe.state !== 'wind' && foe.state !== 'strike') { p.tauntP = true; return p; }
+        }
+      } else if (h.cpuMode === 'retreat') {
+        goal = fit(foe.x + h.cpuSide * 240, foe.y + (h.id % 2 ? 44 : -44));
+        if (h.cpuT <= 0) { h.cpuMode = 'stalk'; h.cpuT = rnd(0.3, 0.9) * (kat ? 1 : 0.6); }
+      } else {
+        let side = Math.sign(h.x - foe.x) || h.cpuSide;
+        if (!this.walkable(foe.x + side * 78, foe.y)) side = -side;
+        goal = fit(foe.x + side * 78, foe.y);
+        const adx = Math.abs(h.x - foe.x); const close = (Math.abs(h.x - goal.x) < 18 || (adx < 90 && adx > 30)) && Math.abs(h.y - foe.y) < 13;
+        if (close) {
+          h.face = -side;
+          const crowd = foes.filter((e) => Math.abs(e.x - h.x) < 140 && Math.abs(e.y - h.y) < 40).length;
+          if ((crowd >= 3 || (foe.def.boss && foe.state !== 'down')) && h.hp > h.maxHp * 0.5 && Math.random() < 0.012) p.specialP = true;
+          else if (Math.random() < 0.25) p.attackP = true;
+          return p;
+        }
+        if (h.cpuT <= 0 && !grabber) { h.cpuMode = 'retreat'; h.cpuT = rnd(0.4, 0.8); }
+      }
+    }
+    if (!goal && !live.length) h.cpuFoe = null;
+    if (!goal && (apart || live.length)) goal = this.followPoint(h, leader);
+    if (!goal) {
+      // nothing to fight: its own business. Smash a crate nearby, or wander to a spot near you and look about
+      const pr = this.props.find((q) => !q.gone && q.type !== 'wall' && view(q.x) && Math.abs(q.x - h.x) < 380 && Math.abs(q.y - h.y) < 110 && Math.abs(q.x - leader.x) < 520);
+      if (pr) {
+        const side = Math.sign(h.x - pr.x) || 1; goal = { x: pr.x + side * 64, y: pr.y };
+        if (!this.walkable(goal.x, goal.y)) goal = { x: pr.x - side * 64, y: pr.y };
+        if (Math.abs(h.x - goal.x) < 16 && Math.abs(h.y - pr.y) < 14) { h.face = Math.sign(pr.x - h.x) || h.face; if (Math.random() < 0.2) p.attackP = true; return p; }
+      } else {
+        if (h.cpuT <= 0 || Math.hypot(h.x - h.cpuSpot.x, h.y - h.cpuSpot.y) > 600) {
+          h.cpuT = rnd(2.2, 4.5);
+          const ahead = Math.random() < 0.7 ? leader.face : -leader.face;
+          const x = clamp(leader.x + ahead * rnd(90, 260), this.cam.x + 60, this.cam.x + VW - 60), y = leader.y + rnd(-70, 70);
+          h.cpuSpot = this.walkable(x, y) && !this.rectsAt(x, y).some((r) => r.ladder) ? { x, y } : this.followPoint(h, leader);
+        }
+        goal = h.cpuSpot;
+        if (Math.abs(h.x - goal.x) < 12 && Math.abs(h.y - goal.y) < 8) { if (Math.random() < 0.01) h.face = -h.face; if (Math.random() < 0.0015) p.tauntP = true; return p; }
+      }
+    }
+    const step = this.navStep(h, goal.x, goal.y);
+    const dx = step.x - h.x, dy = step.y - h.y;
+    if (Math.abs(dx) > 5) p.x = Math.sign(dx) * (h.cpuMode === 'stalk' && live.length ? 0.6 : 1); if (Math.abs(dy) > 4) p.y = Math.sign(dy) * Math.min(1, Math.abs(dy) / 20 + 0.4);
     return p;
   }
 
@@ -1133,6 +1240,9 @@ export class Game {
     if (e.trailWait > 0) e.trailWait -= dt; else if (e.hpTrail > e.hp) e.hpTrail = Math.max(e.hp, e.hpTrail - e.maxHp * 0.7 * dt);
     const d = e.def; e.t += dt; if (e.invuln > 0) e.invuln -= dt; if (e.shake > 0) e.shake -= dt; if (e.hurtWindow > 0) e.hurtWindow -= dt; else e.hurtCount = 0;
     const st = e.state;
+    if (e.last && (st === 'wind' || st === 'recover')) e.t += dt * 0.45;   // last stand: everything comes faster
+    if (st === 'bgrab') { this.updateBossGrab(e, dt); return; }
+    if (st === 'haz') { this.updateBossHaz(e, dt); return; }
     if (e.dizzyCool > 0) e.dizzyCool -= dt;
     if (!['fall', 'bounce', 'down', 'getup', 'thrown', 'held', 'dizzy'].includes(st)) e.stun = Math.max(0, e.stun - 7 * dt);
     if (st === 'dizzy') {
@@ -1151,7 +1261,7 @@ export class Game {
     if (st === 'land') { e.frame = e.ex ? EX.knee : d.fr.idle; this.faceTarget(e, this.pickTarget(e)); if (e.t > 0.3) e.set('idle'); return; }
     if (st === 'door') { this.faceTarget(e, this.pickTarget(e)); e.frame = e.t < 0.32 ? d.attacks[0].frStrike : d.fr.idle; if (e.t < 0.32) this.tryMove(e, 0, 160 * dt); if (e.t > 0.55) e.set('idle'); return; }
     if (st === 'hurt') { e.frame = (e.hitLow || e.hurtAlt) && e.ex ? EX.hurtLow : d.fr.hurt; this.slide(e, dt, 9); if (e.t > (d.boss ? 0.25 : 0.38)) e.set('idle'); return; }
-    if (st === 'block') { e.frame = e.tx ? TX.block : d.fr.idle; this.slide(e, dt, 10); if (e.t > 0.5) { e.set('idle'); e.cool = Math.min(e.cool, 0.15); } return; }
+    if (st === 'block') { e.frame = e.tx && !d.boss ? TX.block : d.fr.idle; this.slide(e, dt, 10); if (e.t > 0.5) { e.set('idle'); e.cool = Math.min(e.cool, 0.15); } return; }
     if (st === 'taunt') { e.frame = e.tx ? TX.taunt : d.fr.idle; this.faceTarget(e, this.pickTarget(e)); if (e.t > 1.0) { e.set('idle'); e.cool = rnd(0.2, 0.6); } return; }
     if (st === 'hold') {
       const h = e.holdHero; e.frame = e.tx ? TX.hold : d.fr.idle;
@@ -1170,7 +1280,7 @@ export class Game {
       // knocked flying into a crate / bin / drum smashes it
       if (st === 'fall' && Math.abs(e.vx) > 150) for (const pr of this.props) if (!pr.gone && Math.abs(pr.x - e.x) < 46 && Math.abs(pr.y - e.y) < 26) { this.hitProp(pr, e.lastHitBy, 3); this.spark(pr.x, pr.y, 40, 1.2); e.vx *= 0.45; this.quake = Math.max(this.quake, 5); }
       const edge = !!this.lock && ((e.vx < 0 && e.x < this.lockX() + 24) || (e.vx > 0 && e.x > this.lockX() + VW - 24));
-      if (!this.tryMove(e, e.vx * dt, 0) || edge) { if (st === 'fall' && !e.wallB && Math.abs(e.vx) > 300 && e.lastHitBy && e.hp > 0) this.wallBounce(e); else e.vx *= -0.3; }
+      if (!this.tryMove(e, e.vx * dt, 0) || edge) { if (Math.abs(e.vx) > 200) this.amb.jolt(e.x, this); if (st === 'fall' && !e.wallB && Math.abs(e.vx) > 300 && e.lastHitBy && e.hp > 0) this.wallBounce(e); else e.vx *= -0.3; }
       // a thug knocked flying bowls over anyone standing in the way
       if (st === 'fall' && Math.abs(e.vx) > 260 && e.z < 130) for (const o of this.enemies) {
         if (o === e || e.hitIds.has(o.id) || !this.hittable(o) || o.def.boss) continue;
@@ -1218,9 +1328,9 @@ export class Game {
       const a = e.atk!; e.frame = a.frStrike;
       if (a.kind === 'dash' || a.kind === 'lunge') {
         const sp = a.dashSpeed! * (a.kind === 'lunge' ? Math.max(0, 1 - e.t / a.strike) : 1);
-        if (!this.tryMove(e, e.face * sp * dt, 0) && a.kind === 'dash') e.t = a.strike;
+        if (!this.tryMove(e, e.face * sp * dt, 0) && a.kind === 'dash') { if (d.id === 'bulkhead' && e.t > 0.18) { this.wallStuck(e); return; } e.t = a.strike; }
         this.enemyStrike(e, a, 70);
-        if (a.kind === 'dash' && (e.x < this.lockX() + 30 || e.x > this.lockX() + VW - 30)) e.t = a.strike;
+        if (a.kind === 'dash' && ((e.x < this.lockX() + 30 && e.face < 0) || (e.x > this.lockX() + VW - 30 && e.face > 0))) { if (d.id === 'bulkhead' && e.t > 0.18) { this.wallStuck(e); return; } e.t = a.strike; }
       } else if (a.kind === 'toss') { if (e.t <= dt * 1.01) this.toss(e); }
       else if (a.kind === 'quake') { if (e.t <= dt * 1.01) this.groundPound(e, a); }
       else if (a.kind === 'spin') {
@@ -1233,16 +1343,22 @@ export class Game {
           if (Math.abs(h.x - e.x) < a.reach && Math.abs(h.y - e.y) < 30) { e.hitIds.add(h.id); this.damage(h, a.dmg, e, !!a.kd, 50, 320); }
         }
       }
+      else if (a.kind === 'grab') { if (e.t < 0.14 && this.bossGrab(e, a)) return; }
+      else if (a.kind === 'super') { if (e.t <= dt * 1.01) this.bossSuper(e, a); }
       else if (e.t < 0.1) this.enemyStrike(e, a, a.reach);
       if (a.kind === 'smash' && e.t < dt * 1.5) { this.quake = 10; this.fx.push({ kind: 'ring', x: e.x + e.face * 110, y: e.y, z: 0, vx: 0, vy: 0, vz: 0, t: 0, life: 0.35, s: 120, c: '#ffd070' }); sfx.play('slam'); }
-      if (e.t >= a.strike) { e.set('recover'); }
+      if (e.t >= a.strike) {
+        // Mama spins herself dizzy: a free opening
+        if (a.kind === 'spin' && d.id === 'mama' && e.hp > 0) { e.atk = null; e.set('dizzy'); e.t = 0.2; for (const h of this.heroes) this.callout(h, 'SHE\'S DIZZY! GO!'); }
+        else e.set('recover');
+      }
       return;
     }
     if (st === 'recover') {
       e.frame = e.t < 0.14 && e.atk ? e.atk.frStrike : d.fr.idle;
       if (e.t > 0.14) this.faceTarget(e, this.pickTarget(e));   // turn back round after a dash or lunge carried them past
       if (e.t >= (e.atk?.recover || 0.4)) {
-        e.atk = null; e.set('idle'); e.cool = rnd(0.5, 1.6) / (d.aggression * diffK().aggr) * (e.rage ? 0.55 : 1);
+        e.atk = null; e.set('idle'); e.cool = rnd(0.5, 1.6) / (d.aggression * diffK().aggr) * (e.rage ? 0.55 : 1) * (e.last ? 0.6 : 1);
         if (e.taunt) { e.taunt = false; e.set('taunt'); this.speak(e, d.voice === 'v' ? 'v_taunt' : d.voice === 's' ? 'st_taunt' : d.voice === 'g' ? 'g_taunt' : ['t_taunt1', 't_taunt2', 't_taunt3', 't_taunt4'][Math.floor(Math.random() * 4)], 2); }
       }
       return;
@@ -1251,6 +1367,8 @@ export class Game {
     const tgt = this.pickTarget(e);
     if (!tgt) { e.frame = d.fr.idle; return; }
     e.cool -= dt;
+    // bosses use the arena against you every few seconds
+    if (d.boss && e.hp > 0 && !this.vs) { e.hazT -= dt; if (e.hazT <= 0 && !this.hazards.length && Math.abs(e.x - tgt.x) > 140) { e.hazT = e.rage ? rnd(4.5, 6) : rnd(6.5, 8.5); e.face = Math.sign(tgt.x - e.x) || e.face; e.atk = null; e.set('haz'); return; } }
     // attack tokens: at most 2 enemies pressing one hero (bosses always)
     if (e.token !== tgt) {
       const n = this.enemies.filter((o) => o !== e && o.token === tgt && o.state !== 'down' && !o.gone).length;
@@ -1289,7 +1407,7 @@ export class Game {
     const ladder = this.onLadder(e);
     let moving = false;
     if (Math.abs(dx) > 8 || Math.abs(dy) > 5) {
-      const sp = d.speed * (pressing ? 1 : 0.6) * (e.rage ? 1.35 : 1);
+      const sp = d.speed * (pressing ? 1 : 0.6) * (e.rage ? 1.35 : 1) * (e.last ? 1.15 : 1);
       const mx = ladder ? 0 : clamp(dx, -sp * dt, sp * dt), my = clamp(dy, -d.speedY * dt, d.speedY * dt);
       moving = this.tryMove(e, mx, my);
       if (!moving && Math.abs(dx) > 8) this.tryMove(e, 0, (e.seed > 0.5 ? 1 : -1) * d.speedY * dt);
@@ -1341,6 +1459,205 @@ export class Game {
       if (Math.abs(h.x - e.x) < a.reach && Math.abs(h.y - e.y) < 70) this.damage(h, a.dmg, e, true, 60, 380);
     }
   }
+  // ---------- boss moves ----------
+  // 1. grab and slam: Mama swings you round and lets go, Bulkhead lifts you overhead and body-slams you. Mash to break free.
+  bossGrab(e: Enemy, a: EnemyAttack) {
+    for (const h of this.heroes) {
+      if (h.out || h.invuln > 0 || h.z > 60 || h.grabbedBy || ['fall', 'bounce', 'down', 'getup', 'dead', 'respawn', 'dropin', 'landing', 'arrive', 'special', 'super', 'team', 'grabbed', 'exit'].includes(h.state)) continue;
+      const dx = (h.x - e.x) * e.face;
+      if (dx > -20 && dx < a.reach && Math.abs(h.y - e.y) < 28) { this.startBossGrab(e, h); return true; }
+    }
+    return false;
+  }
+  startBossGrab(e: Enemy, h: Hero) {
+    this.dropWeapon(h); h.team = null; h.stompOn = null; if (h.held) { h.held.set('idle'); h.held.holder = null; h.held = null; }
+    if (!e.atk || e.atk.kind !== 'grab') e.atk = (e.def.rage || []).concat(e.def.attacks).find((a) => a.kind === 'grab') || null;
+    e.set('bgrab'); e.holdHero = h; h.grabbedBy = e; h.escape = 0; h.set('grabbed'); h.vx = 0; sfx.play('grab'); this.quake = Math.max(this.quake, 4);
+    this.callout(h, 'MASH TO BREAK FREE!');
+    this.speak(e, e.def.id === 'bulkhead' ? 'bh_taunt2' : 'v_taunt', 2);
+  }
+  updateBossGrab(e: Enemy, dt: number) {
+    const h = e.holdHero, d = e.def, a = e.atk;
+    if (!h || h.state !== 'grabbed' || h.grabbedBy !== e) { e.holdHero = null; e.set('recover'); return; }
+    e.frame = a ? a.frStrike : d.fr.idle;
+    if (d.id === 'mama') {
+      const ang = e.t * 11, r = 78, c = Math.cos(ang);
+      if (Math.sign(c) !== Math.sign(Math.cos((e.t - dt) * 11))) { sfx.play('swing'); }
+      e.face = c >= 0 ? 1 : -1;
+      h.x = e.x + c * r; h.y = e.y + Math.sin(ang) * 12 + 1; h.z = 46 + Math.abs(Math.sin(ang)) * 24; h.face = -e.face;
+      if (e.t >= 1.15) {
+        this.bossLetGo(e, h); this.damage(h, a?.dmg || 18, e, true, 150, 460);
+        if ((h.state as string) === 'fall') h.vx = e.face * 640;
+        this.quake = Math.max(this.quake, 8); sfx.play('throw'); e.set('recover');
+      }
+    } else {
+      const up = Math.min(1, e.t / 0.45);
+      h.x = e.x + e.face * (44 - 24 * up); h.y = e.y + 1; h.face = -e.face;
+      h.z = e.t < 0.7 ? 30 + up * 140 : Math.max(0, 170 - (e.t - 0.7) * 1000);
+      if (e.t >= 0.7 && h.z <= 0) {
+        this.bossLetGo(e, h); this.slamFx(h.x, h.y, 1.4); this.quake = Math.max(this.quake, 13); sfx.play('slam'); this.hitstop = Math.max(this.hitstop, 0.12);
+        this.damage(h, a?.dmg || 20, e, true, 30, 220); e.set('recover');
+      }
+    }
+  }
+  bossLetGo(e: Enemy, h: Hero) { e.holdHero = null; h.grabbedBy = null; h.set('idle'); }
+  bossBreak(e: Enemy, h: Hero) {
+    this.bossLetGo(e, h); h.z = 0; h.invuln = 0.7; h.vx = -e.face * 0; this.dust(h.x, h.y, 4);
+    e.atk = null; e.set('dizzy'); e.t = 0.45; e.vx = (Math.sign(e.x - h.x) || 1) * 160;
+    this.spark(e.x, e.y, e.height * 0.6, 1); sfx.play('hitHeavy'); this.quake = Math.max(this.quake, 6); this.hitstop = Math.max(this.hitstop, 0.08);
+    this.callout(h, 'BROKE FREE!'); h.score += 500;
+  }
+  // 2. the unblockable super: the boss flashes red and white for a second, then the whole floor erupts. Jump or dash through it.
+  bossSuper(e: Enemy, a: EnemyAttack) {
+    this.quake = 18; this.flashT = Math.max(this.flashT, 0.18); sfx.play('slam'); sfx.play('thunder'); this.slamFx(e.x, e.y, 2);
+    for (let i = 0; i < 3; i++) this.fx.push({ kind: 'ring', x: e.x, y: e.y, z: 0, vx: 0, vy: 0, vz: 0, t: -i * 0.08, life: 0.55, s: a.reach * (0.5 + i * 0.25), c: i % 2 ? '#ff3a2a' : '#ffffff' });
+    for (let i = 0; i < 18; i++) this.fx.push({ kind: 'shard', x: e.x + rnd(-a.reach, a.reach), y: e.y + rnd(-30, 30), z: 0, vx: rnd(-80, 80), vy: 0, vz: rnd(260, 620), t: 0, life: 0.9, s: rnd(4, 9), c: i % 2 ? '#6a5a6a' : '#9a8a8a', rot: rnd(0, 6) });
+    for (const h of this.heroes) {
+      if (h.out || h.invuln > 0 || h.z > 40 || ['dash', 'dashatk', 'airdash', 'fall', 'bounce', 'down', 'getup', 'dead', 'respawn', 'dropin', 'landing', 'arrive', 'special', 'super', 'team', 'exit'].includes(h.state)) continue;
+      if (Math.abs(h.x - e.x) < a.reach && Math.abs(h.y - e.y) < 90) { if (h.grabbedBy) this.releaseHold(h.grabbedBy, false); this.damage(h, a.dmg, e, true, 90, 430); }
+    }
+    for (const o of this.enemies) if (o !== e && !o.def.boss && this.hittable(o) && Math.abs(o.x - e.x) < a.reach && Math.abs(o.y - e.y) < 90) this.damage(o, 10, e, true, 60, 300);
+  }
+  // 3. at a third of their health the boss whistles up two more thugs
+  callBackup(e: Enemy) {
+    e.backup = true; sfx.play('whistle');
+    this.bubbles = this.bubbles.filter((b) => b.a !== e); this.bubbles.push({ a: e, text: e.def.id === 'mama' ? 'BOYS! GET IN HERE!' : 'DOOR CREW! NOW!', t: 0, life: 1.8 });
+    const yy = (dy: number) => this.walkable(this.lockX() + 160, e.y + dy) && this.walkable(this.lockX() + VW - 160, e.y + dy) ? e.y + dy : e.y;
+    const live = this.enemies.filter((o) => !o.def.boss && o.hp > 0 && !o.gone).length;
+    this.spawnEnemy('rivet', 0, yy(-36), 'left', e.wave, 2);
+    if (live < 2) this.spawnEnemy('spoke', 0, yy(36), 'right', e.wave, 1);
+  }
+  // 4. arena hazards: Mama boots a burning oil drum along the roof, Bulkhead stamps and the Roxy's chandelier comes down
+  updateBossHaz(e: Enemy, dt: number) {
+    const d = e.def, m = d.attacks[0]; e.frame = e.t < 0.16 ? m.frWind : m.frStrike;
+    if (e.t >= 0.16 && e.t - dt < 0.16) {
+      const tgt = this.pickTarget(e);
+      if (d.id === 'mama') {
+        this.hazards.push({ kind: 'drum', x: e.x + e.face * 70, y: e.y, z: 0, vx: e.face * 430, vy: tgt ? clamp((tgt.y - e.y) * 0.6, -45, 45) : 0, t: 0, warn: 0, rot: 0, hit: new Set(), landed: false, gone: false });
+        sfx.play('wood'); sfx.play('whoosh'); this.dust(e.x + e.face * 70, e.y, 5);
+        this.bubbles = this.bubbles.filter((b) => b.a !== e); this.bubbles.push({ a: e, text: 'HOT DELIVERY!', t: 0, life: 1.3 });
+      } else {
+        this.hazards.push({ kind: 'chand', x: tgt ? tgt.x : e.x, y: tgt ? tgt.y : e.y, z: 760, vx: 0, vy: 0, t: 0, warn: 1.0, rot: 0, hit: new Set(), landed: false, gone: false });
+        sfx.play('slam'); this.quake = Math.max(this.quake, 8); this.dust(e.x, e.y, 6);
+        this.bubbles = this.bubbles.filter((b) => b.a !== e); this.bubbles.push({ a: e, text: 'LOOK UP!', t: 0, life: 1.3 });
+      }
+    }
+    if (e.t > 0.5) { e.set('idle'); e.cool = Math.max(e.cool, 0.4); }
+  }
+  updateHazards(dt: number) {
+    const hurt = (a: Hero | Enemy) => a instanceof Hero ? !a.out && !['fall', 'bounce', 'down', 'getup', 'dead', 'respawn', 'dropin', 'landing', 'arrive', 'exit'].includes(a.state) : this.hittable(a) && !a.def.boss;
+    for (const hz of this.hazards) {
+      hz.t += dt;
+      if (hz.kind === 'drum') {
+        hz.x += hz.vx * dt; const ny = hz.y + hz.vy * dt; if (this.walkable(hz.x, ny)) hz.y = ny; else hz.vy = 0;
+        hz.rot += hz.vx * dt / 26;
+        if (Math.random() < dt * 40) this.fx.push({ kind: 'flame', x: hz.x + rnd(-14, 14), y: hz.y + 1, z: rnd(36, 56), vx: -hz.vx * 0.15, vy: 0, vz: rnd(60, 140), t: 0, life: rnd(0.25, 0.45), s: rnd(7, 12) });
+        for (const a of [...this.heroes, ...this.enemies]) {
+          if (hz.hit.has(a.id) || !hurt(a) || a.z > 46 || Math.abs(a.x - hz.x) > 44 || Math.abs(a.y - hz.y) > 26) continue;
+          hz.hit.add(a.id); this.damage(a, 12, null, true, 60, 360); if (a.state === 'fall') a.vx = Math.sign(hz.vx) * 360; sfx.play('thud');
+        }
+        if (hz.x < this.lockX() - 140 || hz.x > this.lockX() + VW + 140 || hz.t > 5) hz.gone = true;
+      } else {
+        if (hz.t >= hz.warn) hz.z = Math.max(0, 760 - (hz.t - hz.warn) * 2600);
+        if (hz.t >= hz.warn && hz.z <= 0 && !hz.landed) {
+          hz.landed = true; this.quake = Math.max(this.quake, 13); this.hitstop = Math.max(this.hitstop, 0.06); sfx.play('glass'); sfx.play('crash'); sfx.play('slam'); this.dust(hz.x, hz.y, 10);
+          for (let i = 0; i < 26; i++) this.fx.push({ kind: 'shard', x: hz.x + rnd(-50, 50), y: hz.y + rnd(-10, 10), z: rnd(5, 40), vx: rnd(-320, 320), vy: rnd(-40, 40), vz: rnd(150, 520), t: 0, life: 1.1, s: rnd(3, 8), c: i % 4 === 0 ? '#e8b040' : i % 4 === 1 ? '#b0182a' : i % 2 ? '#d8f0ff' : '#ffffff', rot: rnd(0, 6) });
+          for (const a of [...this.heroes, ...this.enemies]) {
+            if (!hurt(a) || a.z > 60 || Math.abs(a.x - hz.x) > 100 || Math.abs(a.y - hz.y) > 44) continue;
+            this.damage(a, 16, null, true, 50, 320); if (a.state === 'fall') a.vx = (Math.sign(a.x - hz.x) || 1) * 300;
+          }
+        }
+        if (hz.landed && hz.t > hz.warn + 2.4) hz.gone = true;
+      }
+    }
+    this.hazards = this.hazards.filter((h) => !h.gone);
+  }
+  drawHazard(g: CanvasRenderingContext2D, hz: Game['hazards'][number], cx: number, cy: number, front: boolean) {
+    const x = hz.x - cx, y = hz.y - cy;
+    if (hz.kind === 'drum') {
+      if (front) return;
+      g.fillStyle = 'rgba(10,5,25,0.4)'; g.beginPath(); g.ellipse(x, y, 30, 8, 0, 0, 7); g.fill();
+      g.save(); g.translate(x, y - 27); g.rotate(hz.rot);
+      g.fillStyle = '#7a2e18'; g.strokeStyle = '#1a0d0a'; g.lineWidth = 3; g.beginPath(); g.arc(0, 0, 26, 0, 7); g.fill(); g.stroke();
+      g.strokeStyle = '#b0502a'; g.lineWidth = 3; g.beginPath(); g.arc(0, 0, 19, 0, 7); g.stroke();
+      g.strokeStyle = '#3a1408'; g.lineWidth = 4; g.beginPath(); for (let k = 0; k < 3; k++) { const an = k * Math.PI / 3; g.moveTo(Math.cos(an) * -16, Math.sin(an) * -16); g.lineTo(Math.cos(an) * 16, Math.sin(an) * 16); } g.stroke();
+      g.fillStyle = '#c86a3a'; g.beginPath(); g.arc(0, 0, 5, 0, 7); g.fill();
+      g.restore();
+      return;
+    }
+    if (!front && !hz.landed) {
+      // the shadow grows and darkens under the chandelier before it drops
+      const k = Math.min(1, hz.t / hz.warn), blink = Math.floor(hz.t * 10) % 2;
+      g.fillStyle = `rgba(10,0,20,${0.25 + 0.4 * k})`; g.beginPath(); g.ellipse(x, y, 40 + 60 * k, (40 + 60 * k) * 0.3, 0, 0, 7); g.fill();
+      g.strokeStyle = blink ? '#ff3a2a' : '#ffe14a'; g.lineWidth = 3; g.setLineDash([10, 8]); g.beginPath(); g.ellipse(x, y, 100, 30, 0, 0, 7); g.stroke(); g.setLineDash([]);
+      return;
+    }
+    if (front === !hz.landed) {
+      const lz = hz.landed ? 0 : hz.z, yy = y - lz, al = hz.landed ? Math.max(0, Math.min(1, (hz.warn + 2.4 - hz.t) / 0.6)) : 1;
+      if (lz > 0 && hz.t < hz.warn) return;   // still up in the dark
+      g.save(); g.globalAlpha = al;
+      if (!hz.landed) { g.strokeStyle = '#3a2a1a'; g.lineWidth = 3; g.beginPath(); g.moveTo(x, yy - 70); g.lineTo(x, -20); g.stroke(); }
+      const sq = hz.landed ? 0.55 : 1;
+      g.translate(x, yy); g.scale(1, sq);
+      // gold frame with arms, candles and hanging crystals
+      g.fillStyle = '#e8b040'; g.strokeStyle = '#4a2a08'; g.lineWidth = 3;
+      g.beginPath(); g.ellipse(0, -34, 74, 14, 0, 0, 7); g.fill(); g.stroke();
+      g.beginPath(); g.moveTo(-6, -40); g.lineTo(-10, -78); g.lineTo(10, -78); g.lineTo(6, -40); g.closePath(); g.fill(); g.stroke();
+      g.beginPath(); g.ellipse(0, -52, 40, 8, 0, 0, 7); g.fill(); g.stroke();
+      for (let k = -3; k <= 3; k++) {
+        const cx2 = k * 22; g.fillStyle = '#f8f0e0'; g.fillRect(cx2 - 3, -50 - Math.abs(k) * 2, 6, 12);
+        if (!hz.landed) { g.fillStyle = '#ffd060'; g.beginPath(); g.ellipse(cx2, -55 - Math.abs(k) * 2, 3, 5, 0, 0, 7); g.fill(); }
+        g.strokeStyle = '#d8f0ff'; g.lineWidth = 2; g.beginPath(); g.moveTo(cx2, -22); g.lineTo(cx2, -8 - (k & 1) * 6); g.stroke();
+        g.fillStyle = '#ffffff'; g.beginPath(); g.moveTo(cx2, -10 - (k & 1) * 6); g.lineTo(cx2 - 3, -4 - (k & 1) * 6); g.lineTo(cx2, 2 - (k & 1) * 6); g.lineTo(cx2 + 3, -4 - (k & 1) * 6); g.closePath(); g.fill();
+      }
+      g.restore();
+    }
+  }
+  // 5. stun openings: Bulkhead charging into a wall sticks there seeing stars
+  wallStuck(e: Enemy) {
+    e.atk = null; e.set('dizzy'); e.t = -0.8; e.vx = -e.face * 90;
+    this.quake = Math.max(this.quake, 12); this.hitstop = Math.max(this.hitstop, 0.1); sfx.play('slam'); sfx.play('crash');
+    for (let i = 0; i < 12; i++) this.fx.push({ kind: 'shard', x: e.x + e.face * 40, y: e.y, z: rnd(40, e.height * 0.8), vx: -e.face * rnd(40, 260), vy: rnd(-20, 20), vz: rnd(120, 380), t: 0, life: 0.9, s: rnd(3, 7), c: i % 2 ? '#8a7a8a' : '#c8b8a8', rot: rnd(0, 6) });
+    for (const h of this.heroes) this.callout(h, 'HE\'S STUCK! GO!');
+  }
+  // 6. last stand at 15%: a slow-motion roar, then faster and meaner, and the music drops to drums
+  lastStand(e: Enemy) {
+    e.last = true; e.rage = true; e.invuln = 0.8; e.atk = null; e.set('taunt'); e.cool = 0.3;
+    this.slow = 0.3; this.slowT = 0.9; this.quake = Math.max(this.quake, 12); this.flashT = 0.2;
+    this.banner = 'LAST STAND!'; this.bannerT = 1.8; sfx.play('growl'); sfx.play('boss'); sfx.intense(true);
+    this.speak(e, e.def.id === 'bulkhead' ? 'bh_taunt2' : 'v_taunt', 3);
+  }
+  // 7. reads: spam one move on a boss and they start blocking it, or catch your leg
+  static READ = new Set(['attack', 'dashatk', 'jumpatk', 'back', 'launch', 'sweep', 'charge', 'airdash', 'wswing']);
+  readMove(e: Enemy, h: Hero) {
+    if (!Game.READ.has(h.state)) return false;
+    const key = h.state + (h.state === 'attack' ? h.step : ''), now = this.time;
+    e.reads = e.reads.filter((r) => now - r[1] < 7); e.reads.push([key, now]); if (e.reads.length > 6) e.reads.shift();
+    if (e.reads.length < 5 || e.reads.filter((r) => r[0] === key).length < 4) return false;
+    if (!['idle', 'walk', 'recover', 'hurt', 'block'].includes(e.state) || Math.random() > 0.75) return false;
+    e.reads = [];
+    const kick = ['jumpatk', 'dashatk', 'airdash', 'sweep'].includes(h.state) || (h.state === 'attack' && h.step === 2);
+    e.face = Math.sign(h.x - e.x) || e.face; sfx.play('block');
+    this.fx.push({ kind: 'spark', x: e.x + e.face * 30, y: e.y, z: Math.max(30, h.z + e.height * 0.5), vx: 0, vy: 0, vz: 0, t: 0, life: 0.08, s: 0.9, c: '#8ad8ff', rot: rnd(0, 6), w: 'hit' });
+    if (kick && !h.grabbedBy && h.z < 100 && Math.abs(h.y - e.y) < 30) { h.z = Math.min(h.z, 40); this.startBossGrab(e, h); this.callout(h, 'LEG CAUGHT! MASH!'); return true; }
+    e.atk = null; e.set('block'); e.vx = h.face * 100; e.cool = 0; this.hitstop = Math.max(this.hitstop, 0.06);
+    this.callout(h, 'READ YOU! MIX IT UP!');
+    return true;
+  }
+  // 8. battle damage: Mama's bandana tears, Bulkhead's spiked collar snaps, then cuts, bruises and torn clothes
+  bossTear(e: Enemy, lv: number) {
+    const bh = e.def.id === 'bulkhead', z = e.height * 0.88;
+    for (let i = 0; i < (lv === 2 ? 12 : 7); i++) this.fx.push({ kind: 'shard', x: e.x + rnd(-10, 10), y: e.y, z: z + rnd(-6, 10), vx: rnd(-200, 200), vy: rnd(-20, 20), vz: rnd(200, 460), t: 0, life: 1, s: bh ? rnd(2, 5) : rnd(5, 10), c: bh ? (i % 2 ? '#c8c8d8' : '#5a5a6a') : (i % 2 ? '#c0282a' : '#8a1018'), rot: rnd(0, 6) });
+    if (bh) sfx.play('pipe'); else sfx.play('whoosh');
+    if (e.lastHitBy) this.callout(e.lastHitBy, bh ? (lv === 2 ? 'COLLAR SNAPPED!' : 'HE\'S BLEEDING!') : (lv === 2 ? 'BANDANA RIPPED!' : 'BANDANA TORN!'));
+  }
+  // 9. the big KO: freeze frame, slow-mo zoom, the scream, and cash raining down
+  bossKO(e: Enemy, from: Hero | Enemy | null) {
+    this.impactT = 0.32; this.impactA = from instanceof Hero ? [from, e] : [e]; this.impactCool = 1.2;
+    this.banner = 'K.O.!'; this.bannerT = 2.6; sfx.intense(false); sfx.play('bell');
+    for (let i = 0; i < 40; i++) this.fx.push({ kind: 'cash', x: e.x + rnd(-420, 420), y: e.y + rnd(-50, 50), z: rnd(300, 760), vx: rnd(-20, 20), vy: 0, vz: -rnd(70, 140), t: 0, life: 3.4, s: rnd(0.8, 1.2), rot: rnd(0, 6) });
+    for (let i = 0; i < 3; i++) { const it = new Item('cash'); it.x = e.x + (i - 1) * 70; it.y = e.y + rnd(-10, 10); it.z = 200 + i * 60; it.vz = 0; it.atlas = ART.atlas.props; it.life = 20; this.items.push(it); }
+  }
   enemyWalk(e: Enemy) {
     const d = e.def;
     return e.ex ? EX.walk[Math.floor(this.time * (d.skates ? 6 : 10) + e.seed * 4) % 4] : d.fr.walk[Math.floor(this.time * (d.skates ? 4 : 7) + e.seed * 3) % 2];
@@ -1358,6 +1675,7 @@ export class Game {
   }
   telegraph(e: Enemy) {
     const v = e.def.voice;
+    if (e.atk?.kind === 'super') { this.flashT = Math.max(this.flashT, 0.12); sfx.play('growl'); sfx.play('boss'); for (const h of this.heroes) this.callout(h, 'JUMP OR DASH!'); return; }
     if (e.def.boss) { sfx.play('growl'); if (Math.random() < 0.3) this.speak(e, e.def.id === 'bulkhead' ? (Math.random() < 0.5 ? 'bh_taunt1' : 'bh_taunt2') : 'v_taunt'); }
     else if (Math.random() < 0.06) this.speak(e, v === 'v' ? 'v_taunt' : v === 's' ? 'st_taunt' : v === 'g' ? 'g_taunt' : ['t_taunt1', 't_taunt2', 't_taunt3', 't_taunt4'][Math.floor(Math.random() * 4)]);
   }
@@ -1664,6 +1982,7 @@ export class Game {
       if (f.kind === 'shard') { f.vz -= GRAV * dt; f.z = Math.max(0, f.z + f.vz * dt); if (f.z === 0) { f.vx *= 0.8; f.vz = Math.abs(f.vz) * 0.3; } f.rot! += dt * 10; }
       else if (f.kind === 'hat') { f.vz -= GRAV * dt; f.z = Math.max(0, f.z + f.vz * dt); if (f.z === 0) { f.vx *= 0.6; f.vz = Math.abs(f.vz) > 120 ? Math.abs(f.vz) * 0.35 : 0; f.rot! *= 0.5; } else f.rot! += dt * 14 * Math.sign(f.vx || 1); if (Math.abs(f.vx) < 8) f.vx = 0; }
       else if (f.kind === 'drop') { f.vz -= GRAV * dt; f.z += f.vz * dt; if (f.z < 0) f.t = f.life; }
+      else if (f.kind === 'cash') { f.z = Math.max(0, f.z + f.vz * dt); f.x += Math.sin(f.t * 5 + f.rot!) * 60 * dt; }
       else f.z += f.vz * dt;
     }
     this.fx = this.fx.filter((f) => f.t < f.life);
@@ -1702,8 +2021,10 @@ export class Game {
       const gr = g.createRadialGradient(f.x - cx, f.y - cy, 4, f.x - cx, f.y - cy, 80); gr.addColorStop(0, '#ffd060'); gr.addColorStop(0.5, '#ff6a10'); gr.addColorStop(1, 'rgba(255,60,0,0)');
       g.fillStyle = gr; g.beginPath(); g.ellipse(f.x - cx, f.y - cy, 80, 24, 0, 0, Math.PI * 2); g.fill(); g.restore();
     }
+    for (const hz of this.hazards) this.drawHazard(g, hz, cx, cy, false);
     all.sort((a, b) => a.y - b.y || (a.kind === 'hero' ? 1 : 0) - (b.kind === 'hero' ? 1 : 0));
     for (const a of all) this.drawActor(g, a, cx, cy);
+    for (const hz of this.hazards) this.drawHazard(g, hz, cx, cy, true);
     if (this.freezeT > 0 && this.superBy) { g.fillStyle = 'rgba(20,0,30,' + (0.5 * Math.min(1, this.freezeT * 4)) + ')'; g.fillRect(-VW, -VH, VW * 3, VH * 3); this.drawActor(g, this.superBy, cx, cy); }
     for (const sh of this.shots) {
       const x = sh.x - cx, y = sh.y - sh.z - cy;
@@ -1868,7 +2189,15 @@ export class Game {
     if (wpn && alpha > 0.5) { g.save(); if (rot) { g.translate(x, y - piv); g.rotate(rot); g.translate(-x, -(y - piv)); } this.drawHeld(g, a as Hero | Enemy, x, y, sx, sy); g.restore(); }
     // charging a power blow: the body glows hotter until it's ready
     if (hh && hh.chargeT > 0.18) { const k = Math.min(1, (hh.chargeT - 0.18) / (CHARGE_T - 0.18)); const full = hh.chargeT >= CHARGE_T; g.save(); g.globalCompositeOperation = 'lighter'; drawFrameX(g, silhouette(a.atlas, full ? '#ffe070' : hh.def.colour), a.frame, x + rnd(-1, 1) * k * 2, y, a.face < 0, sx * (1 + 0.04 * k), sy * (1 + 0.03 * k), rot, (full ? 0.35 + 0.25 * Math.sin(this.time * 30) : 0.3 * k), piv); g.restore(); if (Math.random() < 0.3 * k) this.fx.push({ kind: 'spark', x: a.x + rnd(-30, 30), y: a.y, z: a.z + rnd(20, a.height), vx: 0, vy: 0, vz: 0, t: 0, life: 0.1, s: 0.4, rot: rnd(0, 6) }); }
-    drawFrameX(g, a.atlas, a.frame, x, y, a.face < 0, sx, sy, rot, alpha, piv);
+    const en = a.kind === 'enemy' ? a as Enemy : null;
+    drawFrameX(g, en && en.scar ? battered(a.atlas, en.scar) : a.atlas, a.frame, x, y, a.face < 0, sx, sy, rot, alpha, piv);
+    // the unblockable super's tell: flashing red and white, with a warning sign overhead
+    if (en && st === 'wind' && en.atk?.kind === 'super') {
+      const on = Math.floor(this.time * 14) % 2; drawFrameX(g, silhouette(a.atlas, on ? '#ffffff' : '#ff2a1a'), a.frame, x, y, a.face < 0, sx, sy, rot, 0.6, piv);
+      const wy = y - a.height * sy - 34 - Math.abs(Math.sin(this.time * 9)) * 6;
+      g.save(); g.translate(x, wy); g.fillStyle = on ? '#ffe14a' : '#ff3a2a'; g.strokeStyle = '#1a0d2a'; g.lineWidth = 4; g.beginPath(); g.moveTo(0, -24); g.lineTo(22, 14); g.lineTo(-22, 14); g.closePath(); g.stroke(); g.fill();
+      g.fillStyle = '#1a0d2a'; g.font = '20px "Press Start 2P", monospace'; g.textAlign = 'center'; g.fillText('!', 2, 11); g.restore();
+    }
     if (st === 'dizzy') this.drawStars(g, x, y - a.height - 6, a.t);
     if ((a as Enemy).rage && a.hp > 0) drawFrameX(g, silhouette(a.atlas, '#ff2a1a'), a.frame, x, y, a.face < 0, sx, sy, rot, alpha * (0.22 + 0.14 * Math.sin(this.time * 9)), piv);
     if (a.fadeOut > 0) drawFrameX(g, silhouette(a.atlas, '#07030e'), a.frame, x, y, a.face < 0, sx, sy, rot, Math.min(1, a.fadeOut * 1.5) * alpha, piv);
@@ -2032,6 +2361,13 @@ export class Game {
   drawFx(g: CanvasRenderingContext2D, f: Fx, cx: number, cy: number) {
     const x = f.x - cx, y = f.y - f.z - cy; const k = f.t / f.life;
     if (f.kind === 'crack') return;
+    if (f.kind === 'cash') {
+      const fl = Math.sin(f.t * 7 + f.rot!), al = f.t > f.life - 0.5 ? (f.life - f.t) / 0.5 : 1;
+      g.save(); g.globalAlpha = al; g.translate(x, y); g.rotate(f.z > 0 ? fl * 0.6 : f.rot!); g.scale(f.s, f.s * (f.z > 0 ? Math.abs(Math.cos(f.t * 6 + f.rot!)) * 0.8 + 0.2 : 0.5));
+      g.fillStyle = '#5ab85a'; g.strokeStyle = '#1a3a1a'; g.lineWidth = 1.5; g.fillRect(-11, -6, 22, 12); g.strokeRect(-11, -6, 22, 12);
+      g.fillStyle = '#d8ffc8'; g.font = 'bold 9px monospace'; g.textAlign = 'center'; g.fillText('$', 0, 3.5); g.restore();
+      return;
+    }
     if (f.kind === 'spark' && f.w === 'hit') {
       // a small, sharp hit spark: a hard white star with a yellow edge, gone in a few frames, no glow
       g.save(); g.translate(Math.round(x), Math.round(y)); g.rotate(f.rot!);

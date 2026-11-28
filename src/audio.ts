@@ -106,6 +106,7 @@ export function play(name: string) {
     case 'whoosh': noise(t, 0.35, 600, 1.2, 0.35, 'bandpass', sfxBus, 2400); break;
     case 'cheer': for (let i = 0; i < 6; i++) noise(t + i * 0.05, 0.9, 900 + i * 220, 2, 0.12); break;
     case 'select': tone(t, 0.07, 990, 990, 0.18, 'square'); break;
+    case 'whistle': tone(t, 0.16, 2300, 2700, 0.16, 'sine'); tone(t + 0.2, 0.38, 2700, 2100, 0.16, 'sine'); break;
     case 'confirm': [523, 784, 1046].forEach((f, i) => tone(t + i * 0.05, 0.12, f, f, 0.22, 'square')); break;
   }
 }
@@ -139,7 +140,7 @@ const mtof = (m: number) => 440 * Math.pow(2, (m - 69) / 12);
 let musEl: HTMLAudioElement | null = null; let synthSong = '';
 const fadeOut = (el: HTMLAudioElement) => { const v0 = el.volume; let k = 1; const id = setInterval(() => { k -= 0.1; el.volume = Math.max(0, v0 * k); if (k <= 0) { clearInterval(id); el.pause(); } }, 40); };
 export function music(name: string) {
-  if (playing === name) return; playing = name;
+  if (playing === name) return; playing = name; intenseOn = false;
   if (musEl) { fadeOut(musEl); musEl = null; }
   const file = vol.recorded ? ((REC as any).music as Record<string, string>)[name] : undefined;
   if (file) {
@@ -156,12 +157,26 @@ function startSynth(name: string) {
   synthSong = name; step = 0; if (ac) nextT = ac.currentTime + 0.05;
   if (!musTimer) musTimer = window.setInterval(tick, 25);
 }
+// a boss's last stand: the tune drops out (recorded music ducks right down) and only pounding drums are left
+let intenseOn = false;
+export function intense(on: boolean) {
+  if (intenseOn === on) return; intenseOn = on;
+  if (musEl) musEl.volume = Math.min(1, vol.music * 1.6) * (on ? 0.12 : 1);
+  if (on) { if (ac) nextT = ac.currentTime + 0.05; if (!musTimer) musTimer = window.setInterval(tick, 25); }
+}
 function tick() {
-  if (!ac || ac.state !== 'running' || !synthSong) return;
-  const song = SONGS[synthSong]; const sp = 60 / (song.bpm || BPM) / 4;
+  if (!ac || ac.state !== 'running' || (!synthSong && !intenseOn)) return;
+  const song = SONGS[synthSong || 'boss']; const sp = 60 / (intenseOn ? 138 : song.bpm || BPM) / 4;
   if (nextT < ac.currentTime - 0.3) nextT = ac.currentTime + 0.02;
   while (nextT < ac.currentTime + 0.12) {
     const t = nextT, i = step % 32;
+    if (intenseOn) {
+      if (i % 4 === 0 || i % 16 === 10) tone(t, 0.16, 130, 40, 0.75, 'sine', musBus);
+      if (i % 8 === 4) { noise(t, 0.16, 1600, 0.6, 0.5, 'bandpass', musBus); tone(t, 0.08, 220, 160, 0.2, 'triangle', musBus); }
+      if (i >= 26 && i % 2 === 0) tone(t, 0.14, 160 - (i - 26) * 12, 70, 0.45, 'sine', musBus);   // tom fill
+      if (i % 2 === 1) noise(t, 0.03, 8000, 1, 0.1, 'highpass', musBus);
+      nextT += sp; step++; continue;
+    }
     const b = song.bass[i]; if (b) tone(t, sp * 1.6, mtof(b), mtof(b), 0.32, 'sawtooth', musBus);
     if (i % 4 === 0) { tone(t, 0.12, 120, 45, 0.55, 'sine', musBus); }
     if (i % 8 === 4) { noise(t, 0.12, 1800, 0.6, 0.35, 'bandpass', musBus); }
