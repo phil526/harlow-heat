@@ -157,7 +157,7 @@ export class Ride {
     S[14].arch = 'THE RIDE  ·  KESSLER AVE'; S[c1 + 4].arch = 'HARLOW BRIDGE'; S[c2 + 4].arch = 'RIVERTOWN DOCKS'; S[fin - 1].arch = 'FINISH';
     for (let i = 2; i < 46; i += 2) S[i].crowd = true;
     for (let i = fin - 44; i < Math.min(S.length, fin + 24); i += 2) S[i].crowd = true;
-    this.crossSeg = c2 + 450; S[this.crossSeg].cross = true; S[this.crossSeg].sprites = [];
+    this.crossSeg = c2 + 450; // the level crossing and its train were taken out (Philip, 28 Nov); the spot just keeps the road clear
     const SC = 1250; S[SC].shortcut = true; this.scSeg = SC; for (let i = SC - 48; i < SC; i += 12) S[i].scArrow = true;
     for (let i = SC - 24; i < SC + 10; i++) S[i].sprites = S[i].sprites.filter((q) => q.x < 0 || q.x > 2.2);
     for (let i = 300; i < fin - 100; i += 150 + Math.floor(R() * 120)) { const q = S[i]; if (!q.tunnel && q.city !== 1 && Math.abs(i - this.crossSeg) > 40 && Math.abs(i - SC) > 20) q.oil = [-0.6, 0, 0.6][Math.floor(R() * 3)] + (R() - 0.5) * 0.2; }
@@ -198,7 +198,6 @@ export class Ride {
     if (this.stopT > 0) { this.stopT -= dt; dt *= 0.08; }
     // level crossing: a freight train rolls across when the leading hero gets close
     const lead = this.heroes.reduce((a, b) => (a.z > b.z ? a : b));
-    if (!this.trainStarted && this.state === 'race' && lead.z > (this.crossSeg - 225) * SEG) { this.trainStarted = true; this.trainT = 3.6; this.banner = 'TRAIN COMING!'; this.bannerT = 1.6; }
     if (this.trainT > 0) { this.trainT -= dt; this.bellT -= dt; if (this.bellT <= 0 && Math.abs(lead.z - this.crossSeg * SEG) < SEG * 290) { this.bellT = 0.45; sfx.play('bell'); } }
     // storm over the bridge
     if (this.seg(this.camZ + PLAYERZ).city === 1 && this.state === 'race') { this.boltT -= dt; if (this.boltT <= 0) { this.boltT = rnd(5, 9); this.flashT = 0.22; setTimeout(() => sfx.play('thunder'), 250); } }
