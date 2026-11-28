@@ -2,6 +2,7 @@ import { S } from './settings';
 // THE RIDE: pseudo-3D combat motorbike race between stages.
 import { Atlas, drawFrame, drawFrameX } from './sprites';
 import { HX, HX2, HX3, HX5 } from './defs';
+import { BLDG_WIN, BLDG_LIGHT, SKY_WIN, SKY_TOPS } from './lifeData';
 import { ART } from './assets';
 import { Pad, blankPad, rumble, touch } from './input';
 import * as sfx from './audio';
@@ -55,6 +56,7 @@ export class Ride {
   segs: Seg[] = []; len = 0; riders: Rider[] = []; heroes: Rider[] = []; cars: Car[] = [];
   scSeg = -99; secrets = 0; camZ = 0; camX = 0; t = 0; state: 'intro' | 'count' | 'race' | 'done' = 'intro'; countT = 0; introT = 0;
   get dimAt() { return this.timeUp ? 1.5 : 4.6; } // the results card waits for the salute
+  skyEvt: { k: string; t: number; dur: number; y: number; dir: number } | null = null; skyNext = 10; // a plane, the blimp or the black helicopter crossing the sky now and then
   result = ''; resultT = 0; banner = ''; bannerT = 0; shake = 0; skyOff = 0; fade = 1;
   finishOrder: Rider[] = []; onDone: () => void = () => {};
   smoke: { x: number; y: number; vx: number; vy: number; t: number; life: number; r: number }[] = [];
@@ -253,6 +255,8 @@ export class Ride {
     this.camZ = rear.z - PLAYERZ * this.fovK; this.camX += ((ref.reduce((s, h) => s + h.x, 0) / ref.length) * ROADW * 0.75 - this.camX) * Math.min(1, dt * 4);
     if (this.state === 'race' && (this.heroes.some((h) => !h.cpu) ? this.heroes.filter((h) => !h.cpu) : this.heroes).every((h) => h.finished)) { this.state = 'done'; this.resultT = 0; this.onDone(); }
     if (this.state === 'done') this.resultT += dt;
+    if (this.skyEvt) { this.skyEvt.t += dt; if (this.skyEvt.t > this.skyEvt.dur) { this.skyEvt = null; this.skyNext = rnd(18, 28); } }
+    else if (this.state === 'race' && (this.skyNext -= dt) <= 0) { const k = pick(['plane', 'blimp', 'heli']); this.skyEvt = { k, t: 0, dur: k === 'blimp' ? 24 : k === 'plane' ? 15 : 11, y: rnd(0.21, 0.3), dir: Math.random() < 0.5 ? 1 : -1 }; }
     this.skyOff += this.seg(this.camZ + SEG * 4).curve * rear.speed / MAXS * dt * 0.02;
   }
   rocket(h: Rider) {
@@ -682,9 +686,10 @@ export class Ride {
       if (Math.floor(this.t * 1.5) % 2) { g.fillStyle = '#ff2a2a'; g.beginPath(); g.arc(tx + 33, ty - 64, 4, 0, 7); g.fill(); } }
     if (sk) {
       const sh = H * 0.5, sw = sk.width * (sh / sk.height); const off = ((this.skyOff * 2000) % sw + sw) % sw;
-      for (let x = -off - sw; x < W + sw; x += sw) g.drawImage(sk, Math.floor(x), introLift * 140, Math.ceil(sw) + 1, sh);
+      for (let x = -off - sw; x < W + sw; x += sw) { g.drawImage(sk, Math.floor(x), introLift * 140, Math.ceil(sw) + 1, sh); if (x < W && x + sw > 0) this.skyLife(g, Math.floor(x), introLift * 140, sh / sk.height); }
       if (night > 0) { g.fillStyle = `rgba(8,4,26,${night * 0.55})`; g.fillRect(-20, introLift * 140, W + 40, sh); }
     }
+    if (this.skyEvt) this.drawSkyEvt(g, W, H, night);
     // near layer: lit tenement silhouettes scrolling faster than the skyline
     const nl = this.near(); const nw = nl.width, noff = ((this.skyOff * 2000 * 1.7) % nw + nw) % nw;
     for (let x = -noff - nw; x < W + nw; x += nw) g.drawImage(nl, Math.floor(x), H * 0.33 + introLift * 140);
@@ -716,6 +721,7 @@ export class Ride {
       this.drawScenery(g, p, night);
       if (s.works !== undefined && p.sy2 < p.clip) { const e = s.works > 0 ? 0.36 : -0.36; g.strokeStyle = (s.i >> 1) % 2 ? '#ff2a2a' : '#f4f4f4'; g.lineWidth = Math.max(1, p.w1 * 0.008); g.beginPath(); g.moveTo(p.sx1 + p.w1 * e, p.sy1 - p.w1 * 0.11); g.lineTo(p.sx2 + p.w2 * e, p.sy2 - p.w2 * 0.11); g.stroke(); } // red-and-white tape strung along the cones
       for (const sp of s.sprites) this.drawSprite(g, 'road', sp.f, p.sx1 + p.sc1 * sp.x * ROADW * W / 2, p.sy1, p.sc1, sp.k === 'bldg' ? 2600 : sp.k === 'board' ? 1500 : sp.k === 'lamp' ? 700 : sp.k === 'sign' ? 900 : sp.k === 'rail' ? 650 : 320, p.clip, sp.s < 0);
+      for (const sp of s.sprites) if (sp.k === 'bldg') this.bldgLife(g, sp.f, p.sx1 + p.sc1 * sp.x * ROADW * W / 2, p.sy1, p.sc1, p.clip, sp.s < 0, s.i);
       for (const c of carsAt.get(s.i) || []) { const pc = (c.z % SEG) / SEG; const sc = p.sc1 + (p.sc2 - p.sc1) * pc; const sx = p.sx1 + (p.sx2 - p.sx1) * pc + sc * c.x * ROADW * W / 2; const sy = p.sy1 + (p.sy2 - p.sy1) * pc; this.drawSprite(g, 'traffic', ({ taxi: 0, sedan: 1, truck: 2, bus: 3 } as any)[c.k], sx, sy, sc, c.w, p.clip, false);
         const mh = this.heroes.find((h) => !h.cpu) || this.heroes[0], cdz = c.z - mh.z; if (cdz > SEG * 4 && cdz < SEG * 45 && Math.abs(c.x - mh.x) < 0.45 && Math.floor(this.t * 5) % 2) { const ts = Math.max(10, c.w * 0.15 * sc * W / 2), ty = sy - c.w * 0.62 * sc * W / 2 - ts * 1.2; if (ty < p.clip) { g.save(); g.fillStyle = '#ffb02a'; g.strokeStyle = '#1a0d2a'; g.lineWidth = Math.max(1.5, ts * 0.18); g.beginPath(); g.moveTo(sx, ty - ts); g.lineTo(sx + ts, ty + ts * 0.7); g.lineTo(sx - ts, ty + ts * 0.7); g.closePath(); g.fill(); g.stroke(); g.fillStyle = '#1a0d2a'; g.fillRect(sx - ts * 0.09, ty - ts * 0.45, ts * 0.18, ts * 0.65); g.fillRect(sx - ts * 0.09, ty + ts * 0.3, ts * 0.18, ts * 0.18); g.restore(); } } } // a warning over a car in your lane
       for (const f of this.fires) if (this.seg(f.z).i === s.i) this.drawFire(g, p.sx1 + p.sc1 * f.x * ROADW * W / 2, p.sy1, p.sc1, Math.min(1, f.t * 2));
@@ -935,6 +941,48 @@ export class Ride {
     else { const hop = T < 2.1 ? Math.sin((T - 1.85) / 0.25 * Math.PI) * unit * 0.04 : 0; drawFrameX(g, heroA, T > 2.7 && has(HX5.salute2) ? HX5.salute2 : salute, stand, sy - hop, false, hk, hk, 0); } // snap the salute, then a grin
     if (T >= 1.85 && !r.saluted) { r.saluted = true; sfx.play('confirm'); if (!r.cpu) this.say(r, r.name === 'KAT' ? 'MISSION DONE!' : 'ALL CLEAR!'); }
     r.sx = stand; r.sy = sy; r.unit = unit;
+  }
+  // the city at night: a few windows go dark and light up again, aerial lights blink
+  winOff(id: number, i: number) { const h = (n: number) => { const v = Math.sin(n * 12.9898) * 43758.5453; return v - Math.floor(v); }; const per = 3 + h(id * 7.1 + i) * 6, ep = Math.floor((this.t + h(i * 3.3 + id) * per) / per); return h(id * 1.7 + i * 9.3 + ep * 0.77) < 0.14; }
+  bldgLife(g: CanvasRenderingContext2D, f: number, sx: number, sy: number, sc: number, clip: number, flip: boolean, id: number) {
+    const a = ART.atlas.road, fr = a && a.frames[f]; if (!fr) return;
+    const k = 2600 * sc * VW / 2 / fr[2]; if (k < 0.04 || sy - fr[3] * k > clip) return;
+    const ax = fr[4], ay = fr[5], X = (px: number) => (flip ? sx - (px - ax) * k : sx + (px - ax) * k), Y = (py: number) => sy + (py - ay) * k;
+    const ws = BLDG_WIN[f] || []; g.fillStyle = '#1d1233';
+    for (let i = 0; i < ws.length; i++) { if (!this.winOff(id * 31 + f, i)) continue; const w = ws[i], y0 = Y(w[1]); if (y0 + w[3] * k > clip) continue; const x0 = X(w[0]), x1 = X(w[0] + w[2]); g.fillRect(Math.min(x0, x1), y0, Math.abs(x1 - x0), w[3] * k); }
+    const L = BLDG_LIGHT[f]; if (L) { const on = (this.t * 0.8 + id * 0.37) % 1 < 0.5, x = X(L[0]), y = Y(L[1]), r = Math.max(2, L[2] * k); if (y + r / 2 < clip && (L[3] ? !on : on)) { g.fillStyle = L[3] ? '#5a1a2a' : '#ff2a2a'; g.fillRect(x - r / 2, y - r / 2, r, r); } }
+  }
+  skyLife(g: CanvasRenderingContext2D, ox: number, oy: number, s: number) {
+    g.fillStyle = '#1a1036';
+    for (let i = 0; i < SKY_WIN.length; i++) if (this.winOff(5, i)) { const w = SKY_WIN[i]; g.fillRect(ox + w[0] * s, oy + w[1] * s, Math.max(1, w[2] * s), Math.max(1, w[3] * s)); }
+    const r = Math.max(2, Math.round(5 * s));
+    for (let i = 0; i < SKY_TOPS.length; i++) if ((this.t * 0.7 + i * 0.29) % 1 < 0.45) { const [x, y] = SKY_TOPS[i]; g.fillStyle = '#ff2a2a'; g.fillRect(Math.round(ox + x * s - r / 2), Math.round(oy + y * s - r - 1), r, r); }
+  }
+  // something slow crossing the sky behind the towers: an airliner's blinking lights, the Harlow blimp with its ticker, the black helicopter
+  drawSkyEvt(g: CanvasRenderingContext2D, W: number, H: number, night: number) {
+    const e = this.skyEvt!, q = e.t / e.dur, x = e.dir > 0 ? -160 + (W + 320) * q : W + 160 - (W + 320) * q, y = H * e.y + Math.sin(e.t * 0.6) * 4;
+    const blink = Math.floor(this.t * 2.2) % 2 === 0;
+    g.save(); g.globalAlpha = Math.min(1, e.t / 0.8, (e.dur - e.t) / 0.8);
+    if (e.k === 'plane') {
+      g.save(); g.translate(x, y); g.scale(e.dir * 1.6, 1.6); // an airliner, side on, nav lights blinking
+      g.fillStyle = night > 0.4 ? '#120c22' : '#2a1c40'; g.fillRect(-14, -2, 28, 4); g.fillRect(12, -1, 4, 2); g.fillRect(-5, -9, 6, 16); g.fillRect(-15, -8, 4, 7);
+      g.fillStyle = blink ? '#ff3030' : '#ffffff'; g.fillRect(-5, -10, 2, 2); g.fillStyle = blink ? '#ffffff' : '#30ff60'; g.fillRect(-5, 7, 2, 2);
+      if (Math.floor(this.t * 1.3) % 2) { g.fillStyle = '#ffffff'; g.fillRect(-15, -9, 2, 2); } g.restore();
+    } else if (e.k === 'blimp') {
+      const bw = 120, bh = 34; g.fillStyle = '#1a1030'; g.beginPath(); g.ellipse(x, y, bw / 2 + 2, bh / 2 + 2, 0, 0, 7); g.fill();
+      g.fillStyle = '#8a86a8'; g.beginPath(); g.ellipse(x, y, bw / 2, bh / 2, 0, 0, 7); g.fill(); g.fillStyle = '#aaa6c8'; g.fillRect(x - bw * 0.3, y - bh * 0.38, bw * 0.6, 4);
+      g.fillStyle = '#5a5678'; g.fillRect(x - e.dir * bw * 0.5 - 6, y - bh * 0.55, 12, 9); g.fillRect(x - e.dir * bw * 0.5 - 6, y + bh * 0.3, 12, 9); g.fillRect(x - 10, y + bh / 2, 20, 7);
+      g.fillStyle = '#120a1e'; g.fillRect(x - bw * 0.36, y - 6, bw * 0.72, 12); // the ticker band
+      g.save(); g.beginPath(); g.rect(x - bw * 0.36, y - 6, bw * 0.72, 12); g.clip(); g.fillStyle = '#ffb02a'; g.font = '8px "Press Start 2P", monospace'; g.textAlign = 'left';
+      const msg = "HARLOW HEAT * EAT AT DOT'S * ROXY TONIGHT * RIVERTOWN DOCKS * ", tw = msg.length * 8, sh = (this.t * 22) % tw; g.fillText(msg + msg, x - bw * 0.36 - sh, y + 4); g.restore();
+      if (blink) { g.fillStyle = '#ff3030'; g.fillRect(x - 2, y + bh / 2 + 6, 3, 3); }
+    } else {
+      const HA = ART.atlas.heli; const k = 0.13, fl = e.dir < 0;
+      if (HA) drawFrameX(g, HA, 0, x, y + 14, fl, k, k, Math.sin(e.t * 0.9) * 0.03); else { g.fillStyle = '#0e0a16'; g.fillRect(x - 30, y - 6, 60, 14); }
+      g.fillStyle = '#0e0a16'; const rl = 50 * (0.5 + 0.5 * Math.abs(Math.sin(this.t * 40))); g.fillRect(x - rl, y - 16, rl * 2, 2);
+      if (blink) { g.fillStyle = '#ff3030'; g.fillRect(x + (fl ? 24 : -26), y - 6, 3, 3); }
+    }
+    g.restore();
   }
   // Kat's flying kick: she springs off her bike, boots the rival, and lands back in the saddle
   drawKatLeap(g: CanvasRenderingContext2D, r: Rider, a: Atlas, f: number, sx: number, sy: number, k: number, unit: number, sc: number) {
