@@ -322,7 +322,7 @@ function drawHUD(gm: Game) {
   // boss bar
   const boss = gm.enemies.find((e) => e.def.boss && e.hp > 0);
   if (boss) { text(boss.def.name, VW / 2, VH - 36, 12, '#ff8a3a'); bar(VW / 2 - 200, VH - 28, 400, 12, boss.hp / boss.maxHp, '#ff8a3a', '#401020'); }
-  if (gm.goT > 0 && Math.floor(t * 3) % 2) text('GO ▶', VW - 90, VH / 2, 30, '#ffe14a');
+  drawObjective(gm);
   if (gm.bannerT > 0) { const a = Math.min(1, gm.bannerT * 2); g.globalAlpha = a; g.fillStyle = 'rgba(10,4,25,0.6)'; g.fillRect(0, VH / 2 - 40, VW, 64); text(gm.banner, VW / 2, VH / 2 + 2, 24, '#ffe14a'); g.globalAlpha = 1; }
   if (gm.flashT > 0) { g.fillStyle = `rgba(255,255,255,${Math.min(1, gm.flashT * 4)})`; g.fillRect(0, 0, VW, VH); }
   if (gm.koT > 0 && !gm.result) { const k = 1 - gm.koT / 2.2; if (Math.floor(t * 8) % 4) text('K.O.!', VW / 2, VH / 2 - 40, Math.round(52 + k * 18), '#ff4a3a'); }
@@ -558,6 +558,36 @@ function drawOptions() {
     ACTIONS.forEach((x, j) => text((x === 'start' ? 'PAUSE' : x.toUpperCase()) + ': ' + (remap!.dev === 'pad' ? padName(S.pad[x]) : keyName(S.kb[remap!.dev as 'kbA'][x])), VW / 2, 370 + j * 22, 10, j < remap!.i ? '#9dff7a' : '#8a7aa8'));
     text('ESC OR TAP: STOP', VW / 2, VH - 20, 9, '#a89cc8');
   }
+}
+
+// ---------------- objective line + stage map ----------------
+const MAP: Record<string, [number, number, string]> = { diner: [1, 0, "DINER"], street: [0, 1, 'STREET'], alley: [1, 1, 'ALLEY'], roof: [2, 1, 'ROOF'], cinema: [3, 1, 'ROXY'], basement: [0, 2, 'BASEMENT'] };
+const LINKS = [['street', 'alley'], ['street', 'diner'], ['diner', 'alley'], ['street', 'basement'], ['alley', 'roof'], ['roof', 'cinema']];
+function drawObjective(gm: Game) {
+  const o = gm.objective();
+  if (o && gm.bannerT <= 0) {
+    const w = Math.min(VW - 40, o.text.length * 10 + 40), y = touch.active ? 154 : VH - 62;
+    if (!(gm.enemies.some((e) => e.def.boss && e.hp > 0))) {
+      g.fillStyle = 'rgba(10,4,25,0.7)'; g.fillRect(VW / 2 - w / 2, y - 18, w, 26);
+      text(o.text, VW / 2, y, 10, gm.waveLive ? '#ff8a7a' : Math.floor(t * 2) % 2 || !o.target ? '#ffe14a' : '#fff');
+    }
+  }
+  // little stage map under the timer: where you are, what's cleared, where to go next
+  const bw = 50, bh = 13, gx = 56, gy = 17, x0 = VW / 2 - (3 * gx + bw) / 2, y0 = 82;
+  const pos = (k: string) => [x0 + MAP[k][0] * gx, y0 + MAP[k][1] * gy];
+  g.save(); g.globalAlpha = 0.9;
+  g.strokeStyle = 'rgba(201,189,232,0.5)'; g.lineWidth = 2;
+  for (const [a, b] of LINKS) { const [ax, ay] = pos(a), [bx, by] = pos(b); g.beginPath(); g.moveTo(ax + bw / 2, ay + bh / 2); g.lineTo(bx + bw / 2, by + bh / 2); g.stroke(); }
+  const next = (gm.waveI >= gm.room.waves.length && !gm.waveLive) ? (Game.ROUTE as Record<string, string>)[gm.room.id] : '';
+  for (const k in MAP) {
+    const [x, y] = pos(k), here = gm.room.id === k, done = gm.roomsDone.has(k), seen = gm.visited.has(k), nx = k === next;
+    g.fillStyle = here ? (Math.floor(t * 4) % 2 ? '#ffe14a' : '#ffb030') : done ? '#2f6a3a' : seen ? '#3a2a5a' : 'rgba(26,13,42,0.85)';
+    g.fillRect(x, y, bw, bh);
+    g.strokeStyle = nx ? (Math.floor(t * 4) % 2 ? '#ffe14a' : '#fff') : here ? '#fff' : '#6a5a8a'; g.lineWidth = nx ? 2.5 : 1.5; g.strokeRect(x, y, bw, bh);
+    g.font = '6px "Press Start 2P", monospace'; g.textAlign = 'center'; g.fillStyle = here ? '#1a0d2a' : done ? '#c8ffc8' : seen ? '#e8e0ff' : '#8a7aa8';
+    g.fillText(done && !here ? MAP[k][2] + ' ✓' : MAP[k][2], x + bw / 2, y + 9.5);
+  }
+  g.restore();
 }
 
 // ---------------- continue screen (arcade countdown) ----------------

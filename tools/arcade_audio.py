@@ -35,6 +35,12 @@ for c in ('k', 'b'):
     for n in ('hurt',): GRUNT[f'{c}_{n}'] = (0.5, 1.12, 1.0)
     for n in ('special', 'super'): GRUNT[f'{c}_{n}'] = (0.75, 1.1, 1.0)
 for n in ('t_hurt1', 't_hurt2', 't_hurt3', 'v_hurt', 'bh_hurt'): GRUNT[n] = (0.45, 1.2, 1.0)
+# enemies sound deeper and gruffer, like old arcade-board thug voices: pitch down (formants move with it)
+EPITCH = {'t_': 0.8, 'g_': 0.82, 'st_': 0.82, 'bh_': 0.76, 'v_': 0.9}
+def epitch(name):
+    for k, v in EPITCH.items():
+        if name.startswith(k): return v
+    return 1.0
 KEEP = ('ko', 'taunt', 'intro', 'win', 'start', 'scream')   # spoken lines and screams: full length, same chip sound
 HITS = {'hit': 'bass=g=9:f=100,', 'hitHeavy': 'bass=g=11:f=80,', 'slam': 'bass=g=8:f=70,', 'thud': 'bass=g=6:f=80,', 'swing': 'highpass=f=300,', 'pipe': '', 'wood': ''}
 
@@ -42,16 +48,18 @@ done = 0
 for key, files in rec['sfx'].items():
     new = []
     for f in files:
+        if f.startswith('arc/'):   # already pointed at an arcade clip (re-run): work from the original again
+            b = os.path.basename(f); f = 'vo/' + b if os.path.exists(f'{OUT}/vo/{b}') else 'sfx/' + b
         src = f'{OUT}/{f}'; base = os.path.basename(f); dst = f'arc/{base}'
         isvo = f.startswith('vo/') and not f.startswith('vo/a_')     # announcer stays clean
         name = base[:-4]; hitk = key if f.startswith('sfx/') else None
         if not isvo and hitk not in HITS: new.append(f); continue
         if not os.path.exists(f'{OUT}/{dst}'):
             if isvo and name in GRUNT:
-                cap, tempo, pitch = GRUNT[name]; L = shout_len(src, cap * tempo)
+                cap, tempo, pitch = GRUNT[name]; pitch *= epitch(name); L = shout_len(src, cap * tempo)
                 flt = f'atrim=0:{L:.3f},afade=t=out:st={max(0, L - 0.07):.3f}:d=0.07,rubberband=tempo={tempo}:pitch={pitch},highpass=f=140,{SQUASH},{CHIP}'
             elif isvo:
-                flt = f'highpass=f=120,{SQUASH},{CHIP}'
+                ep = epitch(name); flt = (f'rubberband=pitch={ep},' if ep != 1 else '') + f'highpass=f={90 if ep != 1 else 120},{SQUASH},{CHIP}'
             else:
                 flt = f'{HITS[hitk]}acompressor=threshold=-20dB:ratio=6:attack=0.5:release=80:makeup=6,{CHIP}'
             g = -0.3 - peak(src, flt)

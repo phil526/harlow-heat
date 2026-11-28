@@ -865,11 +865,11 @@ export class Game {
       return;
     }
     if (st === 'drop') { e.frame = e.ex && e.vz < -500 ? EX.knee : d.fr.walk[0]; e.vz -= GRAV * 0.7 * dt; e.z += e.vz * dt; if (e.z <= 0) { e.z = 0; e.vz = 0; e.set('land'); this.dust(e.x, e.y, 6); sfx.play('thud'); this.quake = Math.max(this.quake, 3); } return; }
-    if (st === 'land') { e.frame = e.ex ? EX.knee : d.fr.idle; if (e.t > 0.3) e.set('idle'); return; }
-    if (st === 'door') { e.frame = e.t < 0.32 ? d.attacks[0].frStrike : d.fr.idle; if (e.t < 0.32) this.tryMove(e, 0, 160 * dt); if (e.t > 0.55) e.set('idle'); return; }
+    if (st === 'land') { e.frame = e.ex ? EX.knee : d.fr.idle; this.faceTarget(e, this.pickTarget(e)); if (e.t > 0.3) e.set('idle'); return; }
+    if (st === 'door') { this.faceTarget(e, this.pickTarget(e)); e.frame = e.t < 0.32 ? d.attacks[0].frStrike : d.fr.idle; if (e.t < 0.32) this.tryMove(e, 0, 160 * dt); if (e.t > 0.55) e.set('idle'); return; }
     if (st === 'hurt') { e.frame = e.hitLow && e.ex ? EX.hurtLow : d.fr.hurt; this.slide(e, dt, 9); if (e.t > (d.boss ? 0.25 : 0.38)) e.set('idle'); return; }
     if (st === 'block') { e.frame = e.tx ? TX.block : d.fr.idle; this.slide(e, dt, 10); if (e.t > 0.5) { e.set('idle'); e.cool = Math.min(e.cool, 0.15); } return; }
-    if (st === 'taunt') { e.frame = e.tx ? TX.taunt : d.fr.idle; if (e.t > 1.0) { e.set('idle'); e.cool = rnd(0.2, 0.6); } return; }
+    if (st === 'taunt') { e.frame = e.tx ? TX.taunt : d.fr.idle; this.faceTarget(e, this.pickTarget(e)); if (e.t > 1.0) { e.set('idle'); e.cool = rnd(0.2, 0.6); } return; }
     if (st === 'hold') {
       const h = e.holdHero; e.frame = e.tx ? TX.hold : d.fr.idle;
       if (!h || h.state !== 'grabbed') { e.holdHero = null; e.set('idle'); e.cool = 0.8; return; }
@@ -950,6 +950,7 @@ export class Game {
     }
     if (st === 'recover') {
       e.frame = e.t < 0.14 && e.atk ? e.atk.frStrike : d.fr.idle;
+      if (e.t > 0.14) this.faceTarget(e, this.pickTarget(e));   // turn back round after a dash or lunge carried them past
       if (e.t >= (e.atk?.recover || 0.4)) {
         e.atk = null; e.set('idle'); e.cool = rnd(0.5, 1.6) / (d.aggression * diffK().aggr) * (e.rage ? 0.55 : 1);
         if (e.taunt) { e.taunt = false; e.set('taunt'); this.speak(e, d.voice === 'v' ? 'v_taunt' : d.voice === 's' ? 'st_taunt' : d.voice === 'g' ? 'g_taunt' : ['t_taunt1', 't_taunt2', 't_taunt3', 't_taunt4'][Math.floor(Math.random() * 4)], 2); }
@@ -995,15 +996,17 @@ export class Game {
       const mx = ladder ? 0 : clamp(dx, -sp * dt, sp * dt), my = clamp(dy, -d.speedY * dt, d.speedY * dt);
       moving = this.tryMove(e, mx, my);
       if (!moving && Math.abs(dx) > 8) this.tryMove(e, 0, (e.seed > 0.5 ? 1 : -1) * d.speedY * dt);
-      e.face = Math.abs(dx) > 4 && !pressing ? Math.sign(dx) : -side;
-    } else e.face = -side;
+    }
+    // always keep eyes on the hero: walk backwards or sideways rather than turn their back
+    this.faceTarget(e, tgt);
     e.state = moving ? 'walk' : 'idle';
     e.frame = moving ? this.enemyWalk(e) : d.fr.idle;
     if (pressing && e.cool <= 0 && Math.abs(e.y - tgt.y) < (next.kind === 'toss' ? 70 : 14) && tgt.z < 60) {
       const dist = Math.abs(e.x - tgt.x);
-      if (dist < next.reach * 0.95 && dist > 30) { e.face = -side; e.atk = next; e.set('wind'); this.telegraph(e); }
+      if (dist < next.reach * 0.95 && dist > 30) { this.faceTarget(e, tgt); e.atk = next; e.set('wind'); this.telegraph(e); }
     }
   }
+  faceTarget(e: Enemy, t: Hero | null | undefined) { if (t && Math.abs(t.x - e.x) > 6) e.face = Math.sign(t.x - e.x); }
   // a boarded-up hole in the basement wall: planks splinter off one by one, something is hidden behind
   drawWall(g: CanvasRenderingContext2D, p: Prop, x: number, y: number) {
     const w = 84, h = 104, sx = p.shake > 0 ? rnd(-3, 3) : 0, top = y - h, gone = 4 - p.hp; g.save(); g.translate(sx, 0);
@@ -1149,6 +1152,58 @@ export class Game {
     }
   }
 
+
+
+  // ---------- where to go next ----------
+  static ROUTE: Record<string, string> = { street: 'alley', diner: 'alley', basement: 'street', alley: 'roof', roof: 'cinema' };
+  static HOWTO: Record<string, string> = { street: 'HEAD UP THE ALLEY: PRESS UP AT THE ARROW', diner: 'OUT THROUGH THE KITCHEN DOOR: PRESS UP', basement: 'BACK UP THE LADDER TO THE STREET', alley: 'CLIMB TO THE TOP: PRESS UP AT THE ROOF LADDER', roof: 'SMASH IN THROUGH THE SKYLIGHT: PRESS UP ON IT' };
+  mainExit() { const to = Game.ROUTE[this.room.id]; return this.room.exits.find((e) => e.to === to) || null; }
+  objective(): { text: string; target: { x: number; y: number } | null; exit: Exit | null; dir: string } | null {
+    if (this.result || this.vs) return null;
+    const h = this.heroes.find((x) => !x.out && !x.cpu) || this.heroes.find((x) => !x.out); if (!h) return null;
+    const R = this.room;
+    if (this.waveLive) {
+      const boss = this.enemies.find((e) => e.def.boss && e.hp > 0);
+      const n = this.enemies.filter((e) => e.hp > 0 && !e.gone).length + this.pending.length;
+      return { text: boss ? 'BEAT ' + boss.def.name + '!' : 'BEAT THE GANG: ' + n + ' LEFT', target: null, exit: null, dir: '' };
+    }
+    if (this.waveI < R.waves.length) {
+      const w = R.waves[this.waveI].trigger;
+      const tx = clamp(h.x, w.x0 + 90, w.x1 - 40), ty = clamp(h.y, w.y0 + 12, w.y1 - 10);
+      const across = Math.abs(tx - h.x) >= Math.abs(ty - h.y);
+      const dir = across ? (tx > h.x ? 'right' : 'left') : ty < h.y ? 'up' : 'down';
+      const text = across ? 'KEEP GOING ' + (dir === 'right' ? '▶' : '◀') : dir === 'up' ? 'CLIMB UP THE STAIRS' : 'HEAD BACK DOWN';
+      return { text, target: { x: tx, y: ty }, exit: null, dir };
+    }
+    const ex = this.mainExit();
+    if (!ex || !this.exitOpen(ex)) return R.id === 'cinema' ? null : { text: 'LOOK AROUND', target: null, exit: null, dir: '' };
+    const m = ex.mark ? { x: ex.mark[0], y: (ex.r.y0 + ex.r.y1) / 2 } : { x: (ex.r.x0 + ex.r.x1) / 2, y: (ex.r.y0 + ex.r.y1) / 2 };
+    return { text: Game.HOWTO[R.id] || 'NEXT: ' + (ex.label || ''), target: m, exit: ex, dir: 'exit' };
+  }
+  // off-screen pointer at the edge of the screen toward the next goal, or chevrons on the floor when it's on screen
+  drawPointer(g: CanvasRenderingContext2D) {
+    const o = this.objective(); if (!o || !o.target || this.nextRoom) return;
+    const sx = o.target.x - this.cam.x, sy = o.target.y - this.cam.y, pul = 0.5 + 0.5 * Math.sin(this.time * 8), big = this.goT > 0 ? 1.4 : 1;
+    const on = sx > 20 && sx < VW - 20 && sy > 60 && sy < VH - 10;
+    g.save();
+    if (!on) {
+      const cx = VW / 2, cy = VH / 2 + 40, dx = sx - cx, dy = sy - cy;
+      const k = Math.min((VW / 2 - 50) / Math.max(1, Math.abs(dx)), (VH / 2 - 90) / Math.max(1, Math.abs(dy)));
+      const px = cx + dx * k, py = cy + dy * k, a = Math.atan2(dy, dx);
+      g.translate(px, py); g.scale(big, big);
+      g.fillStyle = 'rgba(10,4,25,0.65)'; g.beginPath(); g.arc(0, 0, 30, 0, Math.PI * 2); g.fill();
+      g.rotate(a); g.translate(pul * 6, 0);
+      g.fillStyle = '#ffe14a'; g.strokeStyle = '#1a0d2a'; g.lineWidth = 4;
+      g.beginPath(); g.moveTo(22, 0); g.lineTo(-6, -18); g.lineTo(-6, -8); g.lineTo(-20, -8); g.lineTo(-20, 8); g.lineTo(-6, 8); g.lineTo(-6, 18); g.closePath(); g.stroke(); g.fill();
+      g.rotate(-a); g.font = '9px "Press Start 2P", monospace'; g.textAlign = 'center'; g.lineWidth = 4; g.strokeText('GO', 0, 44); g.fillStyle = '#ffe14a'; g.fillText('GO', 0, 44);
+    } else if (!o.exit) {
+      // chevrons on the floor pointing the way
+      const d = o.dir, ang = d === 'right' ? 0 : d === 'left' ? Math.PI : d === 'up' ? -Math.PI / 2 : Math.PI / 2;
+      g.translate(sx, sy); g.rotate(ang); g.lineWidth = 6; g.lineCap = 'round'; g.lineJoin = 'round';
+      for (let i = 0; i < 3; i++) { g.globalAlpha = 0.35 + 0.65 * ((Math.floor(this.time * 6) + i) % 3 === 2 ? 1 : 0.3); g.strokeStyle = '#ffe14a'; g.beginPath(); g.moveTo(-26 + i * 18, -14); g.lineTo(-14 + i * 18, 0); g.lineTo(-26 + i * 18, 14); g.stroke(); }
+    }
+    g.restore();
+  }
 
   // ---------- fight visuals ----------
   // what kind of blow landed, read from the attacker's state: drives burst colour, size and extras
@@ -1296,16 +1351,19 @@ export class Game {
       if (!this.exitOpen(ex) || ex.hidden) continue;
       const mx = (ex.r.x0 + ex.r.x1) / 2 - cx, my = (ex.mark ? ex.mark[1] : ex.r.y0 - 150) - cy, mxx = ex.mark ? ex.mark[0] - cx : mx;
       if (mxx < -40 || mxx > VW + 40 || my < -40 || my > VH + 40) continue;
-      const b = Math.sin(this.time * 6) * 5;
+      const b = Math.sin(this.time * 6) * 5, main = ex === this.mainExit() && this.waveI >= room.waves.length;
       g.save(); g.translate(mxx, my + b);
+      if (main) { const p = 0.5 + 0.5 * Math.sin(this.time * 7); g.strokeStyle = `rgba(255,225,74,${0.35 + 0.5 * p})`; g.lineWidth = 4; g.beginPath(); g.arc(0, 0, 30 + p * 8, 0, Math.PI * 2); g.stroke(); g.scale(1.3, 1.3); }
+      else g.globalAlpha = 0.6;
       g.fillStyle = '#ffe14a'; g.strokeStyle = '#1a0d2a'; g.lineWidth = 4;
       g.beginPath();
       const dir = ex.arrow || 'up';
       const pts = dir === 'up' ? [[0, -18], [16, 2], [6, 2], [6, 16], [-6, 16], [-6, 2], [-16, 2]] : dir === 'down' ? [[0, 18], [16, -2], [6, -2], [6, -16], [-6, -16], [-6, -2], [-16, -2]] : dir === 'right' ? [[18, 0], [-2, 16], [-2, 6], [-16, 6], [-16, -6], [-2, -6], [-2, -16]] : [[-18, 0], [2, 16], [2, 6], [16, 6], [16, -6], [2, -6], [2, -16]];
       pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); g.stroke(); g.fill();
-      if (ex.label) { g.font = '10px "Press Start 2P", monospace'; g.textAlign = 'center'; g.lineWidth = 4; g.strokeText(ex.label, 0, -26); g.fillText(ex.label, 0, -26); }
+      if (ex.label) { g.font = '10px "Press Start 2P", monospace'; g.textAlign = 'center'; g.lineWidth = 4; const lb = main ? 'GO! ' + ex.label : ex.label; g.strokeText(lb, 0, -26); g.fillText(lb, 0, -26); if (!main && (ex.to === 'basement' || ex.to === 'diner')) { g.font = '7px "Press Start 2P", monospace'; g.strokeText('SIDE ROOM', 0, -40); g.fillStyle = '#c9bde8'; g.fillText('SIDE ROOM', 0, -40); } }
       g.restore();
     }
+    if (this.impactT <= 0 && !this.cutin) this.drawPointer(g);
     if (this.cutin) this.drawCutin(g);
   }
 
