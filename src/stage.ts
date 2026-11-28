@@ -4,7 +4,7 @@ export interface Spawn { type: string; x: number; y: number; delay?: number; ent
 export interface Wave { trigger: Rect; cam?: [number, number]; spawns: Spawn[]; say?: string; boss?: boolean }
 export interface Exit { r: Rect; to: string; spawn: [number, number]; spawnDX?: number; mode: 'walk' | 'up' | 'down'; label?: string; arrow?: 'up' | 'down' | 'left' | 'right'; mark?: [number, number]; always?: boolean; afterWave?: number; hidden?: boolean; face?: number; sound?: string; fall?: boolean }
 export interface PropDef { type: 'crate' | 'bin' | 'drum' | 'wall'; x: number; y: number; drop?: string }
-export interface Room { id: string; name: string; bg: string; fg?: string; scale: number; w: number; h: number; floors: Rect[]; waves: Wave[]; exits: Exit[]; props: PropDef[]; start: [number, number]; noTimer?: boolean }
+export interface Room { id: string; name: string; bg: string; fg?: string; scale: number; w: number; h: number; floors: Rect[]; waves: Wave[]; exits: Exit[]; props: PropDef[]; start: [number, number]; noTimer?: boolean; breaks?: { x0: number; x1: number; y0: number; y1: number; kind: 'glass' | 'wood' }[] }
 
 const R = (x0: number, y0: number, x1: number, y1: number, ladder = false): Rect => ({ x0, y0, x1, y1, ladder });
 // stairs from (xb, yb) at the bottom to (xt, yt) at the top
@@ -24,6 +24,9 @@ export function defineRooms(dims: Record<string, [number, number]>) {
 room({
   id: 'street', name: 'KESSLER AVENUE', bg: 'street', scale: 1.25, w: 2715, h: 905,
   floors: [R(0, 668, 2222, 898)], start: [150, 770],
+  // knock a thug into these at speed and they smash (phone box, pawn shop and diner windows, laundromat)
+  breaks: [{ x0: 195, x1: 310, y0: 440, y1: 650, kind: 'glass' }, { x0: 330, x1: 470, y0: 470, y1: 610, kind: 'glass' }, { x0: 590, x1: 700, y0: 470, y1: 610, kind: 'glass' },
+    { x0: 935, x1: 1080, y0: 480, y1: 645, kind: 'glass' }, { x0: 1210, x1: 1355, y0: 480, y1: 645, kind: 'glass' }, { x0: 1810, x1: 2050, y0: 455, y1: 640, kind: 'glass' }],
   props: [{ type: 'crate', x: 380, y: 720, drop: 'burger' }, { type: 'bin', x: 1010, y: 690, drop: 'soda' }, { type: 'crate', x: 1600, y: 860, drop: 'pipe' }, { type: 'drum', x: 2120, y: 700, drop: 'chicken' }],
   waves: [
     { trigger: R(330, 0, 3000, 2000), cam: [120, 365], spawns: [{ type: 'rivet', x: 0, y: 740, enter: 'right' }, { type: 'rivet', x: 0, y: 820, enter: 'left', delay: 0.8, v: 1 }, { type: 'strobe', x: 0, y: 860, enter: 'right', delay: 2.5 }] },
@@ -41,6 +44,7 @@ room({
 room({
   id: 'diner', name: "DOT'S DINER", bg: 'diner', scale: 0.75, w: 1330, h: 665,
   floors: [R(20, 452, 1310, 660)], start: [150, 560],
+  breaks: [{ x0: 525, x1: 635, y0: 240, y1: 430, kind: 'glass' }, { x0: 700, x1: 840, y0: 225, y1: 300, kind: 'glass' }],   // jukebox, pie cabinet
   props: [{ type: 'bin', x: 520, y: 470, drop: 'soda' }, { type: 'crate', x: 1080, y: 630, drop: 'chicken' }],
   waves: [
     { trigger: R(260, 0, 3000, 2000), cam: [120, 125], spawns: [{ type: 'rivet', x: 0, y: 520, enter: 'right', v: 2 }, { type: 'strobe', x: 0, y: 610, enter: 'right', delay: 1 }, { type: 'rivet', x: 0, y: 560, enter: 'left', delay: 2.5, v: 1 }] },
@@ -109,6 +113,7 @@ room({
 // ---------------- THE ROXY (1672x941 art at 1.0): boss room. Balcony + stairs on the left, curtain door in the middle ----------------
 room({
   id: 'cinema', name: 'THE ROXY', bg: 'cinema', scale: 1, w: 1672, h: 941,
+  breaks: [{ x0: 10, x1: 170, y0: 490, y1: 630, kind: 'wood' }, { x0: 680, x1: 775, y0: 540, y1: 600, kind: 'wood' }, { x0: 1425, x1: 1510, y0: 570, y1: 635, kind: 'wood' }],   // flight cases and crates
   floors: [
     R(20, 652, 1650, 930),             // stalls floor (seats ripped out)
     ST(468, 654, 704, 378),            // stairs up to the balcony

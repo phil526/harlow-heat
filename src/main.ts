@@ -483,7 +483,7 @@ function drawScores(hl: number) {
 function padName(b: number) { return (['A / CROSS', 'B / CIRCLE', 'X / SQUARE', 'Y / TRIANGLE', 'LB / L1', 'RB / R1', 'LT / L2', 'RT / R2', 'BACK', 'START', 'L-STICK', 'R-STICK'] as string[])[b] || 'BUTTON ' + b; }
 function openMenu(i: number) { sfx.play('confirm'); if (MENU[i] === 'CONTROLS') scene = 'help'; else if (MENU[i] === 'HIGH SCORES') scene = 'scores'; else { scene = 'options'; optSel = 0; remap = null; } }
 let optSel = 0; let remap: { dev: 'kbA' | 'kbB' | 'pad'; i: number; wait: number } | null = null;
-const OPT = ['DIFFICULTY', 'MUSIC', 'EFFECTS', 'VOICES', 'SCREEN SHAKE', 'TUTORIAL HINTS', 'KEYBOARD 1 KEYS', 'KEYBOARD 2 KEYS', 'CONTROLLER BUTTONS', 'RESET CONTROLS', 'BACK'];
+const OPT = ['DIFFICULTY', 'MUSIC', 'EFFECTS', 'VOICES', 'SHAKE + FLASHES', 'TUTORIAL HINTS', 'KEYBOARD 1 KEYS', 'KEYBOARD 2 KEYS', 'CONTROLLER BUTTONS', 'RESET CONTROLS', 'BACK'];
 function optValue(i: number) {
   const pct = (v: number) => Math.round(v * 100) + '%';
   return [DIFFS[S.diff], pct(S.music), pct(S.sfx), pct(S.voice), S.shake ? 'ON' : 'OFF', S.hints ? (S.hintsSeen ? 'ON (SEEN)' : 'ON') : 'OFF', 'CHANGE', 'CHANGE', 'CHANGE', '', ''][i];
