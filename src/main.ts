@@ -1,6 +1,6 @@
 import { loadAll, ART } from './assets';
 import { Game, Hero, VW, VH } from './game';
-import { HEROES } from './defs';
+import { HEROES, OUTFITS, WEAPONS } from './defs';
 import { pollInput, initTouch, Device, testInput, blankPad, touch } from './input';
 import * as sfx from './audio';
 import { drawFrame } from './sprites';
@@ -25,7 +25,7 @@ let scene: Scene = 'loading'; let loadF = 0; let t = 0;
 let game: Game | null = null; let paused = false; let pauseSel = 0;
 let menuSel = 0; const MENU = ['1 PLAYER', '1 PLAYER + CPU PARTNER', '2 PLAYERS', 'SKIP TO THE RIDE', 'CONTROLS'];
 let rideOnly = false; let ride: Ride | null = null; let trans: { img: HTMLCanvasElement; t: number } | null = null;
-let mode = 0; let sel = { p1dev: '', p1: 0, p2dev: '', p2: 1, p1ok: false, p2ok: false };
+let mode = 0; let sel = { p1dev: '', p1: 0, p2dev: '', p2: 1, p1ok: false, p2ok: false, o1: 0, o2: 0 };
 const params = new URLSearchParams(location.search);
 const TEST = params.has('test');
 
@@ -54,14 +54,14 @@ function anyPressed(devs: Device[], k: 'attackP' | 'startP' | 'jumpP') { return 
 // ---------------- scenes ----------------
 function updateTitle(devs: Device[]) {
   sfx.music('title');
-  if (tap) { const i = Math.round((tap.y - (VH - 182)) / 31); tap = null; if (i >= 0 && i < MENU.length) { menuSel = i; if (i === 4) { scene = 'help'; return; } if (i === 2 && touch.active) { menuSel = 1; } rideOnly = menuSel === 3; mode = rideOnly ? 1 : menuSel; sel = { p1dev: touch.active ? 'touch' : 'kbA', p1: 0, p2dev: '', p2: 1, p1ok: false, p2ok: false }; scene = 'select'; sfx.play('confirm'); return; } }
+  if (tap) { const i = Math.round((tap.y - (VH - 182)) / 31); tap = null; if (i >= 0 && i < MENU.length) { menuSel = i; if (i === 4) { scene = 'help'; return; } if (i === 2 && touch.active) { menuSel = 1; } rideOnly = menuSel === 3; mode = rideOnly ? 1 : menuSel; sel = { p1dev: touch.active ? 'touch' : 'kbA', p1: 0, p2dev: '', p2: 1, p1ok: false, p2ok: false, o1: 0, o2: 0 }; scene = 'select'; sfx.play('confirm'); return; } }
   for (const d of devs) {
     if (d.pad.upP) { menuSel = (menuSel + MENU.length - 1) % MENU.length; sfx.play('select'); }
     if (d.pad.downP) { menuSel = (menuSel + 1) % MENU.length; sfx.play('select'); }
     if (d.pad.attackP || d.pad.startP || d.pad.jumpP) {
       sfx.play('confirm');
       if (menuSel === 4) { scene = 'help'; return; }
-      rideOnly = menuSel === 3; mode = rideOnly ? 1 : menuSel; sel = { p1dev: d.id, p1: 0, p2dev: '', p2: 1, p1ok: false, p2ok: false }; scene = 'select'; return;
+      rideOnly = menuSel === 3; mode = rideOnly ? 1 : menuSel; sel = { p1dev: d.id, p1: 0, p2dev: '', p2: 1, p1ok: false, p2ok: false, o1: 0, o2: 0 }; scene = 'select'; return;
     }
   }
 }
@@ -88,7 +88,7 @@ function drawHelp() {
     ['PAUSE', 'SPACE', 'ENTER', 'START'],
   ];
   rows.forEach((r, i) => r.forEach((c, j) => text(c, 150 + j * 220, 120 + i * 34, i === 0 ? 11 : 12, i === 0 ? '#ff7a8a' : j === 0 ? '#ffe14a' : '#fff')));
-  const tips = ['Hit ATTACK repeatedly for a combo. DASH (or tap a direction twice) to zip in; ATTACK while dashing.', 'Walk into a thug to GRAB. ATTACK = knee, ATTACK + direction = THROW.', 'JUMP then ATTACK for a flying attack. SPECIAL hits all round but costs health.', 'Look for doors, stairs and ladders: press UP at an arrow to go through.', 'Smash crates and bins for food. A second player can join any time: press ATTACK.'];
+  const tips = ['Hit ATTACK repeatedly for a combo. DASH (or tap a direction twice) to zip in; ATTACK while dashing.', 'Walk into a thug to GRAB. ATTACK = knee, ATTACK + direction = THROW.', 'JUMP + ATTACK together = back attack. Hits fill HEAT: SPECIAL at half = team-up, full = SUPER.', 'Look for doors, stairs and ladders: press UP at an arrow to go through.', 'Smash crates and bins for food. A second player can join any time: press ATTACK.'];
   tips.forEach((s, i) => text(s, VW / 2, 378 + i * 26, 10, '#d8d0f0'));
   text('PRESS ANY BUTTON', VW / 2, VH - 16, 11, Math.floor(t * 3) % 2 ? '#ffe14a' : '#8a7aa8');
 }
@@ -101,10 +101,12 @@ function updateSelect(devs: Device[]) {
     if (!isP1 && !isP2 && two && !sel.p2dev && d.pad.attackP) { sel.p2dev = d.id; sel.p2 = 1 - sel.p1; sfx.play('confirm'); continue; }
     if (isP1 && !sel.p1ok) {
       if (d.pad.leftP || d.pad.rightP) { sel.p1 = 1 - sel.p1; sfx.play('select'); }
+      if (d.pad.upP || d.pad.downP) { sel.o1 = (sel.o1 + (d.pad.downP ? 1 : OUTFITS.length - 1)) % OUTFITS.length; sfx.play('select'); }
       if (d.pad.attackP || d.pad.startP) { sel.p1ok = true; sfx.play('confirm'); if (sel.p2dev && sel.p2 === sel.p1) sel.p2 = 1 - sel.p1; }
       if (d.pad.jumpP) { scene = 'title'; return; }
     } else if (isP2 && !sel.p2ok) {
       if (d.pad.leftP || d.pad.rightP) { if (!sel.p1ok) sel.p2 = 1 - sel.p2; sfx.play('select'); }
+      if (d.pad.upP || d.pad.downP) { sel.o2 = (sel.o2 + (d.pad.downP ? 1 : OUTFITS.length - 1)) % OUTFITS.length; sfx.play('select'); }
       if (d.pad.attackP || d.pad.startP) { if (sel.p1ok && sel.p2 === sel.p1) sel.p2 = 1 - sel.p1; sel.p2ok = true; sfx.play('confirm'); }
     }
   }
@@ -122,8 +124,10 @@ function drawSelect() {
     const p1 = sel.p1 === i, p2 = mode === 2 && sel.p2dev && sel.p2 === i;
     g.fillStyle = 'rgba(255,255,255,0.06)'; g.fillRect(cx - 170, 90, 340, 380);
     if (p1 || p2) { g.strokeStyle = p1 ? '#3aa0ff' : '#ff4a5a'; g.lineWidth = 4; g.strokeRect(cx - 170, 90, 340, 380); }
-    const a = ART.atlas[id]; const fr = (p1 && sel.p1ok) || (p2 && sel.p2ok) ? d.fr.special : d.fr.idle;
+    const o = p1 ? sel.o1 : p2 ? sel.o2 : 0;
+    const a = ART.heroAtlas(id, o); const fr = (p1 && sel.p1ok) || (p2 && sel.p2ok) ? d.fr.special : d.fr.idle;
     drawFrame(g, a, fr, cx, 380, false, 1.25);
+    if (p1 || p2) text('▲ ' + OUTFITS[o].name + ' ▼', cx, 400, 10, '#ffe14a');
     text(d.name, cx, 420, 22, d.colour);
     text(d.full, cx, 446, 10, '#e8e0ff');
     text(id === 'brick' ? 'POWER ★★★  SPEED ★' : 'POWER ★★  SPEED ★★★', cx, 462, 9, '#c9bde8', 'center', '');
@@ -132,12 +136,12 @@ function drawSelect() {
   });
   const two = mode === 2;
   if (two && !sel.p2dev) text('PLAYER 2: PRESS ATTACK ON ANOTHER CONTROLLER OR KEYBOARD', VW / 2, VH - 40, 10, Math.floor(t * 3) % 2 ? '#ff4a5a' : '#ffb0b8');
-  text('LEFT / RIGHT TO CHOOSE  ·  ATTACK TO CONFIRM  ·  JUMP TO GO BACK', VW / 2, VH - 16, 9, '#a89cc8');
+  text('LEFT / RIGHT: FIGHTER  ·  UP / DOWN: OUTFIT  ·  ATTACK: CONFIRM  ·  JUMP: BACK', VW / 2, VH - 16, 9, '#a89cc8');
 }
-function startGame(given?: { hero: 'brick' | 'kat'; device: string }[]) {
-  const players: { hero: 'brick' | 'kat'; device: string }[] = given || [{ hero: IDS[sel.p1], device: sel.p1dev }];
+function startGame(given?: { hero: 'brick' | 'kat'; device: string; outfit?: number }[]) {
+  const players: { hero: 'brick' | 'kat'; device: string; outfit?: number }[] = given || [{ hero: IDS[sel.p1], device: sel.p1dev, outfit: sel.o1 }];
   if (!given && mode === 1) players.push({ hero: IDS[1 - sel.p1], device: 'cpu' });
-  if (!given && mode === 2 && sel.p2dev) players.push({ hero: IDS[sel.p2], device: sel.p2dev });
+  if (!given && mode === 2 && sel.p2dev) players.push({ hero: IDS[sel.p2], device: sel.p2dev, outfit: sel.o2 });
   if (rideOnly && !given) { startRide(players.map((p) => ({ ...p, score: 0 })), null); return; }
   game = new Game(players); paused = false; scene = 'game';
   const ROOM_MUSIC: Record<string, string> = { street: 'street', diner: 'inside', basement: 'inside', alley: 'night', roof: 'night', cinema: 'inside' };
@@ -239,12 +243,19 @@ function drawHUD(gm: Game) {
     text((slot ? 'P2 ' : 'P1 ') + h.def.name + (h.cpu ? ' (CPU)' : ''), tx, 26, 12, slot ? '#ff6a7a' : '#5ab4ff', 'left');
     text(String(h.score).padStart(7, '0'), tx + 262, 26, 11, '#fff', 'right');
     bar(tx, 34, 262, 14, h.out ? 0 : h.hp / h.maxHp);
-    text('×' + h.lives, tx + 262, 66, 11, '#ffe14a', 'right');
-    if (h.out) { text(h.continueT > 0 ? 'CONTINUE? ' + Math.ceil(h.continueT) : 'GAME OVER', tx + 120, 66, 11, '#ff6a7a'); }
+    // heat meter: half = team-up, full = super
+    const hf = h.out ? 0 : h.heat / 100, full = hf >= 1;
+    g.fillStyle = '#1a0c2a'; g.fillRect(tx, 51, 262, 6);
+    g.fillStyle = full ? (Math.floor(t * 8) % 2 ? '#ffffff' : '#ff3ad0') : hf >= 0.5 ? '#ff8a3a' : '#c04a20'; g.fillRect(tx, 51, 262 * Math.min(1, hf), 6);
+    g.fillStyle = '#fff'; g.fillRect(tx + 130, 50, 2, 8);
+    if (full) text('SUPER!', tx + 262, 48, 8, '#ff9af0', 'right');
+    text('×' + h.lives, tx + 262, 72, 11, '#ffe14a', 'right');
+    if (h.weapon && !h.out) text(WEAPONS[h.weapon].label + ' ' + '|'.repeat(Math.max(0, h.wuses)), tx + 140, 72, 8, '#ffd27a', 'right');
+    if (h.out) { text(h.continueT > 0 ? 'CONTINUE? ' + Math.ceil(h.continueT) : 'GAME OVER', tx + 120, 72, 11, '#ff6a7a'); }
     else if (h.foe && h.foeT > 0) {
-      face(h.foe.def.id, tx, 56, 24);
-      text(h.foe.def.name, tx + 32, 70, 9, '#ffd0d8', 'left');
-      bar(tx + 110, 60, 120, 8, h.foe.hp / h.foe.maxHp, '#ff8a3a', '#401020');
+      face(h.foe.def.id, tx, 62, 24);
+      text(h.foe.def.name, tx + 32, 78, 9, '#ffd0d8', 'left');
+      bar(tx + 110, 68, 100, 8, h.foe.hp / h.foe.maxHp, '#ff8a3a', '#401020');
     }
   }
   text('TIME', VW / 2, 22, 10, '#ffe14a');

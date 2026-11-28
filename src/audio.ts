@@ -88,6 +88,7 @@ export function play(name: string) {
     case 'growl': tone(t, 0.35, 90, 70, 0.3, 'sawtooth'); break;
     case 'rev': tone(t, 0.9, 60, 180, 0.35, 'sawtooth'); tone(t + 0.5, 0.7, 120, 90, 0.25, 'sawtooth'); noise(t, 0.9, 300, 1, 0.3, 'lowpass'); break;
     case 'ko': tone(t, 0.8, 300, 60, 0.4, 'sawtooth'); noise(t, 0.6, 800, 0.6, 0.4); break;
+    case 'block': tone(t, 0.07, 520, 380, 0.35, 'square'); noise(t, 0.06, 3200, 3, 0.35); break;
     case 'select': tone(t, 0.07, 990, 990, 0.18, 'square'); break;
     case 'confirm': [523, 784, 1046].forEach((f, i) => tone(t + i * 0.05, 0.12, f, f, 0.22, 'square')); break;
   }
