@@ -45,12 +45,13 @@ export const HEROES: Record<'brick' | 'kat', HeroDef> = {
   },
 };
 
-export interface EnemyAttack { kind: 'melee' | 'lunge' | 'dash' | 'smash' | 'toss'; low?: boolean; wind: number; strike: number; recover: number; reach: number; dmg: number; kd?: boolean; frWind: number; frStrike: number; dashSpeed?: number; weight: number }
+export interface EnemyAttack { kind: 'melee' | 'lunge' | 'dash' | 'smash' | 'toss' | 'quake' | 'spin'; low?: boolean; wind: number; strike: number; recover: number; reach: number; dmg: number; kd?: boolean; frWind: number; frStrike: number; dashSpeed?: number; weight: number }
 export interface EnemyDef {
   id: string; name: string; gang: string; hp: number; speed: number; speedY: number; score: number; height: number;
   fr: { idle: number; walk: number[]; hurt: number; down: number };
   attacks: EnemyAttack[]; boss?: boolean; armour?: number; skates?: boolean; aggression: number;
   block?: number; drops?: string; voice?: string; spin?: boolean;
+  rage?: EnemyAttack[]; title?: string; // phase-2 moves once a boss drops under half health; VS card subtitle
 }
 
 export const ENEMIES: Record<string, EnemyDef> = {
@@ -102,12 +103,33 @@ export const ENEMIES: Record<string, EnemyDef> = {
       { kind: 'melee', wind: 0.5, strike: 0.26, recover: 0.6, reach: 112, dmg: 12, kd: true, frWind: 3, frStrike: 4, weight: 3 },
     ],
   },
+  mama: {
+    id: 'mama', name: 'MAMA RUST', gang: 'RUST DOGS', hp: 170, speed: 112, speedY: 74, score: 3000, height: 228, aggression: 0.75, boss: true, armour: 22, block: 0.2, voice: 'v',
+    title: 'LEADER OF THE RUST DOGS',
+    fr: { idle: 0, walk: [1, 2], hurt: 6, down: 7 },
+    attacks: [
+      { kind: 'melee', wind: 0.55, strike: 0.26, recover: 0.6, reach: 240, dmg: 13, kd: true, frWind: 3, frStrike: 4, weight: 3 },
+      { kind: 'smash', wind: 0.6, strike: 0.3, recover: 0.7, reach: 170, dmg: 15, kd: true, frWind: 3, frStrike: 5, weight: 2 },
+      { kind: 'spin', wind: 0.45, strike: 1.2, recover: 0.8, reach: 170, dmg: 10, kd: true, frWind: 17, frStrike: 18, weight: 1 },
+    ],
+    rage: [
+      { kind: 'melee', wind: 0.4, strike: 0.26, recover: 0.45, reach: 250, dmg: 14, kd: true, frWind: 3, frStrike: 4, weight: 2 },
+      { kind: 'spin', wind: 0.35, strike: 1.8, recover: 0.6, reach: 180, dmg: 11, kd: true, frWind: 17, frStrike: 18, weight: 2 },
+      { kind: 'quake', wind: 0.6, strike: 0.3, recover: 0.8, reach: 280, dmg: 12, kd: true, frWind: 3, frStrike: 5, weight: 2 },
+    ],
+  },
   bulkhead: {
     id: 'bulkhead', name: 'BULKHEAD', gang: 'RUST DOGS', hp: 220, speed: 105, speedY: 70, score: 5000, height: 245, aggression: 0.8, boss: true, armour: 28,
     fr: { idle: 0, walk: [1, 2], hurt: 6, down: 7 },
     attacks: [
       { kind: 'smash', wind: 0.6, strike: 0.3, recover: 0.7, reach: 150, dmg: 16, kd: true, frWind: 3, frStrike: 4, weight: 3 },
       { kind: 'dash', wind: 0.7, strike: 0.9, recover: 1.1, reach: 600, dmg: 14, kd: true, frWind: 0, frStrike: 5, dashSpeed: 560, weight: 1 },
+    ],
+    title: 'THE ROXY BOUNCER',
+    rage: [
+      { kind: 'smash', wind: 0.42, strike: 0.3, recover: 0.5, reach: 160, dmg: 18, kd: true, frWind: 3, frStrike: 4, weight: 3 },
+      { kind: 'dash', wind: 0.5, strike: 0.9, recover: 0.8, reach: 700, dmg: 16, kd: true, frWind: 0, frStrike: 5, dashSpeed: 740, weight: 2 },
+      { kind: 'quake', wind: 0.75, strike: 0.35, recover: 0.9, reach: 320, dmg: 14, kd: true, frWind: 3, frStrike: 4, weight: 2 },
     ],
   },
 };

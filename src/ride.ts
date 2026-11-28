@@ -1,3 +1,4 @@
+import { S } from './settings';
 // THE RIDE: pseudo-3D combat motorbike race between stages.
 import { Atlas, drawFrame, drawFrameX } from './sprites';
 import { HX } from './defs';
@@ -39,7 +40,7 @@ interface Car { z: number; x: number; speed: number; k: string; w: number }
 export class Ride {
   sparks: { x: number; y: number; vx: number; vy: number; t: number; life: number }[] = [];
   segs: Seg[] = []; len = 0; riders: Rider[] = []; heroes: Rider[] = []; cars: Car[] = [];
-  scSeg = -99; camZ = 0; camX = 0; t = 0; state: 'intro' | 'count' | 'race' | 'done' = 'intro'; countT = 0; introT = 0;
+  scSeg = -99; secrets = 0; camZ = 0; camX = 0; t = 0; state: 'intro' | 'count' | 'race' | 'done' = 'intro'; countT = 0; introT = 0;
   result = ''; resultT = 0; banner = ''; bannerT = 0; shake = 0; skyOff = 0; fade = 1;
   finishOrder: Rider[] = []; onDone: () => void = () => {};
   smoke: { x: number; y: number; vx: number; vy: number; t: number; life: number; r: number }[] = [];
@@ -256,7 +257,7 @@ export class Ride {
       if (r.ay <= gy) { r.ay = gy; r.inAir = false; if (r.airT > 0.25) { r.wob = 0.35; r.speed *= 0.97; if (r.kind === 'hero') { this.shake = Math.max(this.shake, 4); sfx.play('thud'); rumble(r.device, 0.7, 120); } if (r.sx > -900) for (let i = 0; i < 10; i++) this.smoke.push({ x: r.sx + rnd(-0.3, 0.3) * r.unit, y: r.sy, vx: rnd(-160, 160), vy: -rnd(10, 60), t: 0, life: 0.7, r: r.unit * 0.06 }); } }
     }
     r.air = Math.max(0, r.ay - gy);
-    if (r.kind === 'hero' && !r.cpu && r.z >= this.scSeg * SEG && r.z < (this.scSeg + 8) * SEG && r.x > 0.95 && !r.usedShortcut && racing) { r.usedShortcut = true; r.alley = 2.2; this.banner = 'SHORTCUT!'; this.bannerT = 1.2; sfx.play('whoosh'); return; }
+    if (r.kind === 'hero' && !r.cpu && r.z >= this.scSeg * SEG && r.z < (this.scSeg + 8) * SEG && r.x > 0.95 && !r.usedShortcut && racing) { r.usedShortcut = true; r.alley = 2.2; r.cash += 5000; this.secrets++; this.banner = 'SECRET SHORTCUT! +$5000'; this.bannerT = 1.6; sfx.play('whoosh'); sfx.play('cash'); return; }
     // finish line
     const fz = this.segs.findIndex((s) => s.finish) * SEG;
     if (!r.finished && before < fz && r.z >= fz && racing) { r.finished = true; r.finishT = this.t; if (r.kind === 'hero') { r.celebrate = 3.2; this.say(r, r.place === 1 ? 'YEAH!' : pick(TAUNTS[r.name])); for (let i = 0; i < 140; i++) this.confetti.push({ x: rnd(0, VW), y: rnd(-80, 0), vx: rnd(-80, 80), vy: rnd(40, 200), t: 0, c: pick(['#ff4a8a', '#ffe14a', '#4af0ff', '#9dff7a', '#ffffff']), r: rnd(3, 6) }); sfx.play('cheer'); }
@@ -315,7 +316,7 @@ export class Ride {
   // ---------- draw ----------
   draw(g: CanvasRenderingContext2D) {
     const W = VW, H = VH;
-    const ox = this.shake > 0 ? rnd(-1, 1) * this.shake : 0;
+    const ox = this.shake > 0 && S.shake ? rnd(-1, 1) * this.shake : 0;
     g.save(); g.translate(ox, 0);
     // sky + skyline
     // sunset to night over the length of the race
@@ -626,8 +627,8 @@ export class Ride {
       g.fillStyle = `rgba(10,4,25,${Math.min(0.8, this.resultT - 1.5)})`; g.fillRect(0, 0, VW, VH);
       text('RIDE COMPLETE', VW / 2, 140, 30, '#ffe14a');
       this.heroes.forEach((h, i) => text(`${h.name}  ${h.place}${['ST', 'ND', 'RD'][h.place - 1] || 'TH'} PLACE  ·  RIVALS FLOORED ${h.kos}  ·  $${h.cash}`, VW / 2, 220 + i * 36, 12, i ? '#ff6a7a' : '#5ab4ff'));
-      text('NEXT: STAGE 2  RIVERTOWN DOCKS', VW / 2, 330, 14, '#ff9ad0');
-      text('TO BE CONTINUED...', VW / 2, 380, 14, '#c9bde8');
+      if (this.secrets) text('SECRET SHORTCUT FOUND!', VW / 2, 330, 12, '#9dff7a');
+      text('ARRIVING AT RIVERTOWN DOCKS...', VW / 2, 380, 14, '#ff9ad0');
       if (this.resultT > 5) text('PRESS ATTACK', VW / 2, 460, 12, Math.floor(this.t * 3) % 2 ? '#ffe14a' : '#8a7aa8');
     }
     if (this.fade > 0) { g.fillStyle = `rgba(0,0,0,${this.fade})`; g.fillRect(0, 0, VW, VH); }

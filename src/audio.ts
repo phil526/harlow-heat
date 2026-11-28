@@ -2,7 +2,7 @@ import REC from './recorded.json';
 // All sound is synthesised with Web Audio: punchy hits, whooshes and an 80s street-funk loop.
 let ac: AudioContext | null = null; let master: GainNode; let sfxBus: GainNode; let musBus: GainNode;
 let noiseBuf: AudioBuffer;
-export const vol = { sfx: 0.8, music: 0.45, voices: true, recorded: true };
+export const vol = { sfx: 0.8, music: 0.45, vo: 1, voices: true, recorded: true };
 
 export function unlock() {
   if (!ac) {
@@ -10,7 +10,7 @@ export function unlock() {
     ac = new C(); master = ac.createGain(); master.connect(ac.destination);
     sfxBus = ac.createGain(); sfxBus.gain.value = vol.sfx; sfxBus.connect(master);
     musBus = ac.createGain(); musBus.gain.value = vol.music; musBus.connect(master);
-    voBus = ac.createGain(); voBus.gain.value = Math.min(1, vol.sfx * 1.2); voBus.connect(master);
+    voBus = ac.createGain(); voBus.gain.value = Math.min(1, vol.sfx * 1.2) * vol.vo; voBus.connect(master);
     loadRecorded();
     noiseBuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
     const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -19,7 +19,7 @@ export function unlock() {
   if (musEl && musEl.paused && playing) musEl.play().catch(() => { /* still locked */ });
 }
 ['pointerdown', 'keydown', 'touchend'].forEach((ev) => addEventListener(ev, unlock, { passive: true }));
-export function setVolumes(s: number, m: number) { vol.sfx = s; vol.music = m; if (ac) { sfxBus.gain.value = s; musBus.gain.value = m; voBus.gain.value = Math.min(1, s * 1.2); } if (musEl) musEl.volume = Math.min(1, m * 1.6); }
+export function setVolumes(s: number, m: number, v = 1) { vol.sfx = s; vol.music = m; vol.vo = v; if (ac) { sfxBus.gain.value = s; musBus.gain.value = m; voBus.gain.value = Math.min(1, s * 1.2) * v; } if (musEl) musEl.volume = Math.min(1, m * 1.6); }
 
 function env(g: GainNode, t: number, a: number, peak: number, dcy: number) { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + dcy); }
 function noise(t: number, dur: number, f: number, q: number, peak: number, type: BiquadFilterType = 'bandpass', bus = sfxBus, fEnd?: number) {

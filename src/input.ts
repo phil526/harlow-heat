@@ -10,6 +10,7 @@ export interface Pad {
 }
 export const blankPad = (): Pad => ({ x: 0, y: 0, attack: false, jump: false, special: false, start: false, dash: false, attackP: false, jumpP: false, specialP: false, startP: false, dashP: false, upP: false, downP: false, leftP: false, rightP: false });
 
+import { S, KB_DEFAULT, PAD_DEFAULT, Action } from './settings';
 const keys = new Set<string>();
 addEventListener('keydown', (e) => {
   if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
@@ -20,15 +21,25 @@ addEventListener('blur', () => keys.clear());
 
 type Raw = { x: number; y: number; attack: boolean; jump: boolean; special: boolean; start: boolean; dash?: boolean };
 const K = (c: string) => keys.has(c);
+// keyboard: the remappable key for each action (Settings), plus the old spare keys while that action is still on its default
+const KB_ALT: Record<'kbA' | 'kbB', Record<Action, string[]>> = {
+  kbA: { attack: ['KeyF'], jump: ['KeyG'], special: ['KeyH'], dash: ['KeyU', 'KeyE'], start: ['Escape', 'KeyP'] },
+  kbB: { attack: ['Numpad1', 'KeyZ'], jump: ['Numpad2', 'KeyX'], special: ['Numpad3', 'KeyC'], dash: ['KeyV', 'Numpad0'], start: ['NumpadEnter'] },
+};
+const KA = (kb: 'kbA' | 'kbB', a: Action) => K(S.kb[kb][a]) || (S.kb[kb][a] === KB_DEFAULT[kb][a] && KB_ALT[kb][a].some(K));
 const KB_A: () => Raw = () => ({
   x: (K('KeyD') ? 1 : 0) - (K('KeyA') ? 1 : 0), y: (K('KeyS') ? 1 : 0) - (K('KeyW') ? 1 : 0),
-  attack: K('KeyJ') || K('KeyF'), jump: K('KeyK') || K('KeyG'), special: K('KeyL') || K('KeyH'), dash: K('ShiftLeft') || K('KeyU') || K('KeyE'), start: K('Space') || K('Escape') || K('KeyP'),
+  attack: KA('kbA', 'attack'), jump: KA('kbA', 'jump'), special: KA('kbA', 'special'), dash: KA('kbA', 'dash'), start: KA('kbA', 'start'),
 });
 const KB_B: () => Raw = () => ({
   x: (K('ArrowRight') ? 1 : 0) - (K('ArrowLeft') ? 1 : 0), y: (K('ArrowDown') ? 1 : 0) - (K('ArrowUp') ? 1 : 0),
-  attack: K('Comma') || K('Numpad1') || K('KeyZ'), jump: K('Period') || K('Numpad2') || K('KeyX'), special: K('Slash') || K('Numpad3') || K('KeyC'), dash: K('ShiftRight') || K('KeyV') || K('Numpad0'),
-  start: K('Enter') || K('NumpadEnter'),
+  attack: KA('kbB', 'attack'), jump: KA('kbB', 'jump'), special: KA('kbB', 'special'), dash: KA('kbB', 'dash'), start: KA('kbB', 'start'),
 });
+// for the remap screen: the last key / pad button pressed
+export let lastKey = ''; export let lastBtn = -1; const prevBtn: Record<number, boolean[]> = {};
+addEventListener('keydown', (e) => { lastKey = e.code; });
+export function clearLast() { lastKey = ''; lastBtn = -1; }
+export function keyName(c: string) { return c.replace(/^Key/, '').replace(/^Digit/, '').replace('Left', ' L').replace('Right', ' R').replace('Numpad', 'NUM ').replace('Comma', ',').replace('Period', '.').replace('Slash', '/').replace('Space', 'SPACE').toUpperCase(); }
 
 // ---- touch ----
 export const touch = { active: false, x: 0, y: 0, attack: false, jump: false, special: false, start: false, dash: false };
@@ -77,8 +88,10 @@ function padRaw(gp: Gamepad): Raw {
   const m = Math.hypot(x, y), dead = 0.18;
   if (m < dead) { x = y = 0; } else { const k = Math.min(1, (m - dead) / 0.55) / m; x *= k; y *= k; }
   if (b(14)) x = -1; if (b(15)) x = 1; if (b(12)) y = -1; if (b(13)) y = 1;
-  return { x, y,
-    attack: b(2) || b(3), jump: b(0), special: b(1) || b(5) || b(7), dash: b(4) || b(6) || b(10), start: b(9) };
+  const pv = prevBtn[gp.index] ||= []; for (let i = 0; i < Math.min(16, gp.buttons.length); i++) { const on = !!gp.buttons[i]?.pressed; if (on && !pv[i] && i < 12) lastBtn = i; pv[i] = on; }
+  // remappable buttons; the spare buttons still work while an action is on its default
+  const P = (a: Action, alt: number[]) => b(S.pad[a]) || (S.pad[a] === PAD_DEFAULT[a] && alt.some(b));
+  return { x, y, attack: P('attack', [3]), jump: P('jump', []), special: P('special', [5, 7]), dash: P('dash', [6, 10]), start: P('start', []) };
 }
 
 // ---- devices ----

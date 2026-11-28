@@ -1,5 +1,5 @@
 import { Atlas, loadImage, tintAtlas, mergeAtlas } from './sprites';
-import { EXTRAS, COMIC } from './extras';
+import { EXTRAS, COMIC, PAGES } from './extras';
 import { OUTFITS } from './defs';
 import brickPng from '../assets/sprites/brick.png';
 import brickJ from '../assets/sprites/brick.json';
@@ -43,7 +43,7 @@ export const ART = {
   keyart: null as unknown as HTMLImageElement,
   propFrame: {} as Record<string, number>,
   variants: {} as Record<string, Atlas>,
-  comic: null as HTMLImageElement | null,
+  comic: null as HTMLImageElement | null, pages: {} as Record<string, HTMLImageElement>,
   heroAtlas(id: string, outfit: number): Atlas {
     if (!outfit) return ART.atlas[id];
     const k = 'h' + id + outfit; const v = OUTFITS[outfit].v;
@@ -76,5 +76,6 @@ export async function loadAll(progress: (f: number) => void) {
     ART.atlas[k] = ART.atlas[k] ? mergeAtlas(ART.atlas[k], sheets) : sheets.length > 1 ? mergeAtlas(sheets[0], sheets.slice(1)) : sheets[0];
   }
   if (COMIC) ART.comic = await loadImage(COMIC);
+  await Promise.all(Object.entries(PAGES).map(async ([k, src]) => { ART.pages[k] = await loadImage(src); }));
   (propsJ as any).names.forEach((n: string, i: number) => (ART.propFrame[n] = i));
 }

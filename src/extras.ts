@@ -37,7 +37,13 @@ import greaseP from '../assets/sprites/grease.png';
 import greaseJ from '../assets/sprites/grease.json';
 import grease_xP from '../assets/sprites/grease_x.png';
 import grease_xJ from '../assets/sprites/grease_x.json';
+import mamaP from '../assets/sprites/mama.png';
+import mamaJ from '../assets/sprites/mama.json';
+import mama_xP from '../assets/sprites/mama_x.png';
+import mama_xJ from '../assets/sprites/mama_x.json';
 import comicJ from '../assets/ui/comic.jpg';
+import comic2J from '../assets/ui/comic2.jpg';
+import comic3J from '../assets/ui/comic3.jpg';
 export const EXTRAS: Record<string, [string, any][]> = {
   kat: [[kat_walkP, kat_walkJ], [kat_actP, kat_actJ], [kat_x2P, kat_x2J]],
   brick: [[brick_walkP, brick_walkJ], [brick_actP, brick_actJ], [brick_x2P, brick_x2J]],
@@ -48,5 +54,7 @@ export const EXTRAS: Record<string, [string, any][]> = {
   vixie: [[vixieP, vixieJ], [vixie_xP, vixie_xJ]],
   static: [[staticP, staticJ], [static_xP, static_xJ]],
   grease: [[greaseP, greaseJ], [grease_xP, grease_xJ]],
+  mama: [[mamaP, mamaJ], [mama_xP, mama_xJ]],
 };
 export const COMIC: string | null = comicJ;
+export const PAGES: Record<string, string> = {comic2: comic2J, comic3: comic3J};

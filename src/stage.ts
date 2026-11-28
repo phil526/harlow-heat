@@ -3,7 +3,7 @@ export interface Rect { x0: number; y0: number; x1: number; y1: number; ladder?:
 export interface Spawn { type: string; x: number; y: number; delay?: number; enter?: 'left' | 'right' | 'drop' | 'door' | 'here'; v?: number }
 export interface Wave { trigger: Rect; cam?: [number, number]; spawns: Spawn[]; say?: string; boss?: boolean }
 export interface Exit { r: Rect; to: string; spawn: [number, number]; spawnDX?: number; mode: 'walk' | 'up' | 'down'; label?: string; arrow?: 'up' | 'down' | 'left' | 'right'; mark?: [number, number]; always?: boolean; afterWave?: number; hidden?: boolean; face?: number; sound?: string; fall?: boolean }
-export interface PropDef { type: 'crate' | 'bin' | 'drum'; x: number; y: number; drop?: string }
+export interface PropDef { type: 'crate' | 'bin' | 'drum' | 'wall'; x: number; y: number; drop?: string }
 export interface Room { id: string; name: string; bg: string; fg?: string; scale: number; w: number; h: number; floors: Rect[]; waves: Wave[]; exits: Exit[]; props: PropDef[]; start: [number, number]; noTimer?: boolean }
 
 const R = (x0: number, y0: number, x1: number, y1: number, ladder = false): Rect => ({ x0, y0, x1, y1, ladder });
@@ -28,7 +28,7 @@ room({
   waves: [
     { trigger: R(330, 0, 3000, 2000), cam: [120, 365], spawns: [{ type: 'rivet', x: 0, y: 740, enter: 'right' }, { type: 'rivet', x: 0, y: 820, enter: 'left', delay: 0.8, v: 1 }, { type: 'strobe', x: 0, y: 860, enter: 'right', delay: 2.5 }] },
     { trigger: R(1150, 0, 3000, 2000), cam: [880, 365], spawns: [{ type: 'spoke', x: 0, y: 760, enter: 'right' }, { type: 'rivet', x: 0, y: 840, enter: 'left', delay: 1, v: 2 }, { type: 'vixie', x: 0, y: 700, enter: 'right', delay: 2.5, v: 1 }, { type: 'rivet', x: 0, y: 880, enter: 'right', delay: 4 }] },
-    { trigger: R(1700, 0, 3000, 2000), cam: [1755, 365], say: 'ROAD BLOCKED!', spawns: [{ type: 'spoke', x: 0, y: 740, enter: 'left', v: 1 }, { type: 'strobe', x: 0, y: 850, enter: 'left', delay: 1 }, { type: 'rivet', x: 0, y: 800, enter: 'left', delay: 2.5, v: 3 }, { type: 'static', x: 0, y: 880, enter: 'left', delay: 4.5 }] },
+    { trigger: R(1700, 0, 3000, 2000), cam: [1755, 365], say: 'ROAD BLOCKED!', spawns: [{ type: 'spoke', x: 0, y: 740, enter: 'left', v: 1 }, { type: 'strobe', x: 0, y: 850, enter: 'left', delay: 1 }, { type: 'rivet', x: 0, y: 800, enter: 'left', delay: 2.5, v: 3 }, { type: 'static', x: 0, y: 880, enter: 'left', delay: 8 }] },
   ],
   exits: [
     { r: R(470, 664, 585, 705), to: 'basement', spawn: [180, 640], mode: 'up', arrow: 'up', mark: [527, 585], label: 'PAWN SHOP', always: true, sound: 'door' },
@@ -56,7 +56,7 @@ room({
 room({
   id: 'basement', name: 'PAWN SHOP BASEMENT', bg: 'basement', scale: 0.75, w: 1254, h: 706,
   floors: [R(30, 482, 1240, 700), R(95, 186, 215, 490, true)], start: [150, 200],
-  props: [{ type: 'crate', x: 1080, y: 520, drop: 'gold' }, { type: 'crate', x: 1160, y: 600, drop: 'cash' }, { type: 'drum', x: 520, y: 500, drop: 'chicken' }, { type: 'bin', x: 760, y: 660, drop: 'pipe' }],
+  props: [{ type: 'crate', x: 1080, y: 520, drop: 'gold' }, { type: 'crate', x: 1160, y: 600, drop: 'cash' }, { type: 'drum', x: 520, y: 500, drop: 'chicken' }, { type: 'bin', x: 760, y: 660, drop: 'pipe' }, { type: 'wall', x: 360, y: 488, drop: '1up' }],
   waves: [
     { trigger: R(250, 470, 3000, 2000), cam: [150, 166], say: 'STOLEN GOODS!', spawns: [{ type: 'rivet', x: 0, y: 560, enter: 'right', v: 3 }, { type: 'spoke', x: 0, y: 640, enter: 'right', delay: 0.8, v: 3 }, { type: 'rivet', x: 0, y: 520, enter: 'right', delay: 2.4, v: 1 }] },
   ],
@@ -84,7 +84,7 @@ room({
     { trigger: R(0, 522, 1024, 565), cam: [32, 178], spawns: [{ type: 'vixie', x: 300, y: 545, enter: 'drop', v: 2 }, { type: 'spoke', x: 640, y: 545, enter: 'drop', delay: 1, v: 3 }, { type: 'rivet', x: 200, y: 548, enter: 'drop', delay: 2.8, v: 1 }] },
   ],
   exits: [
-    { r: R(0, 1360, 34, 1530), to: 'street', spawn: [822, 715], mode: 'walk', arrow: 'left', mark: [60, 1330], label: 'STREET', always: true, face: 1 },
+    { r: R(0, 1388, 30, 1530), to: 'street', spawn: [822, 715], mode: 'walk', arrow: 'left', mark: [60, 1330], label: 'STREET', always: true, face: 1 },
     { r: R(860, 1355, 990, 1386), to: 'diner', spawn: [1250, 520], mode: 'up', arrow: 'up', mark: [925, 1160], label: 'KITCHEN', always: true, face: -1, sound: 'door' },
     { r: R(805, 160, 880, 205), to: 'roof', spawn: [300, 700], mode: 'up', arrow: 'up', mark: [843, 120], label: 'ROOF', sound: 'climb' },
   ],
@@ -94,10 +94,12 @@ room({
 room({
   id: 'roof', name: 'ROOFTOPS', bg: 'roof', scale: 1.25, w: 2715, h: 905,
   floors: [R(0, 592, 450, 752), R(450, 592, 2010, 900), R(2010, 662, 2715, 900)], start: [300, 700],
-  props: [{ type: 'bin', x: 560, y: 790, drop: 'burger' }, { type: 'drum', x: 1180, y: 640, drop: 'chicken' }, { type: 'crate', x: 1500, y: 860, drop: 'cash' }],
+  props: [{ type: 'drum', x: 70, y: 640, drop: '1up' }, { type: 'bin', x: 560, y: 790, drop: 'burger' }, { type: 'drum', x: 1180, y: 640, drop: 'chicken' }, { type: 'crate', x: 1500, y: 860, drop: 'cash' }],
   waves: [
     { trigger: R(520, 0, 3000, 2000), cam: [330, 365], spawns: [{ type: 'strobe', x: 0, y: 700, enter: 'right', v: 3 }, { type: 'rivet', x: 700, y: 820, enter: 'drop', delay: 0.8, v: 2 }, { type: 'spoke', x: 0, y: 860, enter: 'right', delay: 2.4, v: 2 }] },
     { trigger: R(1500, 0, 3000, 2000), cam: [1755, 365], say: 'NO WAY DOWN!', spawns: [{ type: 'spoke', x: 0, y: 720, enter: 'right', v: 3 }, { type: 'strobe', x: 0, y: 860, enter: 'left', delay: 0.6, v: 1 }, { type: 'rivet', x: 2300, y: 800, enter: 'drop', delay: 2, v: 3 }, { type: 'static', x: 0, y: 760, enter: 'right', delay: 3.6, v: 2 }, { type: 'grease', x: 0, y: 840, enter: 'left', delay: 5 }] },
+    // mid-boss: the Rust Dogs' leader drops off the water tower
+    { trigger: R(1500, 0, 3000, 2000), cam: [1755, 365], spawns: [{ type: 'mama', x: 2250, y: 790, enter: 'drop', delay: 0.6 }, { type: 'rivet', x: 0, y: 720, enter: 'left', delay: 7, v: 1 }, { type: 'rivet', x: 0, y: 860, enter: 'right', delay: 14, v: 2 }] },
   ],
   exits: [
     { r: R(2150, 662, 2560, 700), to: 'cinema', spawn: [760, 770], mode: 'up', arrow: 'down', mark: [2345, 520], label: 'JUMP IN!', sound: 'crash', fall: true },
