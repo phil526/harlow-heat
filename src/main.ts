@@ -792,7 +792,7 @@ function frame(now: number) {
   g.setTransform(K, 0, 0, K, 0, 0); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
   const devs = scene === 'loading' ? [] : pollInput();
   document.getElementById('touch')!.classList.toggle('inplay', (scene === 'game' || scene === 'ride') && !paused);
-  const jb = document.querySelector('[data-btn=jump]'); if (jb) { const lbl = scene === 'ride' ? 'GAS' : 'JUMP'; if (jb.textContent !== lbl) jb.textContent = lbl; const db = document.querySelector('[data-btn=dash]'); if (db) { const dl = scene === 'ride' ? 'NITRO' : 'DASH'; if (db.textContent !== dl) db.textContent = dl; } }
+  const jb = document.querySelector('[data-btn=jump]'); if (jb) { const lbl = scene === 'ride' ? 'GAS' : 'JUMP'; if (jb.textContent !== lbl) jb.textContent = lbl; const db = document.querySelector('[data-btn=dash]'); if (db) { const dl = scene === 'ride' ? 'NITRO' : 'DASH'; if (db.textContent !== dl) db.textContent = dl; } const sb = document.querySelector('[data-btn=special]'); if (sb) { const sl = scene === 'ride' ? 'BRAKE' : 'SPECIAL'; if (sb.textContent !== sl) sb.textContent = sl; } }
   if (scene === 'loading') {
     g.fillStyle = '#120820'; g.fillRect(0, 0, VW, VH);
     text('HARLOW HEAT', VW / 2, VH / 2 - 20, 28, '#ff7a20'); bar(VW / 2 - 200, VH / 2 + 10, 400, 10, loadF, '#ffe14a', '#2a1840');
