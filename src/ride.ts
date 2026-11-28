@@ -23,7 +23,7 @@ interface Seg { i: number; z: number; curve: number; y: number; y2: number; spri
   // scenery and hazards (stage 3)
   tunnel?: boolean; portal?: boolean; overpass?: boolean; arch?: string; crowd?: boolean; oil?: number; cross?: boolean; block?: number; barrel?: number; mark?: { name: string; side: number; col: string; neon: string }; shortcut?: boolean; scArrow?: boolean;
   // ride 2: spike strips (lane centres), launch ramps, slalom cones, checkpoints
-  spikes?: number[]; ramp?: number; cone?: number[]; checkpoint?: boolean; police?: boolean }
+  spikes?: number[]; ramp?: number; cone?: number[]; checkpoint?: boolean; police?: boolean; works?: number }
 const G = 9000 * 1.32;                      // gravity for jumps (world units / s^2)
 const TAUNTS: Record<string, string[]> = { JACKAL: ['NOBODY GETS THROUGH!', 'END OF THE ROAD!'], SAINT: ['GOING SOMEWHERE, SUGAR?', 'NOT THIS WAY!'], RUSTY: ["YOU'RE SCRAP!", 'THIS ROAD IS OURS!'], OFFICER: ['PULL OVER!', 'LICENCE AND REGISTRATION!'], KAT: ['SEE YA!', 'TOO EASY!'], BRICK: ['OUTTA MY ROAD!', 'LATER!'] };
 const pick = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)];
@@ -66,6 +66,7 @@ export class Ride {
   impacts: { x: number; y: number; t: number; big: boolean }[] = [];
   bottles: { z: number; x: number; z0: number; x0: number; tz: number; tx: number; t: number; dur: number }[] = [];
   fires: { z: number; x: number; t: number }[] = [];
+  works: [number, number][] = []; worksNext = 0;
   calmT = 0; warmEnd = 1400 * SEG; // a breather after each knockdown; the warm-up stretch has lone, unarmed riders and no police
   boss: Rider | null = null; bossSeg = 0; bossEnd = 0; bossState: 'wait' | 'on' | 'done' = 'wait';
   // VIPER's chase in stages: chain from range, ramming, calling the pack, then one on one
@@ -76,14 +77,14 @@ export class Ride {
       const r = this.mkRider('hero', h.hero === 'kat' ? 'KAT' : 'BRICK', 'bike_' + h.hero, 0);
       r.slot = i; r.device = h.device; r.cpu = h.device === 'cpu'; r.cash = h.score || 0;
       r.maxSpeed = h.hero === 'kat' ? MAXS * 1.0 : MAXS * 0.95; r.accel = h.hero === 'kat' ? MAXS / 4.2 : MAXS / 4.8; r.maxHp = r.hp = h.hero === 'brick' ? 120 : 100;
-      r.x = i === 0 ? -0.35 : 0.35; r.z = SEG * 6; this.heroes.push(r); this.riders.push(r);
+      r.x = i === 0 ? -0.3 : 0.3; r.z = SEG * 6; this.heroes.push(r); this.riders.push(r);
     });
     const gangs: [string, number, string][] = [['JACKAL', 0, 'CHROME JACKALS'], ['SAINT', 1, 'NEON SAINTS'], ['RUSTY', 2, 'RUST DOGS'], ['JACKAL', 0, 'CHROME JACKALS'], ['SAINT', 1, 'NEON SAINTS'], ['OFFICER', 3, 'HARLOW PD']];
     const n = 8 - this.heroes.length;
     for (let i = 0; i < n; i++) {
       const [nm, t, gang] = gangs[i % gangs.length];
       const r = this.mkRider('rival', nm, 'rivals', t * 4); r.gang = gang;
-      r.z = SEG * (0.4 + i * 0.75); r.x = [-0.7, 0.7, -0.35, 0.35, -0.8, 0.8][i % 6];   // the gangs line up behind you and come after you
+      r.z = SEG * (4.9 - (i % 3) * 0.35 - Math.floor(i / 3) * 0.6); r.x = [-0.75, 0.75, -0.75, 0.75, -0.8, 0.8][i % 6];   // the gangs wait just out of sight behind you and roll straight up beside you
       r.maxSpeed = MAXS * rnd(0.86, 0.97); r.accel = MAXS / rnd(2.6, 3.6); r.hp = r.maxHp = t === 3 ? 20 : 16; r.aggro = rnd(0.5, 1);
       r.weapon = null; // the opening pack rides empty-handed; weapons come out after the warm-up
       if (nm === 'OFFICER') { r.out = true; r.z = 0; r.speed = 0; } // the police join in later
@@ -147,7 +148,6 @@ export class Ride {
       if (s.i % 31 === 11) s.sprites.push({ k: 'board', x: s.i % 3 ? 2.3 : -2.3, f: 3, s: 1 });
       if (s.i % 17 === 3) s.sprites.push({ k: 'hydrant', x: s.i % 2 ? 1.15 : -1.15, f: 1, s: 1 });
       if (s.i % 6 === 1) { s.sprites.push({ k: 'bldg', x: -2.6 - (s.i % 4) * 0.15, f: 6 + (s.i % 3), s: 1 }); s.sprites.push({ k: 'bldg', x: 2.6 + (s.i % 5) * 0.12, f: 6 + ((s.i + 1) % 3), s: -1 }); }
-      if (s.city === 0 && s.i > 60 && s.i % 97 === 40) { s.sprites.push({ k: 'cone', x: -0.25, f: 4, s: 1 }); s.sprites.push({ k: 'cone', x: 0.05, f: 4, s: 1 }); }
     }
     // ---- stage 3 scenery and hazards ----
     const S = this.segs; const c1 = S.findIndex((q) => q.city === 1), c2 = S.findIndex((q) => q.city === 2);
@@ -169,8 +169,16 @@ export class Ride {
     const clearAt = (i: number) => { for (let j = i - 6; j < i + 6; j++) { delete S[j].oil; delete S[j].block; } };
     // launch ramps in one lane
     for (const i of [360, 760, 1360, 1820, c2 + 300, c2 + 1250, c2 + 1650]) if (S[i] && !S[i].tunnel && i < fin - 60) { clearAt(i); S[i].ramp = [-0.66, 0, 0.66][Math.floor(R() * 3)]; }
-    // cone slalom through Southside
-    for (let i = 1550, k = 0; i < 1700; i += 11, k++) { const x = k % 2 ? 0.34 : -0.34; S[i].cone = [x]; S[i].sprites.push({ k: 'cone', x, f: 4, s: 1 }); clearAt(i); }
+    // road works: cones taper in and tape off one outer lane, and beyond them the road isn't finished (bare dirt and rubble)
+    for (const [a, L] of [[420, 0.66], [1150, -0.66], [c2 + 560, 0.66]] as [number, number][]) {
+      const n = 80, edge = L > 0 ? 0.36 : -0.36, outer = L > 0 ? 0.95 : -0.95; this.works.push([a, L]);
+      for (let i = a - 6; i < a + n + 6; i++) { delete S[i].oil; delete S[i].block; delete S[i].ramp; delete S[i].spikes; }
+      for (let i = a + 6; i < a + n - 6; i++) S[i].works = L;
+      const put = (i: number, x: number) => { (S[i].cone ||= []).push(x); S[i].sprites.push({ k: 'cone', x, f: 4, s: 1 }); };
+      for (let k = 0; k <= 10; k += 2) put(a + k, outer + (edge - outer) * k / 10);
+      for (let i = a + 14; i < a + n - 12; i += 5) put(i, edge);
+      for (let k = 0; k <= 10; k += 2) put(a + n - 10 + k, edge + (outer - edge) * k / 10);
+    }
     // the wrong-way stretch at the end of Southside
     this.wrongA = 1900; this.wrongB = 2120; S[this.wrongA - 4].arch = 'WRONG WAY!  ONCOMING TRAFFIC';
     // checkpoints add time to the clock
@@ -227,7 +235,7 @@ export class Ride {
     if (this.boss) { if (this.vPhase === 3 && this.bossState === 'on') this.engaged.clear(); this.engaged.add(this.boss); }
     for (const r of this.riders) this.updateRider(r, dt, racing);
     // traffic waits until GO; wrong-way cars loop round their one-way stretch
-    if (racing) for (const c of this.cars) { c.z += c.speed * dt; if (c.wrong) { if (c.z < c.wrong[0]) c.z = c.wrong[1]; } else if (c.z > this.len) c.z -= this.len; }
+    if (racing) for (const c of this.cars) { const wk = this.seg(c.z + SEG * 14).works ?? this.seg(c.z).works; if (wk !== undefined && c.x * wk > 0) c.x = Math.sign(c.x) * Math.max(0, Math.abs(c.x) - dt * 0.8); c.z += c.speed * dt; if (c.wrong) { if (c.z < c.wrong[0]) c.z = c.wrong[1]; } else if (c.z > this.len) c.z -= this.len; }
     for (const b of this.bottles) { b.t += dt; const p = Math.min(1, b.t / b.dur); b.z = b.z0 + (b.tz - b.z0) * p; b.x = b.x0 + (b.tx - b.x0) * p; if (p >= 1) { this.fires.push({ z: b.tz, x: b.tx, t: 3.2 }); sfx.play('glass'); } }
     this.bottles = this.bottles.filter((b) => b.t < b.dur); for (const f of this.fires) f.t -= dt; this.fires = this.fires.filter((f) => f.t > 0);
     this.combat();
@@ -274,6 +282,8 @@ export class Ride {
     }
     if (this.bossState === 'on' && this.boss) this.viper(dt);
     if (this.bossState === 'on' && this.boss) { const b = this.boss; if (b.hp <= 0 || b.out) this.bossState = 'done'; else if (lead.z > this.bossEnd * SEG) { this.riders = this.riders.filter((o) => o !== b); this.bossState = 'done'; this.banner = 'VIPER GOT AWAY!'; this.bannerT = 1.6; } }
+    // road works warning
+    if (this.worksNext < this.works.length && lead.z > (this.works[this.worksNext][0] - 70) * SEG) { const L = this.works[this.worksNext][1]; this.worksNext++; this.banner = `ROAD WORKS! ${L > 0 ? 'RIGHT' : 'LEFT'} LANE CLOSED`; this.bannerT = 1.6; sfx.play('bell'); }
     // police block warning
     if (this.policeNext < this.police.length && lead.z > (this.police[this.policeNext] - 140) * SEG) { const sp = this.segs[this.police[this.policeNext]].spikes || []; const gap = [-0.66, 0, 0.66].findIndex((l) => !sp.includes(l)); this.policeNext++; this.banner = 'POLICE BLOCK! GAP ' + (['LEFT', 'MIDDLE', 'RIGHT'][gap] || 'AHEAD') + '!'; this.bannerT = 1.8; sfx.play('bell'); }
     // keep the fight going: when fewer than two gang riders are near, a fresh one roars in from behind
@@ -285,7 +295,7 @@ export class Ride {
       const spare = this.riders.find((o) => o.kind === 'rival' && !o.boss && !(warm && o.name === 'OFFICER') && (o.out || o.z < this.camZ - SEG * 80 || o.z > lead.z + SEG * 70));
       if (near < 2 && spare) {
         this.respawns++; this.respawnT = 2.5; const t = Math.floor(spare.frBase / 4);
-        Object.assign(spare, { out: false, act: 'ride', actT: 0, crashT: 0, hp: spare.maxHp, z: lead.z - SEG * rnd(5, 9), x: rnd(-0.7, 0.7), speed: lead.speed * 1.12 + MAXS * 0.1, wob: 0, flash: 0, pushX: 0, inAir: false, air: 0, finished: false, lastHit: null, target: null, grabFoe: null });
+        Object.assign(spare, { out: false, act: 'ride', actT: 0, crashT: 0, hp: spare.maxHp, z: lead.z - SEG * rnd(1.6, 2.4), x: lead.x > 0 ? -0.8 : 0.8, speed: lead.speed + MAXS * 0.12, wob: 0, flash: 0, pushX: 0, inAir: false, air: 0, finished: false, lastHit: null, target: null, grabFoe: null });
         spare.ay = this.groundY(spare.z); spare.weapon = warm ? null : t === 0 ? 'chain' : t === 2 ? 'wrench' : t === 3 ? 'baton' : null; spare.siren = false; spare.tauntCool = 0; this.say(spare, pick(TAUNTS[spare.name] || ['HEY!']));
       }
     }
@@ -358,27 +368,28 @@ export class Ride {
       gas = true; r.aiCool -= dt;
       const ahead = this.cars.find((c) => c.z > r.z && c.z - r.z < SEG * 12 && Math.abs(c.x - r.x) < 0.45);
       if (ahead) r.aiLane = ahead.x > 0 ? ahead.x - 0.75 : ahead.x + 0.75;
-      for (let k = 1; k < 14; k++) { const q = this.seg(r.z + SEG * k); if (q.block !== undefined && Math.abs(q.block - r.aiLane) < 0.5) { r.aiLane = q.block > 0 ? -0.1 : 0.1; break; } }
+      for (let k = 1; k < 14; k++) { const q = this.seg(r.z + SEG * k); if (q.block !== undefined && Math.abs(q.block - r.aiLane) < 0.5) { r.aiLane = q.block > 0 ? -0.1 : 0.1; break; } if (q.works !== undefined && r.aiLane * q.works > 0 && Math.abs(r.aiLane) > 0.3) { r.aiLane = q.works > 0 ? 0.1 : -0.1; break; } }
       const foes = this.riders.filter((o) => o !== r && !o.out && o.act !== 'crash' && (r.kind === 'hero' ? o.kind === 'rival' : o.kind === 'hero') && Math.abs(o.z - r.z) < SEG * (r.kind === 'rival' ? 9 : 3));
-      const near = foes.sort((a, b) => Math.abs(a.z - r.z) - Math.abs(b.z - r.z))[0];
+      let near = foes.sort((a, b) => Math.abs(a.z - r.z) - Math.abs(b.z - r.z))[0];
+      if (r.kind === 'rival') { const you = foes.find((o) => !o.cpu); if (you) near = you; } // the gang are after YOU, not your partner: they ride beside you, not her
       if (near && this.state === 'race' && r.kind === 'rival' && !this.engaged.has(r)) {
-        // waiting their turn: hang a few lengths off and keep out of the way
-        const dz = r.z - near.z;
-        if (dz > SEG * 2) { r.aiLane = clamp(near.x + (r.x < near.x ? -0.6 : 0.6), -0.85, 0.85); gas = false; r.speed = Math.max(near.speed * 0.8, r.speed - MAXS * 0.4 * dt); }   // ahead: ease off and drop back beside you
-        else { r.aiLane = near.x > 0 ? -0.65 : 0.65; if (Math.abs(dz) < SEG * 5) { if (dz > 0) r.speed = Math.min(r.speed + r.accel * dt, r.maxSpeed * 1.1); else { gas = false; r.speed -= MAXS * 0.4 * dt; } } }
+        // waiting their turn: drop back a couple of lengths behind you, out of sight, ready to roll up beside you next
+        const dz = r.z + r.speed * dt - near.z, want = Math.max(MAXS * 0.3, near.speed + clamp((-SEG * 2.5 - dz) / SEG, -2, 2) * MAXS * 0.15);
+        r.aiLane = clamp(near.x + (r.x < near.x ? -0.6 : 0.6), -0.85, 0.85); gas = false;
+        r.speed += clamp(want - r.speed, -MAXS * 0.8 * dt, MAXS * 0.6 * dt) + MAXS * 0.25 * dt;
       } else if (near && this.state === 'race') {
-        r.aiLane = near.x + (r.x < near.x ? -0.32 : 0.32);
+        r.aiLane = near.x + (r.x < near.x ? -0.24 : 0.24);
         // a gang rider pulls up right alongside and sizes you up for a moment before swinging: your chance to hit first
         const sizing = r.kind === 'rival' && !r.boss && near.kind === 'hero' && r.closeT < SIZE_UP;
         if (r.kind === 'rival' && !r.boss) { const dz = Math.abs(near.z - r.z); if (dz < SEG * 1.3 && Math.abs(near.x - r.x) < 0.7) r.closeT += dt; else if (dz > SEG * 5) r.closeT = 0; }
-        if (sizing && Math.abs(near.z - r.z) < SEG * 1.3) { r.z += (near.z + SEG * 0.1 - r.z) * Math.min(1, dt * 3); r.speed = near.speed; }
+        if (sizing && Math.abs(near.z - r.z) < SEG * 1.3) { r.z += (near.z - near.speed * dt - r.z) * Math.min(1, dt * 3); r.speed = near.speed; }
         if (!sizing && !(r.stunT > 0) && Math.abs(near.x - r.x) < 0.55 && Math.abs(near.z - r.z) < SEG * 1.3 && r.aiCool <= 0 && r.tellT <= 0 && r.act === 'ride') {
           if (r.kind === 'rival') { r.tellT = 0.5; r.tellKick = Math.random() >= 0.6; r.aiCool = rnd(0.8, 2.2) / r.aggro + 0.5; } // a half-second wind-up you can see coming
-          else { (Math.random() < 0.6 ? (punch = true) : (kick = true)); r.aiCool = rnd(0.8, 2.2) / r.aggro; } }
+          else { (Math.random() < 0.6 ? (punch = true) : (kick = true)); r.aiCool = r.cpu && r.kind === 'hero' ? rnd(4.5, 5.5) : rnd(0.8, 2.2) / r.aggro; } }
         // match the target's speed while fighting; rivals behind put the throttle down to catch up
         if (r.kind === 'rival' && !r.boss && near.kind === 'hero') {
           // a gang rider in the fight pulls up right beside you and stays there, matching your speed, until he's knocked off
-          const dz = near.z + (r.id - 0.5) * SEG * 0.3 - r.z, want = near.speed + clamp(dz / SEG, -1.5, 1.5) * MAXS * 0.22;
+          const dz = near.z + (r.id - 0.5) * SEG * 0.3 - (r.z + r.speed * dt), want = Math.max(MAXS * 0.35, near.speed + clamp(dz / SEG, -1.5, 1.5) * MAXS * 0.22); // never brakes you to a standstill
           r.speed += clamp(want - r.speed, -MAXS * 1.2 * dt, MAXS * 0.9 * dt) + MAXS * 0.25 * dt; gas = false;
         } else {
           if (r.z > near.z + SEG * 0.3) gas = false;
@@ -422,7 +433,7 @@ export class Ride {
         if (tg) {
           const ahead = r.z - tg.z, alongside = Math.abs(ahead) < SEG * 1.4;
           r.aiLane = alongside ? clamp(tg.x + (r.x < tg.x ? -0.42 : 0.42), -0.85, 0.85) : clamp(tg.x * 0.4 + Math.sin(this.t * 0.6) * 0.5, -0.8, 0.8);
-          for (let q = 1; q < 16; q++) { const sq = this.seg(r.z + SEG * q); const lanes = sq.spikes ? [-0.66, 0, 0.66].filter((l) => !sq.spikes!.includes(l)) : sq.block !== undefined ? [-0.66, 0, 0.66].filter((l) => Math.abs(l - sq.block!) > 0.5) : null; if (lanes && lanes.length) { r.aiLane = lanes.sort((m, n) => Math.abs(m - r.x) - Math.abs(n - r.x))[0]; break; } }   // he knows where the spikes and roadblocks are
+          for (let q = 1; q < 16; q++) { const sq = this.seg(r.z + SEG * q); const lanes = sq.spikes ? [-0.66, 0, 0.66].filter((l) => !sq.spikes!.includes(l)) : sq.block !== undefined ? [-0.66, 0, 0.66].filter((l) => Math.abs(l - sq.block!) > 0.5) : sq.works !== undefined ? [-0.66, 0, 0.66].filter((l) => Math.abs(l - sq.works!) > 0.4) : null; if (lanes && lanes.length) { r.aiLane = lanes.sort((m, n) => Math.abs(m - r.x) - Math.abs(n - r.x))[0]; break; } }   // he knows where the spikes and roadblocks are
           const want = r.stunT > 0 ? tg.speed * 0.85 : ahead < -SEG * 0.5 ? MAXS * 1.12 : alongside ? Math.max(tg.speed * 0.97, MAXS * 0.86) : ahead > SEG * 26 ? tg.speed * 0.6 : ahead > SEG * 8 ? Math.min(MAXS * 0.9, tg.speed * 0.75) : MAXS * 0.9;
           r.speed += clamp(want - r.speed, -MAXS * 0.6 * dt, MAXS * 0.8 * dt) + MAXS * 0.25 * dt; gas = false; steer = clamp((r.aiLane - r.x) * 4, -1, 1);
           if (ahead > SEG * 37) { r.z = tg.z + SEG * 37; r.speed = Math.min(r.speed, tg.speed); } // never more than about 150 m up the road
@@ -431,13 +442,15 @@ export class Ride {
       }
       // the wind-up runs out: the blow comes (cancelled if he got shoulder-barged or knocked about meanwhile)
       if (r.tellT > 0) { if (r.stunT > 0 || r.act !== 'ride') r.tellT = 0; else { r.tellT -= dt; if (r.tellT <= 0) { if (r.tellKick) kick = true; else punch = true; } } }
-      if (r.kind === 'hero' && r.nitro >= 60 && r.boostT <= 0 && racing && !this.cars.some((c) => c.z > r.z && c.z - r.z < SEG * 20) && this.heroes.some((h) => !h.cpu && h.z - r.z > SEG * 5)) this.fireNitro(r); // the partner only uses nitro to catch you up
+      if (r.kind === 'hero' && r.nitro >= 60 && r.boostT <= 0 && racing && !this.cars.some((c) => c.z > r.z && c.z - r.z < SEG * 20) && this.heroes.some((h) => !h.cpu && h.z - r.z > SEG * 25)) this.fireNitro(r);
+      if (r.kind === 'hero' && r.cpu && r.boostT > 0 && this.heroes.some((h) => !h.cpu && r.z > h.z - SEG * 3)) r.boostT = 0; // caught you up: off the nitro, no shooting past // the partner only uses nitro to catch you up
       if (r.kind === 'rival' && r.z < this.camZ - SEG * 6) { gas = true; r.speed = Math.min(r.speed + r.accel * dt, r.maxSpeed * 1.3); }
       const toCross = this.crossSeg * SEG - r.z; if (this.trainT > 0 && toCross > 0 && toCross < SEG * 40) { gas = false; if (toCross < SEG * 14) r.speed = Math.max(0, r.speed - MAXS * 1.5 * dt); }
       // rivals jeer as they pass a hero
       if (r.kind === 'rival' && r.tauntCool <= 0 && this.state === 'race' && this.heroes.some((h) => Math.abs(h.z - r.z) < SEG * 1.5 && r.speed > h.speed)) this.say(r, pick(TAUNTS[r.name] || ['HA!']));
     }
     if (!racing) { gas = false; steer = 0; punch = kick = false; }
+    { const wk = this.seg(r.z).works; if (wk !== undefined && r.x * wk > 0 && Math.abs(r.x) > 0.36 && racing && !r.inAir) { r.wob = Math.max(r.wob, 0.25); r.speed -= r.speed * 0.6 * dt; if (r.kind === 'hero' && !r.cpu) { this.shake = Math.max(this.shake, 2); if (Math.random() < 0.3) rumble(r.device, 0.3, 60); if (r.sx > -900 && Math.random() < 0.4) this.smoke.push({ x: r.sx + rnd(-0.15, 0.15) * r.unit, y: r.sy, vx: rnd(-80, 80), vy: -rnd(10, 50), t: 0, life: 0.6, r: r.unit * 0.07 }); } } } // bumping over the unfinished road
     if (r.oilT > 0) { steer = clamp(steer * 0.3 + Math.sin(this.t * 9 + r.id * 20) * 0.9, -1, 1); r.speed *= 1 - 0.4 * dt; }
     if (r.inAir) steer *= 0.35;
     const sg = this.seg(r.z);
@@ -478,7 +491,7 @@ export class Ride {
     if (human && racing && r.act === 'ride' && r.bumpCool <= 0 && Math.abs(r.pad.x) > 0.3) { const o = this.riders.find((q) => q.kind === 'rival' && !q.out && q.act === 'ride' && Math.abs(q.z - r.z) < SEG * 0.6 && Math.abs(q.x - r.x) < 0.3 && (q.x - r.x) * r.pad.x > 0);
       if (o) { const side = Math.sign(o.x - r.x) || 1; o.pushX += side * (o.boss ? 0.35 : 0.6); o.wob = Math.max(o.wob, 0.5); o.stunT = o.boss ? 0.6 : 1.0; r.pushX -= side * 0.25; r.bumpCool = 0.6; this.shake = Math.max(this.shake, 2); sfx.play('thud'); rumble(r.device, 0.3, 80); if (o.sx > -900) this.impacts.push({ x: (o.sx + r.sx) / 2, y: o.sy - o.unit * 0.45, t: 0, big: false }); } }
     // a gang rider sat right in front of you won't let you through: you get stuck on his back wheel until you go round or knock him off
-    if (human && racing) { const wall = this.riders.find((o) => o.kind === 'rival' && !o.out && o.act !== 'crash' && o.z > before && o.z - r.z < SEG * 0.35 && Math.abs(o.x - r.x) < 0.2); if (wall && r.speed > wall.speed) { r.z = Math.min(r.z, wall.z - SEG * 0.35); r.speed = wall.speed; if (r.wob <= 0) { r.wob = 0.3; sfx.play('thud'); this.say(wall, pick(TAUNTS[wall.name] || ['HA!'])); } } }
+    if (human && racing) { const wall = this.riders.find((o) => o.kind === 'rival' && !o.out && o.act !== 'crash' && o.z > before && o.z - r.z < SEG * 0.35 && Math.abs(o.x - r.x) < 0.15); if (wall && r.speed > wall.speed) { r.z = Math.min(r.z, wall.z - SEG * 0.35); r.speed = wall.speed; if (r.wob <= 0) { r.wob = 0.3; sfx.play('thud'); this.say(wall, pick(TAUNTS[wall.name] || ['HA!'])); } } }
     if (r.z >= this.len - SEG * 2) r.z = this.len - SEG * 2;
     // jumps: leave the road when it drops away faster than gravity over a crest
     const gy = this.groundY(r.z);
@@ -579,7 +592,7 @@ export class Ride {
   landHit(r: Rider, foe: Rider, dmg: number, side: number, heavy: boolean, label = '') {
     if (foe.kind === 'hero' && foe.safeT > 0) return;
     if (foe.boss) { foe.stunT = Math.max(foe.stunT, 1); foe.speed *= 0.85; foe.tellT = 0; } // Viper wobbles and drops back for a second after every blow
-    foe.hp -= dmg; foe.flash = 0.15; foe.wob = heavy ? 0.9 : 0.6; foe.pushX += side * (heavy ? 1.7 : 1.0); foe.lastHit = r; foe.lastHitT = this.t;
+    foe.hp -= dmg; foe.flash = 0.15; foe.wob = heavy ? 0.9 : 0.6; foe.pushX += side * (foe.kind === 'rival' && !foe.boss ? (heavy ? 0.9 : 0.5) : heavy ? 1.7 : 1.0); foe.lastHit = r; foe.lastHitT = this.t;
     if (r.kind === 'hero' || foe.kind === 'hero') { this.stopT = Math.max(this.stopT, heavy ? 0.09 : 0.055); this.shake = Math.max(this.shake, heavy ? 5 : 3); }
     if (foe.sx > -900) this.impacts.push({ x: foe.sx - side * foe.unit * 0.12, y: foe.sy - foe.unit * 0.8, t: 0, big: heavy });
     sfx.play(heavy ? 'hitHeavy' : 'hit');
@@ -644,7 +657,7 @@ export class Ride {
   draw(g: CanvasRenderingContext2D) {
     const W = VW, H = VH;
     const ox = this.shake > 0 && S.shake ? rnd(-1, 1) * this.shake : 0;
-    const meS = this.heroes.find((h) => !h.cpu) || this.heroes[0], spdS = this.state === 'race' ? meS.speed / MAXS : 0;
+    const meS = this.heroes.find((h) => !h.cpu) || this.heroes[0], meZ = Math.min(...this.heroes.filter((h) => !h.cpu).map((h) => h.z), meS.z), spdS = this.state === 'race' ? meS.speed / MAXS : 0;
     // a fine judder at top speed and under nitro
     const oy = S.shake && (spdS > 0.9 || meS.boostT > 0) ? Math.sin(this.t * 61) * (meS.boostT > 0 ? 2.2 : 1) : 0;
     g.save(); g.translate(ox, oy);
@@ -699,6 +712,7 @@ export class Ride {
     for (let i = proj.length - 1; i >= 0; i--) {
       const p = proj[i]; const s = p.seg;
       this.drawScenery(g, p, night);
+      if (s.works !== undefined && p.sy2 < p.clip) { const e = s.works > 0 ? 0.36 : -0.36; g.strokeStyle = (s.i >> 1) % 2 ? '#ff2a2a' : '#f4f4f4'; g.lineWidth = Math.max(1, p.w1 * 0.008); g.beginPath(); g.moveTo(p.sx1 + p.w1 * e, p.sy1 - p.w1 * 0.11); g.lineTo(p.sx2 + p.w2 * e, p.sy2 - p.w2 * 0.11); g.stroke(); } // red-and-white tape strung along the cones
       for (const sp of s.sprites) this.drawSprite(g, 'road', sp.f, p.sx1 + p.sc1 * sp.x * ROADW * W / 2, p.sy1, p.sc1, sp.k === 'bldg' ? 2600 : sp.k === 'board' ? 1500 : sp.k === 'lamp' ? 700 : sp.k === 'sign' ? 900 : sp.k === 'rail' ? 650 : 320, p.clip, sp.s < 0);
       for (const c of carsAt.get(s.i) || []) { const pc = (c.z % SEG) / SEG; const sc = p.sc1 + (p.sc2 - p.sc1) * pc; const sx = p.sx1 + (p.sx2 - p.sx1) * pc + sc * c.x * ROADW * W / 2; const sy = p.sy1 + (p.sy2 - p.sy1) * pc; this.drawSprite(g, 'traffic', ({ taxi: 0, sedan: 1, truck: 2, bus: 3 } as any)[c.k], sx, sy, sc, c.w, p.clip, false);
         const mh = this.heroes.find((h) => !h.cpu) || this.heroes[0], cdz = c.z - mh.z; if (cdz > SEG * 4 && cdz < SEG * 45 && Math.abs(c.x - mh.x) < 0.45 && Math.floor(this.t * 5) % 2) { const ts = Math.max(10, c.w * 0.15 * sc * W / 2), ty = sy - c.w * 0.62 * sc * W / 2 - ts * 1.2; if (ty < p.clip) { g.save(); g.fillStyle = '#ffb02a'; g.strokeStyle = '#1a0d2a'; g.lineWidth = Math.max(1.5, ts * 0.18); g.beginPath(); g.moveTo(sx, ty - ts); g.lineTo(sx + ts, ty + ts * 0.7); g.lineTo(sx - ts, ty + ts * 0.7); g.closePath(); g.fill(); g.stroke(); g.fillStyle = '#1a0d2a'; g.fillRect(sx - ts * 0.09, ty - ts * 0.45, ts * 0.18, ts * 0.65); g.fillRect(sx - ts * 0.09, ty + ts * 0.3, ts * 0.18, ts * 0.18); g.restore(); } } } // a warning over a car in your lane
@@ -711,7 +725,10 @@ export class Ride {
         const pc = (r.z % SEG) / SEG; const sc = p.sc1 + (p.sc2 - p.sc1) * pc;
         const sx = p.sx1 + (p.sx2 - p.sx1) * pc + sc * r.x * ROADW * W / 2; const sy = p.sy1 + (p.sy2 - p.sy1) * pc;
         r.sx = sx; r.sy = sy - r.air * sc * VH / 2; r.unit = RIDERW * sc * VW / 2;
-        this.drawRider(g, r, sx, sy, sc, p.clip);
+        const back = r.kind === 'rival' ? (meZ - r.z) / SEG : -9; // how far behind you he is
+        if (back > 1) { r.sx = -999; continue; } // out of sight behind you
+        if (back > 0.4) { g.save(); g.globalAlpha = (1 - back) / 0.6; this.drawRider(g, r, sx, sy, sc, p.clip); g.restore(); }
+        else this.drawRider(g, r, sx, sy, sc, p.clip);
       }
       if (night > 0.2) for (const sp of s.sprites) if (sp.k === 'lamp') { const lx = p.sx1 + p.sc1 * (sp.x * 0.93) * ROADW * W / 2, ly = p.sy1 - 640 * p.sc1 * W / 2, rr = 170 * p.sc1 * W / 2; if (rr > 1 && ly < p.clip) { g.save(); g.globalCompositeOperation = 'lighter'; const gr = g.createRadialGradient(lx, ly, 0, lx, ly, rr); gr.addColorStop(0, `rgba(255,200,120,${0.55 * night})`); gr.addColorStop(1, 'rgba(255,160,80,0)'); g.fillStyle = gr; g.fillRect(lx - rr, ly - rr, rr * 2, rr * 2); g.restore(); } }
     }
@@ -865,6 +882,7 @@ export class Ride {
     const r1 = w1 / 6, r2 = w2 / 6;
     quad(x1, w1 + r1, x2, w2 + r2, s.finish ? '#fff' : s.dark ? '#c8c0d0' : '#6a5a78'); // kerb
     quad(x1, w1, x2, w2, s.start || s.finish ? (Math.floor(s.i) % 2 ? '#eee' : '#222') : s.dark ? '#3c3848' : '#433f50');
+    if (s.works !== undefined) { const f = s.works > 0 ? 0.667 : -0.667; quad(x1 + w1 * f, w1 / 3, x2 + w2 * f, w2 / 3, s.dark ? '#5e4834' : '#6a523a'); if (s.i % 7 === 0) quad(x1 + w1 * f, w1 / 4, x2 + w2 * f, w2 / 4, '#4a3828'); if (s.i % 11 === 3) quad(x1 + w1 * (f + 0.08), w1 / 14, x2 + w2 * (f + 0.08), w2 / 14, '#8a7458'); } // the unfinished lane: bare dirt and rubble
     if (!s.dark && !s.finish) {
       const l1 = w1 / 40, l2 = w2 / 40;
       for (let k = 1; k < LANES; k++) { const f = -1 + (2 * k) / LANES; quad(x1 + w1 * f, l1, x2 + w2 * f, l2, '#d8d0b0'); }
@@ -1051,7 +1069,7 @@ export class Ride {
     { const nx = 16, ny = VH - 88; g.fillStyle = '#1a0d2a'; g.fillRect(nx, ny, 170, 16); g.fillStyle = '#3a2a4a'; g.fillRect(nx + 3, ny + 3, 164, 10); g.fillStyle = me.boostT > 0 ? (Math.floor(this.t * 20) % 2 ? '#fff' : '#ff9a3a') : '#ff6a1a'; g.fillRect(nx + 3, ny + 3, 164 * me.nitro / 100, 10);
       g.fillStyle = '#1a0d2a'; for (const q of [0.3, 0.6, 0.9]) g.fillRect(nx + 3 + 164 * q, ny + 3, 2, 10); text('NITRO', nx + 4, ny - 4, 8, '#fff', 'left'); if (me.nitro >= 30 && me.boostT <= 0 && Math.floor(this.t * 3) % 2) text(touch.active ? 'DASH!' : 'DASH = NITRO', nx + 166, ny - 4, 7, '#ff9a3a', 'right'); }
     // mirror arrows: gang riders coming up from behind, on the side they'll arrive
-    if (this.state === 'race') for (const o of this.riders) { if (o.kind !== 'rival' || o.out || o.act === 'crash' || o.z > this.camZ + SEG * 1.5 || o.z < me.z - SEG * 16) continue;
+    if (this.state === 'race') for (const o of this.riders) { if (o.kind !== 'rival' || o.out || o.act === 'crash' || o.z > me.z - SEG * 0.7 || o.z < me.z - SEG * 16) continue;
       const near = 1 - clamp((me.z - o.z) / (SEG * 16), 0, 1), ax = VW / 2 + clamp((o.x - me.x) * 380, -330, 330), ay = VH - 104, as = 9 + near * 9;
       g.save(); g.globalAlpha = 0.45 + 0.55 * near * (Math.floor(this.t * 6) % 2 ? 1 : 0.6); g.fillStyle = o.siren ? (Math.floor(this.t * 7) % 2 ? '#ff3a4a' : '#5a8aff') : o.name === 'SAINT' ? '#ff5ab0' : o.name === 'RUSTY' ? '#ff8a3a' : '#d8d8f0'; g.strokeStyle = '#1a0d2a'; g.lineWidth = 3;
       g.beginPath(); g.moveTo(ax, ay - as); g.lineTo(ax + as, ay + as * 0.6); g.lineTo(ax, ay + as * 0.1); g.lineTo(ax - as, ay + as * 0.6); g.closePath(); g.stroke(); g.fill(); g.restore(); }
