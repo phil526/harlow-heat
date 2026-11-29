@@ -109,7 +109,11 @@ export class Enemy extends Actor {
 
 export class Prop extends Actor {
   kind: Kind = 'prop'; type: string; drop: string | undefined;
-  constructor(type: string, drop?: string) { super(); this.type = type; this.drop = drop; this.hp = this.maxHp = type === 'wall' ? 4 : type === 'drum' ? 3 : type === 'bin' ? 1 : 2; }
+  wreck = false; dropped = 0;
+  /** half the prop's width: the big breakables (car, phone box) can be hit anywhere along their length */
+  get half() { return this.type === 'car' ? 180 : this.type === 'phone' ? 40 : 0; }
+  get big() { return this.type === 'car' || this.type === 'phone'; }
+  constructor(type: string, drop?: string) { super(); this.type = type; this.drop = drop; this.hp = this.maxHp = type === 'car' ? 16 : type === 'phone' ? 8 : type === 'wall' ? 4 : type === 'drum' ? 3 : type === 'bin' ? 1 : 2; }
 }
 export class Item extends Actor {
   kind: Kind = 'item'; type: string; life = 14;
@@ -1095,7 +1099,7 @@ export class Game {
       if (h.hitIds.has(e.id) || !this.hittable(e)) continue;
       if (Math.abs(e.x - h.x) < c.radius * 1.15 && Math.abs(e.y - h.y) < 54) { h.hitIds.add(e.id); this.damage(e, c.dmg, h, true, 80, 380); }
     }
-    for (const pr of this.props) if (Math.abs(pr.x - h.x) < c.radius && Math.abs(pr.y - h.y) < 40) this.hitProp(pr, h, 3);
+    for (const pr of this.props) if (!pr.wreck && Math.abs(pr.x - h.x) < c.radius + pr.half && Math.abs(pr.y - h.y) < 40) this.hitProp(pr, h, 3);
   }
   vo(h: Hero, line: string) {
     if (h.def.id === 'kat') return 'k_' + line;
@@ -1130,9 +1134,9 @@ export class Game {
       if (h.state === 'launch' && e.state === 'fall') { e.vx = h.face * 40; e.juggle = 0; }
     }
     for (const pr of this.props) {
-      if (h.hitIds.has(pr.id)) continue;
+      if (h.hitIds.has(pr.id) || pr.wreck) continue;
       const dx = (pr.x - h.x) * h.face;
-      if (dx > -24 && dx < hit.reach * 1.2 + 30 && Math.abs(pr.y - h.y) < 40) { h.hitIds.add(pr.id); this.hitProp(pr, h, 1); n++; }
+      if (dx > -24 - pr.half && dx < hit.reach * 1.2 + 30 + pr.half && Math.abs(pr.y - h.y) < (pr.big ? 46 : 40)) { h.hitIds.add(pr.id); this.hitProp(pr, h, hit.kd ? 2 : 1); n++; }
     }
     if (n) { h.chainT = 0; this.score(h, 0); rumble(h.device, hit.kd ? 0.8 : 0.4, hit.kd ? 160 : 70); }
     return n;
@@ -1257,9 +1261,32 @@ export class Game {
     a.set('fall'); a.vz = lift; a.z = Math.max(a.z, 2); a.vx = dir * (push * 3 + 140); a.face = -dir; a.bounced = false;
   }
   score(h: Hero, n: number) { h.score += n; }
+  // the parked cars and phone boxes: they dent, lose their glass and end up wrecked (they stay as wrecks), paying out on the way
+  hitBig(p: Prop, h: Hero | null, n: number) {
+    const before = this.bigStage(p);
+    p.hp = Math.max(0, p.hp - n); p.shake = 0.25; this.quake = Math.max(this.quake, 2);
+    const car = p.type === 'car', glass = car ? '#cfe6ff' : '#bfe0ff', body = car ? '#6a1a24' : '#5a6470';
+    const at = (k: number) => p.x + rnd(-p.half, p.half) * k;
+    sfx.play(car ? 'pipe' : 'bin');
+    for (let i = 0; i < 4; i++) this.fx.push({ kind: 'shard', x: at(0.8), y: p.y, z: rnd(30, car ? 90 : 160), vx: rnd(-200, 200), vy: rnd(-20, 20), vz: rnd(150, 420), t: 0, life: 0.8, s: rnd(3, 7), c: Math.random() < 0.5 ? glass : body, rot: rnd(0, 6) });
+    const after = this.bigStage(p);
+    if (after > before) {
+      sfx.play('glass'); if (after === 2) sfx.play('crash');
+      for (let i = 0; i < (after === 2 ? 16 : 10); i++) this.fx.push({ kind: 'shard', x: at(1), y: p.y, z: rnd(40, car ? 110 : 200), vx: rnd(-280, 280), vy: rnd(-40, 40), vz: rnd(250, 600), t: 0, life: 1, s: rnd(4, 10), c: i % 3 ? glass : body, rot: rnd(0, 6) });
+      this.quake = Math.max(this.quake, after === 2 ? 8 : 5); this.hitstop = Math.max(this.hitstop, 0.08);
+      // a payout at each stage: something to eat when the glass goes, the stage's own prize when it's wrecked
+      const prize = after === 2 ? (p.drop || 'cash') : 'cash';
+      const it = new Item(prize); it.x = p.x + rnd(-p.half, p.half) * 0.5; it.y = p.y + 8; it.z = 40; it.vz = 320; it.atlas = ART.atlas.props; this.items.push(it);
+      if (after === 2) { p.wreck = true; this.callout(h, car ? 'CAR TRASHED!' : 'PHONE BOX DOWN!'); if (h) h.score += car ? 2000 : 800; for (let i = 0; i < 6; i++) this.fx.push({ kind: 'dust', x: at(0.9), y: p.y, z: 10, vx: rnd(-60, 60), vy: 0, vz: rnd(20, 80), t: 0, life: 1, s: rnd(14, 24) } as Fx); }
+    }
+    if (h) h.score += 50;
+  }
+  bigStage(p: Prop) { return p.hp <= 0 ? 2 : p.hp <= p.maxHp * 0.55 ? 1 : 0; }
   // a short call-out under the player's combo counter, never floating over the action
   callout(h: Hero | null, text: string) { if (h) { h.comboMsg = text; h.comboMsgT = 1.3; } }
   hitProp(p: Prop, h: Hero | null, n: number) {
+    if (p.wreck) return;
+    if (p.big) { this.hitBig(p, h, n); return; }
     p.hp -= n; p.shake = 0.2; sfx.play('wood');
     if (p.hp <= 0 && !p.gone) {
       p.gone = true;
@@ -1396,7 +1423,7 @@ export class Game {
     if (!goal && (apart || live.length)) goal = this.followPoint(h, leader);
     if (!goal) {
       // nothing to fight: its own business. Smash a crate nearby, or wander to a spot near you and look about
-      const pr = this.props.find((q) => !q.gone && q.type !== 'wall' && view(q.x) && Math.abs(q.x - h.x) < 380 && Math.abs(q.y - h.y) < 110 && Math.abs(q.x - leader.x) < 520);
+      const pr = this.props.find((q) => !q.gone && !q.wreck && q.type !== 'wall' && view(q.x) && Math.abs(q.x - h.x) < 380 && Math.abs(q.y - h.y) < 110 && Math.abs(q.x - leader.x) < 520);
       if (pr) {
         const side = Math.sign(h.x - pr.x) || 1; goal = { x: pr.x + side * 64, y: pr.y };
         if (!this.walkable(goal.x, goal.y)) goal = { x: pr.x - side * 64, y: pr.y };
@@ -1684,7 +1711,7 @@ export class Game {
       this.checkBreak(e);
       { const F = this.fallF(e); e.frame = F ? (e.vz > 120 ? F[1] : F[2]) : e.ex ? EX.tumble : d.fr.hurt; } e.vz -= GRAV * dt; e.z += e.vz * dt;
       // knocked flying into a crate / bin / drum smashes it
-      if (st === 'fall' && Math.abs(e.vx) > 150) for (const pr of this.props) if (!pr.gone && Math.abs(pr.x - e.x) < 46 && Math.abs(pr.y - e.y) < 26) { this.hitProp(pr, e.lastHitBy, 3); this.spark(pr.x, pr.y, 40, 1.2); e.vx *= 0.45; this.quake = Math.max(this.quake, 5); }
+      if (st === 'fall' && Math.abs(e.vx) > 150) for (const pr of this.props) if (!pr.gone && !pr.wreck && Math.abs(pr.x - e.x) < 46 + pr.half && Math.abs(pr.y - e.y) < 26) { this.hitProp(pr, e.lastHitBy, 3); this.spark(pr.x, pr.y, 40, 1.2); e.vx *= 0.45; this.quake = Math.max(this.quake, 5); }
       const edge = !!this.lock && ((e.vx < 0 && e.x < this.lockX() + 24) || (e.vx > 0 && e.x > this.lockX() + VW - 24));
       if (st === 'thrown' && e.vy) { if (!this.tryMove(e, 0, e.vy * dt)) e.vy = 0; }
       if (!this.tryMove(e, e.vx * dt, 0) || edge) { if (Math.abs(e.vx) > 200) this.amb.jolt(e.x, this); if (st === 'fall' && !e.wallB && Math.abs(e.vx) > 300 && e.lastHitBy && e.hp > 0) this.wallBounce(e); else e.vx *= -0.3; }
@@ -1698,7 +1725,7 @@ export class Game {
           if (o === e || e.hitIds.has(o.id) || !this.hittable(o)) continue;
           if (Math.abs(o.x - e.x) < 60 && Math.abs(o.y - e.y) < 30) { e.hitIds.add(o.id); this.damage(o, 12, e.thrownBy, true, 60, 300); }
         }
-        for (const pr of this.props) if (Math.abs(pr.x - e.x) < 50 && Math.abs(pr.y - e.y) < 30) this.hitProp(pr, e.thrownBy, 3);
+        for (const pr of this.props) if (!pr.wreck && Math.abs(pr.x - e.x) < 50 + pr.half && Math.abs(pr.y - e.y) < 30) this.hitProp(pr, e.thrownBy, 3);
       }
       if (e.z <= 0) {
         const vz = e.vz; e.z = 0; e.vz = 0;
@@ -2712,7 +2739,8 @@ export class Game {
     if (a.kind === 'enemy' && a.hp <= 0 && a.state === 'down' && a.t > 0.5) alpha = Math.floor(this.time * 18) % 2 ? 0 : 1;
     if (a.kind === 'enemy' && (a as Enemy).state === 'door') alpha = Math.min(1, a.t * 2);
     if (a.fadeOut > 0.6) alpha *= Math.max(0, 1 - (a.fadeOut - 0.6) / 0.4);
-    if (a.kind === 'prop') { const p = a as Prop; if (p.type === 'wall') { this.drawWall(g, p, x, y); return; } drawFrame(g, a.atlas, ART.propFrame[p.type], x, y, false, 1, 1); return; }
+    if (a.kind === 'prop') { const p = a as Prop; if (p.type === 'wall') { this.drawWall(g, p, x, y); return; }
+      if (p.big) { const B = ART.atlas.breakables; if (B) drawFrame(g, B, ART.bigFrame[p.type + this.bigStage(p)] ?? 0, x, y, false, 1, 1); return; } drawFrame(g, a.atlas, ART.propFrame[p.type], x, y, false, 1, 1); return; }
     if (a.kind === 'item' && WEAPONS[(a as Item).type]) {
       const it = a as Item; if (it.life < 3 && Math.floor(this.time * 10) % 2) return;
       const bob = Math.sin(this.time * 4 + it.id) * 2;

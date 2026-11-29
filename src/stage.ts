@@ -7,7 +7,7 @@ export interface Exit { r: Rect; to: string; spawn: [number, number]; spawnDX?: 
 // step-by-step route up a tall room: when the next goal is higher up, the hint points at the next flight of stairs / ladder
 // for whichever level you are on. ladder = you are on stairs or a ladder; stair = draw glowing steps from foot to top.
 export interface Guide { y0: number; y1: number; ladder?: boolean; x: number; y: number; text: string; stair?: [number, number, number, number] }
-export interface PropDef { type: 'crate' | 'bin' | 'drum' | 'wall'; x: number; y: number; drop?: string }
+export interface PropDef { type: 'crate' | 'bin' | 'drum' | 'wall' | 'car' | 'phone'; x: number; y: number; drop?: string }
 export interface Room { id: string; name: string; bg: string; fg?: string; scale: number; w: number; h: number; floors: Rect[]; waves: Wave[]; exits: Exit[]; props: PropDef[]; start: [number, number]; noTimer?: boolean; guide?: Guide[]; breaks?: { x0: number; x1: number; y0: number; y1: number; kind: 'glass' | 'wood' | 'metal' | 'brick' }[] }
 
 const R = (x0: number, y0: number, x1: number, y1: number, ladder = false): Rect => ({ x0, y0, x1, y1, ladder });
@@ -66,6 +66,8 @@ shiftRoom(STAGE.rooms.street, STREET_DX);
   st.w = 5636; st.floors[0].x1 = 5620;
   st.breaks!.push({ x0: 4694, x1: 5031, y0: 494, y1: 612, kind: 'glass' }, { x0: 5469, x1: 5620, y0: 456, y1: 660, kind: 'metal' });
   st.props.push({ type: 'bin', x: 5200, y: 690, drop: 'burger' }, { type: 'crate', x: 4620, y: 860, drop: 'cash' });
+  // v63 big breakables (ChatGPT art): parked cars at the kerb and a phone box on the pavement
+  st.props.push({ type: 'car', x: 860, y: 728, drop: 'chicken' }, { type: 'phone', x: 1250, y: 686, drop: 'cash' }, { type: 'car', x: 3900, y: 728, drop: 'burger' }, { type: 'phone', x: 4560, y: 686, drop: 'soda' });
   st.waves.push({ trigger: R(4560, 0, 9000, 2000), cam: [4676, 365], say: 'POOL HALL CREW!', spawns: [{ type: 'grease', x: 5094, y: 672, enter: 'door', v: 1 }, { type: 'rivet', x: 0, y: 780, enter: 'right', delay: 0.8, v: 3 }, { type: 'spoke', x: 0, y: 860, enter: 'left', delay: 2, v: 2 }, { type: 'strobe', x: 5294, y: 672, enter: 'door', delay: 3.4, v: 1 }, { type: 'vixie', x: 0, y: 740, enter: 'right', delay: 5 }] });
   st.exits.push({ r: R(5235, 664, 5355, 705), to: 'alley', spawn: [180, 1440], mode: 'up', arrow: 'up', mark: [5294, 560], label: 'ALLEY', face: 1, afterWave: st.waves.length - 1 });
 }
@@ -192,7 +194,7 @@ room({
   id: 'quay', name: 'RIVERTOWN DOCKS', bg: 'quay', scale: 1.25, w: 2218, h: 1109,
   breaks: [{ x0: 680, x1: 970, y0: 520, y1: 742, kind: 'metal' }, { x0: 990, x1: 1230, y0: 510, y1: 742, kind: 'metal' }, { x0: 1230, x1: 1470, y0: 510, y1: 742, kind: 'metal' }, { x0: 1525, x1: 1665, y0: 480, y1: 742, kind: 'brick' }, { x0: 2075, x1: 2210, y0: 480, y1: 742, kind: 'brick' }],
   floors: [R(0, 764, 2218, 1000)], start: [160, 900],
-  props: [{ type: 'drum', x: 520, y: 790, drop: 'soda' }, { type: 'crate', x: 1150, y: 975, drop: 'pipe' }, { type: 'crate', x: 1500, y: 800, drop: 'chicken' }, { type: 'drum', x: 2120, y: 960, drop: 'cash' }],
+  props: [{ type: 'drum', x: 520, y: 790, drop: 'soda' }, { type: 'crate', x: 1150, y: 975, drop: 'pipe' }, { type: 'crate', x: 1500, y: 800, drop: 'chicken' }, { type: 'drum', x: 2120, y: 960, drop: 'cash' }, { type: 'car', x: 860, y: 800, drop: 'burger' }, { type: 'phone', x: 1360, y: 784, drop: 'cash' }],
   waves: [
     { trigger: R(360, 0, 3000, 2000), cam: [150, 465], say: 'WELCOME TO THE DOCKS', spawns: [{ type: 'rivet', x: 0, y: 840, enter: 'right', v: 2 }, { type: 'rivet', x: 0, y: 950, enter: 'left', delay: 0.6, v: 3 }, { type: 'spoke', x: 0, y: 900, enter: 'right', delay: 2 }, { type: 'strobe', x: 0, y: 975, enter: 'right', delay: 3.4, v: 1 }] },
     { trigger: R(1250, 0, 3000, 2000), cam: [1258, 465], spawns: [{ type: 'grease', x: 0, y: 820, enter: 'right', v: 1 }, { type: 'rivet', x: 0, y: 960, enter: 'left', delay: 1, v: 1 }, { type: 'vixie', x: 0, y: 900, enter: 'right', delay: 2.2, v: 2 }, { type: 'spoke', x: 0, y: 975, enter: 'left', delay: 4, v: 3 }, { type: 'static', x: 0, y: 860, enter: 'right', delay: 6 }] },

@@ -28,6 +28,8 @@ import roadJ from '../assets/sprites/road.json';
 import weaponsPng from '../assets/sprites/weapons.png';
 import fgPng from '../assets/sprites/fgprops.png';
 import fgJ from '../assets/sprites/fgprops.json';
+import bigPng from '../assets/sprites/breakables.png';
+import bigJ from '../assets/sprites/breakables.json';
 import weaponsJ from '../assets/sprites/weapons.json';
 import faces from '../assets/ui/faces.png';
 import facesJ from '../assets/ui/faces.json';
@@ -52,6 +54,7 @@ export const ART = {
   faces: null as unknown as HTMLImageElement, faceRects: {} as Record<string, number[]>,
   keyart: null as unknown as HTMLImageElement,
   propFrame: {} as Record<string, number>,
+  bigFrame: {} as Record<string, number>,
   // where each extra sheet's frames start in a character's merged atlas, e.g. ART.at.kat.kat_ix
   at: {} as Record<string, Record<string, number>>,
   variants: {} as Record<string, Atlas>,
@@ -74,7 +77,7 @@ const VARIANT: number[][] = [[0, 1, 1], [140, 1, 0.95], [220, 1.1, 1], [300, 0.9
 const skinKeep = (h: number, s: number, l: number) => h > 4 && h < 46 && l > 0.15 && l < 0.92 && s > 0.2;
 
 export async function loadAll(progress: (f: number) => void) {
-  const sheets: [string, string, any][] = [['fgprops', fgPng, fgJ], ['brick', brickPng, brickJ], ['kat', katPng, katJ], ['rivet', rivetPng, rivetJ], ['strobe', strobePng, strobeJ], ['spoke', spokePng, spokeJ], ['bulkhead', bulkPng, bulkJ], ['props', propsPng, propsJ], ['bike_kat', bikeKatPng, bikeKatJ], ['bike_brick', bikeBrickPng, bikeBrickJ], ['rivals', rivalsPng, rivalsJ], ['traffic', trafficPng, trafficJ], ['road', roadPng, roadJ], ['weapons', weaponsPng, weaponsJ]];
+  const sheets: [string, string, any][] = [['fgprops', fgPng, fgJ], ['breakables', bigPng, bigJ], ['brick', brickPng, brickJ], ['kat', katPng, katJ], ['rivet', rivetPng, rivetJ], ['strobe', strobePng, strobeJ], ['spoke', spokePng, spokeJ], ['bulkhead', bulkPng, bulkJ], ['props', propsPng, propsJ], ['bike_kat', bikeKatPng, bikeKatJ], ['bike_brick', bikeBrickPng, bikeBrickJ], ['rivals', rivalsPng, rivalsJ], ['traffic', trafficPng, trafficJ], ['road', roadPng, roadJ], ['weapons', weaponsPng, weaponsJ]];
   const bgs: [string, string][] = [['street', bgStreet], ['diner', bgDiner], ['alley', bgAlley], ['roof', bgRoof], ['cinema', bgCinema], ['basement', bgBasement], ['skyline', bgSkyline], ['quay', bgQuay], ['warehouse', bgWarehouse], ['stacks', bgStacks], ['crane', bgCrane], ['ship', bgShip], ['coldstore', bgCold]];
   const total = sheets.length + bgs.length + 2; let done = 0; const tick = () => progress(++done / total);
   await Promise.all([
@@ -92,4 +95,5 @@ export async function loadAll(progress: (f: number) => void) {
   if (COMIC) ART.comic = await loadImage(COMIC);
   await Promise.all(Object.entries(PAGES).map(async ([k, src]) => { ART.pages[k] = await loadImage(src); }));
   (propsJ as any).names.forEach((n: string, i: number) => (ART.propFrame[n] = i));
+  ((bigJ as any).names || []).forEach((n: string, i: number) => (ART.bigFrame[n] = i));
 }
