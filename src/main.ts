@@ -961,7 +961,7 @@ function frame(now: number) {
   tap = null;
   requestAnimationFrame(frame);
 }
-(window as any).__hh = { ART, testInput, stage2: () => startStage2(), get scene() { return scene; }, set scene(s: any) { scene = s; }, game: null as Game | null, ride: null as Ride | null, startRide: (p: any[]) => startRide(p, null), start: (p: any[]) => { startGame(p); return game; }, comic: (k: number, t: number) => { playComic(k === 1 ? ART.comic! : k === 2 ? ART.pages.comic2 : ART.pages.comic3, [PANELS, PANELS2, PANELS3][k - 1], () => {}); comicT = t; } };
+(window as any).__hh = { ART, sfx, testInput, stage2: () => startStage2(), get scene() { return scene; }, set scene(s: any) { scene = s; }, game: null as Game | null, ride: null as Ride | null, startRide: (p: any[]) => startRide(p, null), start: (p: any[]) => { startGame(p); return game; }, comic: (k: number, t: number) => { playComic(k === 1 ? ART.comic! : k === 2 ? ART.pages.comic2 : ART.pages.comic3, [PANELS, PANELS2, PANELS3][k - 1], () => {}); comicT = t; } };
 loadAll((f) => (loadF = f)).then(() => { scene = TEST ? 'title' : 'title'; });
 requestAnimationFrame(frame);
 void touch;

@@ -238,20 +238,22 @@ const RAIN: Bed = { kind: 'noise', type: 'highpass', f: 2600, q: 0.5, lvl: 0.05 
 const WIND = (lvl: number): Bed => ({ kind: 'noise', type: 'bandpass', f: 420, q: 0.7, lvl, lfo: [0.13, 0.75] });
 const WATER: Bed = { kind: 'noise', type: 'lowpass', f: 520, q: 0.8, lvl: 0.08, lfo: [0.35, 0.6] };
 const ROOM = (lvl: number): Bed => ({ kind: 'noise', type: 'lowpass', f: 220, q: 0.6, lvl });
+// v54: no constant beds any more (Philip heard them as a white hiss under the music), only the odd distant noise
 const AMB: Record<string, Amb> = {
-  street: { beds: [RAIN, { kind: 'noise', type: 'lowpass', f: 160, q: 0.6, lvl: 0.07, lfo: [0.07, 0.5] }], ev: [['car', 5, 11], ['farsiren', 22, 40], ['farthunder', 28, 55]] },
-  diner: { beds: [{ kind: 'noise', type: 'bandpass', f: 5200, q: 0.8, lvl: 0.022, lfo: [0.5, 0.4] }, { kind: 'hum', f: 60, wave: 'sine', lvl: 0.02 }, ROOM(0.025)], ev: [['clink', 3, 8], ['ding', 16, 30]] },
-  basement: { beds: [ROOM(0.07), { kind: 'hum', f: 50, wave: 'sine', lvl: 0.025 }], ev: [['drip', 1.5, 4], ['knock', 8, 16]] },
-  alley: { beds: [RAIN, { kind: 'noise', type: 'bandpass', f: 1500, q: 3, lvl: 0.03, lfo: [0.9, 0.4] }], ev: [['drip', 2, 5], ['farsiren', 20, 36], ['clank', 12, 22]] },
-  roof: { beds: [WIND(0.08), RAIN], ev: [['coo', 6, 12], ['farsiren', 24, 40], ['farthunder', 25, 50]] },
-  cinema: { beds: [ROOM(0.04), { kind: 'noise', type: 'bandpass', f: 2400, q: 1.2, lvl: 0.03, gate: 17 }], ev: [['creak', 7, 14], ['crackle', 0.25, 0.9]] },
-  quay: { beds: [WATER, WIND(0.035)], ev: [['gull', 4, 10], ['horn', 24, 42], ['clank', 10, 20]] },
-  warehouse: { beds: [ROOM(0.045), { kind: 'hum', f: 100, wave: 'sawtooth', lvl: 0.012, cut: 380 }], ev: [['beeps', 12, 24], ['clank', 6, 14], ['drip', 5, 10]] },
-  stacks: { beds: [WIND(0.07)], ev: [['creak', 5, 10], ['gull', 8, 16], ['horn', 30, 50]] },
-  crane: { beds: [WIND(0.12)], ev: [['chain', 4, 8], ['gull', 10, 20]] },
-  ship: { beds: [WATER, WIND(0.03)], ev: [['creak', 4, 9], ['gull', 8, 15], ['horn', 28, 45]] },
-  coldstore: { beds: [{ kind: 'hum', f: 55, wave: 'sine', lvl: 0.04 }, { kind: 'hum', f: 110, wave: 'triangle', lvl: 0.012, cut: 300 }, { kind: 'noise', type: 'highpass', f: 6000, q: 0.5, lvl: 0.014 }], ev: [['click', 14, 26], ['drip', 6, 12], ['creak', 10, 18]] },
+  street: { beds: [], ev: [['car', 6, 13], ['farsiren', 24, 42], ['farthunder', 30, 60]] },
+  diner: { beds: [], ev: [['clink', 4, 9], ['ding', 18, 32]] },
+  basement: { beds: [], ev: [['drip', 2, 5], ['knock', 10, 18]] },
+  alley: { beds: [], ev: [['drip', 2.5, 6], ['farsiren', 22, 40], ['clank', 14, 24]] },
+  roof: { beds: [], ev: [['coo', 7, 13], ['farsiren', 26, 44], ['farthunder', 28, 55]] },
+  cinema: { beds: [], ev: [['creak', 8, 15]] },
+  quay: { beds: [], ev: [['gull', 5, 11], ['horn', 26, 44], ['clank', 12, 22]] },
+  warehouse: { beds: [], ev: [['beeps', 14, 26], ['clank', 8, 16], ['drip', 6, 12]] },
+  stacks: { beds: [], ev: [['creak', 6, 12], ['gull', 9, 17], ['horn', 32, 52]] },
+  crane: { beds: [], ev: [['chain', 5, 9], ['gull', 11, 21]] },
+  ship: { beds: [], ev: [['creak', 5, 10], ['gull', 9, 16], ['horn', 30, 48]] },
+  coldstore: { beds: [], ev: [['click', 15, 28], ['drip', 7, 13], ['creak', 11, 19]] },
 };
+void RAIN; void WIND; void WATER; void ROOM;
 let ambName = ''; let ambBus: GainNode | null = null; let ambNodes: AudioScheduledSourceNode[] = []; let ambNext: number[] = []; let ambDuck = 1;
 /** start the sound bed for a room ('' = silence); cross-fades from the last one. duck < 1 turns it down (pause menu). */
 export function ambience(name: string, duck = 1) {
