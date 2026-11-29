@@ -702,22 +702,28 @@ export class Game {
       const e = h.held;
       if (!e || e.gone || e.state !== 'held') { h.held = null; h.set('idle'); return; }
       const holdF = h.hx && h.t > 0.1 ? HX.hold : d.fr.grab;
-      h.frame = h.t < 0.06 ? d.fr.grab : (h.frame === d.fr.grabAtk && h.t - h.contactT < 0.25 ? d.fr.grabAtk : holdF);
+      // Brick: two jabs to the face while holding on; Kat: two knees
+      const hitF = d.id === 'brick' ? d.combo[0].f : d.fr.grabAtk;
+      h.frame = h.t < 0.06 ? d.fr.grab : (h.grabHits > 0 && h.t - h.contactT < 0.22 ? hitF : holdF);
       e.x = h.x + h.face * 58; e.y = h.y + 1; e.face = -h.face;
       if (p.attackP) {
         const dir = p.x ? Math.sign(p.x) : 0;
-        if (dir !== 0 || h.grabHits >= 3) { this.throwEnemy(h, e, dir || h.face); return; }
-        h.grabHits++; h.contactT = h.t; h.frame = d.fr.grabAtk;
+        // grab and throw straight away (ATTACK + a direction): hurled into the rest of the gang
+        if (dir !== 0) { this.throwEnemy(h, e, dir); return; }
+        // the third press finishes it: Brick's suplex, Kat's spinning kick
+        if (h.grabHits >= 2) { if (d.id === 'brick') { h.set('suplex'); sfx.play('grab'); } else { h.set('gkick'); h.turnT = 0.09; sfx.play('swing'); } h.landed = false; return; }
+        h.grabHits++; h.contactT = h.t;
         this.damage(e, d.grabAtk.dmg, h, false, 0, 0); if (e.hp > 0 && e.state === 'held') e.heldT = Math.max(0, e.heldT - 0.3);
+        if (d.id === 'brick') sfx.say(this.vo(h, 'atk1'));
         if (e.hp <= 0) { h.held = null; h.set('idle'); }
       }
       // JUMP: Brick back suplex / Kat scissor takedown; SPECIAL: Brick giant swing
       if (p.jumpP) { if (d.id === 'brick') { h.set('suplex'); sfx.play('grab'); } else { h.set('scissor'); sfx.play('jump'); } h.landed = false; return; }
       if (p.specialP && d.id === 'brick') { h.set('gswing'); h.spinA = h.face > 0 ? 0 : Math.PI; h.spinSnd = 0; h.hitIds.clear(); e.heldT = 0; this.speak(h, this.vo(h, 'throw'), 2); return; }
-      if (h.t > 2.4) { e.set('idle'); e.holder = null; h.held = null; h.set('idle'); }
+      if (h.t - (h.grabHits ? h.contactT : 0) > 2.4) { e.set('idle'); e.holder = null; h.held = null; h.set('idle'); }
       return;
     }
-    if (st === 'suplex' || st === 'scissor' || st === 'gswing') { this.updateGrabMove(h, dt); return; }
+    if (st === 'suplex' || st === 'scissor' || st === 'gswing' || st === 'gkick') { this.updateGrabMove(h, dt); return; }
     if (st === 'launch' || st === 'sweep' || st === 'charge') { this.updateMove(h, dt); return; }
     if (st === 'stomp') { this.updateStomp(h, dt); return; }
     if (st === 'hop') {
@@ -775,7 +781,10 @@ export class Game {
   startGrab(h: Hero, e: Enemy) { h.held = e; e.holder = h; e.set('held'); e.heldT = 0; h.grabHits = 0; h.set('grab'); h.contactT = 0; sfx.play('grab'); }
   throwEnemy(h: Hero, e: Enemy, dir: number) {
     h.face = dir; h.set('throw'); h.held = null; e.holder = null;
-    e.set('thrown'); e.x = h.x + dir * 20; e.vx = dir * 520; e.vz = 520; e.z = 20; e.thrownBy = h; e.hitIds.clear(); e.face = -dir;
+    e.set('thrown'); e.x = h.x + dir * 20; e.vx = dir * 560; e.vz = 470; e.z = 20; e.thrownBy = h; e.hitIds.clear(); e.face = -dir; e.vy = 0;
+    // aim along the floor at the nearest thug on that side, so the body crashes into him
+    const T = 2 * e.vz / GRAV, tgt = this.enemies.filter((o) => o !== e && this.hittable(o) && (o.x - h.x) * dir > 40 && (o.x - h.x) * dir < 560 * T + 60).sort((a, b) => Math.abs(a.x - h.x) - Math.abs(b.x - h.x))[0];
+    if (tgt) { const tt = Math.max(0.15, Math.abs(tgt.x - e.x) / 560); e.vy = clamp((tgt.y - e.y) / tt, -260, 260); }
     sfx.play('throw'); if (Math.random() < 0.6) this.speak(h, this.vo(h, 'throw')); this.onEvent('throw');
   }
   startCombo(h: Hero) {
@@ -925,6 +934,15 @@ export class Game {
       h.frame = k < 1 ? (h.h2 ? HX2.wall : d.fr.jumpAtk) : HX.crouch; h.z = 70 * (1 - k) * (1 + k);
       if (k < 1) this.tryMove(h, h.face * 160 * dt, 0);
       if (h.t > T + 0.42) { h.z = 0; h.set('idle'); }
+      return;
+    }
+    if (st === 'gkick') {
+      // Kat lets go, spins on the spot and drives a back kick through them: they fly off and take out anyone behind
+      if (h.t < 0.13) { h.frame = HX.wind.kick; h.mirror = false; if (!e || e.state !== 'held') { drop(); h.set('idle'); } else { e.x = h.x + h.face * 58; e.y = h.y + 1; } return; }
+      h.frame = h.h2 ? HX2.back : d.fr.jumpAtk; h.mirror = !!h.h2;
+      if (!h.landed) { h.landed = true; if (e) { this.damage(e, 9, h, false, 0, 0); if (e.hp > 0 || e.state === 'held') { e.state = 'held'; fling(h.face * 640, 300, 40, 6); } else drop(); }
+        this.smear(h, 'kick', 110); sfx.play('hitHeavy'); this.quake = Math.max(this.quake, 6); this.hitstop = Math.max(this.hitstop, 0.12); this.callout(h, 'SPINNING KICK!'); if (Math.random() < 0.6) this.speak(h, 'k_throw'); this.onEvent('throw'); }
+      if (h.t > 0.5) { h.mirror = false; h.set('idle'); }
       return;
     }
     // giant swing: spin round faster and faster, the thug's feet clip anyone close, then let go
@@ -1645,6 +1663,7 @@ export class Game {
       // knocked flying into a crate / bin / drum smashes it
       if (st === 'fall' && Math.abs(e.vx) > 150) for (const pr of this.props) if (!pr.gone && Math.abs(pr.x - e.x) < 46 && Math.abs(pr.y - e.y) < 26) { this.hitProp(pr, e.lastHitBy, 3); this.spark(pr.x, pr.y, 40, 1.2); e.vx *= 0.45; this.quake = Math.max(this.quake, 5); }
       const edge = !!this.lock && ((e.vx < 0 && e.x < this.lockX() + 24) || (e.vx > 0 && e.x > this.lockX() + VW - 24));
+      if (st === 'thrown' && e.vy) { if (!this.tryMove(e, 0, e.vy * dt)) e.vy = 0; }
       if (!this.tryMove(e, e.vx * dt, 0) || edge) { if (Math.abs(e.vx) > 200) this.amb.jolt(e.x, this); if (st === 'fall' && !e.wallB && Math.abs(e.vx) > 300 && e.lastHitBy && e.hp > 0) this.wallBounce(e); else e.vx *= -0.3; }
       // a thug knocked flying bowls over anyone standing in the way
       if (st === 'fall' && Math.abs(e.vx) > 260 && e.z < 130) for (const o of this.enemies) {
@@ -1661,7 +1680,7 @@ export class Game {
       if (e.z <= 0) {
         const vz = e.vz; e.z = 0; e.vz = 0;
         if (st === 'thrown') {
-          const by = e.thrownBy; e.thrownBy = null; e.set('fall');
+          const by = e.thrownBy; e.thrownBy = null; e.vy = 0; e.set('fall');
           const dmg = (by ? by.def.throwDmg : 12) + e.slam;
           e.invuln = 0; e.hp = Math.max(0, e.hp - dmg); this.spark(e.x, e.y, 20, 1.6); sfx.play('slam'); this.quake = e.slam ? 12 : 8;
           if (e.slam) { this.slamFx(e.x, e.y, 1.2); this.hitstop = Math.max(this.hitstop, 0.1); } e.slam = 0;
