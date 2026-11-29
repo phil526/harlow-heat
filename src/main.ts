@@ -186,7 +186,7 @@ function startGame(given?: { hero: 'brick' | 'kat'; device: string; outfit?: num
   stagePlayers = players.map((p) => ({ ...p }));
   if (rideOnly && !given) { run = newRun(); startRide(players.map((p) => ({ ...p, score: 0 })), null); return; }
   game = new Game(players, stage); paused = false; scene = 'game'; run = newRun(); hintQ = []; hint = null;
-  const ROOM_MUSIC: Record<string, string> = { street: 'street', diner: 'diner', basement: 'inside', alley: 'night', roof: 'roof', cinema: 'roxy', quay: 'night', warehouse: 'inside', coldstore: 'inside', stacks: 'street', crane: 'roof', ship: 'roxy', palace: 'night', lobby: 'roxy', rink: 'roxy', overpass: 'street', clubhouse: 'diner', workshop: 'inside' };
+  const ROOM_MUSIC: Record<string, string> = { street: 'street', diner: 'diner', basement: 'inside', alley: 'night', roof: 'roof', cinema: 'roxy', quay: 'night', warehouse: 'inside', coldstore: 'inside', stacks: 'street', crane: 'roof', ship: 'roxy', palace: 'night', lobby: 'roxy', rink: 'roxy', overpass: 'street', clubhouse: 'diner', workshop: 'inside', ticket: 'night', platform: 'street', depot: 'inside', plaza: 'night', atrium: 'roxy', site: 'roof', penthouse: 'roxy', helipad: 'roof' };
   game.onEvent = (e, data) => {
     if (e === 'boss') sfx.music('boss');
     if (e === 'bossdown' && !game!.result) sfx.music(ROOM_MUSIC[game!.room.id] || 'street');
@@ -205,7 +205,7 @@ function startTest() {
   sfx.music('inside');
 }
 // ---- God mode: a full set-up screen from the title, and a smaller panel from the pause menu
-const GOD_ROOMS: [string, string][] = [['street', 'KESSLER AVENUE'], ['diner', "DOT'S DINER"], ['basement', 'PAWN SHOP BASEMENT'], ['alley', 'BACK ALLEY'], ['roof', 'ROOFTOPS'], ['cinema', 'THE ROXY'], ['test', 'TEST STAGE'], ['ride', 'THE RIDE'], ['quay', '2: THE QUAY'], ['warehouse', '2: WAREHOUSE 9'], ['coldstore', '2: COLD STORE'], ['stacks', '2: CONTAINER STACKS'], ['crane', '2: THE CRANE'], ['ship', '2: THE RUSTY MARY'], ['palace', '3: ROLLER PALACE'], ['lobby', '3: THE LOBBY'], ['rink', '3: THE RINK'], ['overpass', '4: ROUTE 9 OVERPASS'], ['clubhouse', '4: JACKALS CLUBHOUSE'], ['workshop', '4: THE WORKSHOP']];
+const GOD_ROOMS: [string, string][] = [['street', 'KESSLER AVENUE'], ['diner', "DOT'S DINER"], ['basement', 'PAWN SHOP BASEMENT'], ['alley', 'BACK ALLEY'], ['roof', 'ROOFTOPS'], ['cinema', 'THE ROXY'], ['test', 'TEST STAGE'], ['ride', 'THE RIDE'], ['quay', '2: THE QUAY'], ['warehouse', '2: WAREHOUSE 9'], ['coldstore', '2: COLD STORE'], ['stacks', '2: CONTAINER STACKS'], ['crane', '2: THE CRANE'], ['ship', '2: THE RUSTY MARY'], ['palace', '3: ROLLER PALACE'], ['lobby', '3: THE LOBBY'], ['rink', '3: THE RINK'], ['overpass', '4: ROUTE 9 OVERPASS'], ['clubhouse', '4: JACKALS CLUBHOUSE'], ['workshop', '4: THE WORKSHOP'], ['ticket', '5: TICKET HALL'], ['platform', '5: THE PLATFORM'], ['depot', '5: TRAIN DEPOT'], ['plaza', '6: CRANE PLAZA'], ['atrium', '6: TOWER LOBBY'], ['site', '6: FLOOR 40'], ['penthouse', '7: THE PENTHOUSE'], ['helipad', '7: THE HELIPAD']].filter(([id]) => id === 'test' || id === 'ride' || !!STAGE.rooms[id]) as [string, string][];
 const STAGE_MUSIC: Record<number, string> = { 1: 'street', 2: 'night', 3: 'roxy', 4: 'street', 5: 'night', 6: 'roof', 7: 'roxy' };
 const GOD_FOES = ['dummy', 'rivet', 'strobe', 'spoke', 'vixie', 'static', 'grease', 'mama', 'bulkhead', 'hook', 'kane', 'halo', 'torque', 'switch', 'ironside', 'victor'];
 const WAVE_FOES = GOD_FOES.filter((k) => k !== 'dummy' && !ENEMIES[k].boss);
@@ -668,6 +668,13 @@ const PANELS3: Panel[] = [
   { cap: 'AND CRANE HAS BROUGHT HIS WHOLE ARMY.', bub: ['NOBODY LEAVES THESE DOCKS.', 0.45, 0.13] },
   { cap: 'STAGE 2: RIVERTOWN DOCKS.' },
 ];
+// the ending, after Victor Crane falls (a 2x2 page in stage 7's pack)
+const PANELS_END: Panel[] = [
+  { cap: 'THE LANDLORD FALLS. CRANE TOWER GOES DARK FOR THE FIRST TIME IN YEARS.' },
+  { cap: 'BY MORNING THE GANGS ARE GONE AND THE DEEDS ARE BACK WITH THE PEOPLE OF THE SOUTHSIDE.', bub: ["IT'S OVER.", 0.5, 0.22] },
+  { cap: "DOT'S DINER OPENS EARLY. BREAKFAST IS ON THE HOUSE.", bub: ['EAT UP, YOU TWO!', 0.5, 0.2] },
+  { cap: 'HARLOW CITY SLEEPS EASY. THE END. THANKS FOR PLAYING HARLOW HEAT!' },
+];
 let page: { img: HTMLImageElement; panels: Panel[]; then: () => void } = { img: null as unknown as HTMLImageElement, panels: [], then: () => {} };
 function playComic(img: HTMLImageElement, panels: Panel[], then: () => void) { page = { img, panels, then }; comicT = 0; scene = 'comic'; }
 function updateComic(devs: Device[], dt: number) {
@@ -751,7 +758,7 @@ function updateLevelEnd(devs: Device[], dt: number) {
     if (lv.pos >= 3) { lv.entry = false; lv.placed = addScore({ name: lv.name.map((i) => ABC[i]).join('').trim() || '???', score: lv.total, rank: lv.rank, hero: run.heroes[0] || 'kat' }); lv.t = Math.max(lv.t, rankT + 1.3); }
     return;
   }
-  if (lv.placed >= 0 && go && lv.t > rankT + 2) { sfx.play('menuOk'); if (lv.stage < LAST_STAGE()) startStage(lv.stage + 1); else scene = 'title'; }
+  if (lv.placed >= 0 && go && lv.t > rankT + 2) { sfx.play('menuOk'); if (lv.stage < LAST_STAGE()) startStage(lv.stage + 1); else if (lv.stage >= 7 && ART.bg.ending) { playComic(ART.bg.ending, PANELS_END, () => { scene = 'title'; }); sfx.music('roof'); } else scene = 'title'; }
   tap = null;
 }
 function drawLevelEnd() {
@@ -875,7 +882,13 @@ const MAP3: Record<string, [number, number, string]> = { palace: [0, 0, 'OUTSIDE
 const LINKS3 = [['palace', 'lobby'], ['lobby', 'rink']];
 const MAP4: Record<string, [number, number, string]> = { overpass: [0, 0, 'ROUTE 9'], clubhouse: [1, 0, 'CLUB'], workshop: [2, 0, 'SHOP'] };
 const LINKS4 = [['overpass', 'clubhouse'], ['clubhouse', 'workshop']];
-const MAPS: Record<number, [Record<string, [number, number, string]>, string[][]]> = { 1: [MAP1, LINKS1], 2: [MAP2, LINKS2], 3: [MAP3, LINKS3], 4: [MAP4, LINKS4] };
+const MAP5: Record<string, [number, number, string]> = { ticket: [0, 0, 'HALL'], platform: [1, 1, 'PLATFORM'], depot: [2, 1, 'DEPOT'] };
+const LINKS5 = [['ticket', 'platform'], ['platform', 'depot']];
+const MAP6: Record<string, [number, number, string]> = { plaza: [0, 1, 'PLAZA'], atrium: [1, 1, 'LOBBY'], site: [2, 0, 'FLOOR 40'] };
+const LINKS6 = [['plaza', 'atrium'], ['atrium', 'site']];
+const MAP7: Record<string, [number, number, string]> = { penthouse: [0, 1, 'PENTHOUSE'], helipad: [1, 0, 'HELIPAD'] };
+const LINKS7 = [['penthouse', 'helipad']];
+const MAPS: Record<number, [Record<string, [number, number, string]>, string[][]]> = { 1: [MAP1, LINKS1], 2: [MAP2, LINKS2], 3: [MAP3, LINKS3], 4: [MAP4, LINKS4], 5: [MAP5, LINKS5], 6: [MAP6, LINKS6], 7: [MAP7, LINKS7] };
 function drawObjective(gm: Game) {
   const o = gm.objective();
   if (o && gm.bannerT <= 0) {

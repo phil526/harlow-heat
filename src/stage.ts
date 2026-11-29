@@ -15,7 +15,7 @@ const R = (x0: number, y0: number, x1: number, y1: number, ladder = false): Rect
 // step = [rise between treads, the y of one tread] when the art's steps are known, so feet land on each tread
 const ST = (xb: number, yb: number, xt: number, yt: number, step?: [number, number]): Rect => ({ x0: Math.min(xb, xt) - 26, y0: yt, x1: Math.max(xb, xt) + 26, y1: yb, ladder: true, sx: [xb, xt], step });
 
-export const STAGE: { start: string; start2: string; starts: Record<number, string>; rooms: Record<string, Room> } = { start: 'street', start2: 'quay', starts: { 1: 'street', 2: 'quay', 3: 'palace', 4: 'overpass' }, rooms: {} };
+export const STAGE: { start: string; start2: string; starts: Record<number, string>; rooms: Record<string, Room> } = { start: 'street', start2: 'quay', starts: { 1: 'street', 2: 'quay', 3: 'palace', 4: 'overpass', 5: 'ticket' }, rooms: {} };
 // which stage a room belongs to (rooms default to stage 1)
 export const stageOf = (id: string) => STAGE.rooms[id]?.stage || 1;
 export const LAST_STAGE = () => Math.max(...Object.keys(STAGE.starts).map(Number));
@@ -396,6 +396,49 @@ room({
   waves: [
     { trigger: R(300, 0, 3000, 2000), cam: [0, 490], say: 'FRESH PARTS!', spawns: [{ type: 'grease', x: 0, y: 800, enter: 'right', v: 3 }, { type: 'spoke', x: 0, y: 960, enter: 'right', delay: 0.8, v: 2 }, { type: 'grease', x: 0, y: 880, enter: 'left', delay: 2.2, v: 1 }, { type: 'spoke', x: 0, y: 1000, enter: 'right', delay: 3.6, v: 0 }, { type: 'rivet', x: 0, y: 840, enter: 'left', delay: 5.2, v: 3 }] },
     { trigger: R(650, 0, 3000, 2000), cam: [883, 490], boss: true, spawns: [{ type: 'torque', x: 1700, y: 740, enter: 'door' }, { type: 'spoke', x: 0, y: 900, enter: 'left', delay: 12, v: 2 }, { type: 'grease', x: 0, y: 1000, enter: 'right', delay: 20, v: 1 }, { type: 'spoke', x: 0, y: 820, enter: 'left', delay: 28, v: 3 }, { type: 'grease', x: 0, y: 960, enter: 'right', delay: 36, v: 0 }] },
+  ],
+  exits: [],
+});
+
+// ================= STAGE 5: THE GREY LINE SUBWAY (Crane's tunnel crews, boss Switch) =================
+// ---------------- TICKET HALL (1536x1024 art at 1.15): ticket booth, turnstiles, vending machine, stairs down to the TRAINS on the right ----------------
+room({
+  id: 'ticket', stage: 5, name: 'GREY LINE TICKET HALL', bg: 'ticket', scale: 1.15, w: 1766, h: 1178,
+  floors: [R(0, 686, 1766, 930)], start: [140, 805],
+  breaks: [{ x0: 109, x1: 454, y0: 236, y1: 679, kind: 'glass' }, { x0: 466, x1: 1075, y0: 500, y1: 679, kind: 'metal' }, { x0: 1104, x1: 1282, y0: 374, y1: 673, kind: 'glass' }],
+  props: [{ type: 'bin', x: 300, y: 705, drop: 'soda' }, { type: 'phone', x: 1300, y: 697, drop: 'cash' }, { type: 'crate', x: 800, y: 891, drop: 'pipe' }],
+  waves: [
+    { trigger: R(300, 0, 3000, 2000), cam: [40, 390], say: 'LAST TRAIN TONIGHT', spawns: [{ type: 'rivet', x: 0, y: 743, enter: 'right', v: 1 }, { type: 'static', x: 0, y: 867, enter: 'right', delay: 0.6, v: 2 }, { type: 'spoke', x: 0, y: 805, enter: 'left', delay: 1.8, v: 3 }, { type: 'rivet', x: 1540, y: 697, enter: 'door', delay: 3, v: 0 }, { type: 'vixie', x: 0, y: 891, enter: 'right', delay: 4.4, v: 1 }] },
+    { trigger: R(900, 0, 3000, 2000), cam: [806, 390], say: 'MIND THE GAP!', spawns: [{ type: 'static', x: 1540, y: 697, enter: 'door', v: 3 }, { type: 'grease', x: 0, y: 852, enter: 'right', delay: 0.8, v: 2 }, { type: 'rivet', x: 0, y: 743, enter: 'left', delay: 2, v: 3 }, { type: 'spoke', x: 1540, y: 697, enter: 'door', delay: 3.4, v: 1 }, { type: 'strobe', x: 0, y: 891, enter: 'right', delay: 5, v: 0 }, { type: 'rivet', x: 0, y: 790, enter: 'left', delay: 6.6, v: 2 }] },
+  ],
+  exits: [
+    { r: R(1370, 680, 1710, 724), to: 'platform', spawn: [160, 860], mode: 'up', arrow: 'up', mark: [1540, 560], label: 'TRAINS', face: 1, sound: 'door' },
+  ],
+});
+
+// ---------------- THE PLATFORM (1536x1024 art at 1.1): a graffiti train waits with its doors open; the DEPOT tunnel on the right ----------------
+room({
+  id: 'platform', stage: 5, name: 'GREY LINE PLATFORM', bg: 'platform', scale: 1.1, w: 1690, h: 1126,
+  floors: [R(0, 778, 1690, 1010)], start: [160, 870],
+  props: [{ type: 'bin', x: 600, y: 795, drop: 'burger' }, { type: 'crate', x: 1200, y: 967, drop: 'knife' }, { type: 'drum', x: 120, y: 795, drop: 'chicken' }],
+  waves: [
+    { trigger: R(300, 0, 3000, 2000), cam: [40, 470], say: 'ALL CHANGE!', spawns: [{ type: 'rivet', x: 415, y: 787, enter: 'door', v: 2 }, { type: 'static', x: 1028, y: 787, enter: 'door', delay: 0.5, v: 1 }, { type: 'spoke', x: 0, y: 915, enter: 'right', delay: 1.6, v: 3 }, { type: 'rivet', x: 1028, y: 787, enter: 'door', delay: 3, v: 0 }, { type: 'vixie', x: 0, y: 967, enter: 'left', delay: 4.4, v: 2 }, { type: 'grease', x: 415, y: 787, enter: 'door', delay: 6, v: 3 }] },
+    { trigger: R(800, 0, 3000, 2000), cam: [730, 470], say: 'DOORS CLOSING!', spawns: [{ type: 'static', x: 1028, y: 787, enter: 'door', v: 0 }, { type: 'rivet', x: 0, y: 885, enter: 'right', delay: 0.8, v: 3 }, { type: 'strobe', x: 415, y: 787, enter: 'door', delay: 2, v: 2 }, { type: 'spoke', x: 0, y: 975, enter: 'left', delay: 3.4, v: 1 }, { type: 'rivet', x: 1028, y: 787, enter: 'door', delay: 5, v: 1 }, { type: 'static', x: 0, y: 840, enter: 'right', delay: 6.6, v: 2 }] },
+  ],
+  exits: [
+    { r: R(1480, 772, 1680, 816), to: 'depot', spawn: [160, 920], mode: 'up', arrow: 'up', mark: [1580, 640], label: 'DEPOT', face: 1, sound: 'door' },
+  ],
+});
+
+// ---------------- THE TRAIN DEPOT (1536x1024 art at 1.15): maintenance car on jacks, sparking breaker panel; Switch's arena ----------------
+room({
+  id: 'depot', stage: 5, name: 'GREY LINE DEPOT', bg: 'depot', scale: 1.15, w: 1766, h: 1178,
+  floors: [R(0, 806, 1766, 1040)], start: [160, 914],
+  breaks: [{ x0: 1087, x1: 1288, y0: 402, y1: 610, kind: 'metal' }, { x0: 69, x1: 150, y0: 598, y1: 736, kind: 'metal' }, { x0: 1430, x1: 1560, y0: 440, y1: 700, kind: 'wood' }],
+  props: [{ type: 'drum', x: 420, y: 823, drop: 'chicken' }, { type: 'crate', x: 1300, y: 999, drop: 'burger' }],
+  waves: [
+    { trigger: R(300, 0, 3000, 2000), cam: [0, 500], say: 'END OF THE LINE!', spawns: [{ type: 'rivet', x: 0, y: 844, enter: 'right', v: 3 }, { type: 'grease', x: 0, y: 971, enter: 'right', delay: 0.8, v: 2 }, { type: 'static', x: 0, y: 907, enter: 'left', delay: 2, v: 1 }, { type: 'spoke', x: 0, y: 999, enter: 'right', delay: 3.4, v: 0 }, { type: 'rivet', x: 0, y: 872, enter: 'left', delay: 5, v: 2 }] },
+    { trigger: R(650, 0, 3000, 2000), cam: [806, 500], boss: true, spawns: [{ type: 'switch', x: 1012, y: 815, enter: 'door' }, { type: 'rivet', x: 0, y: 907, enter: 'left', delay: 12, v: 2 }, { type: 'static', x: 0, y: 985, enter: 'right', delay: 20, v: 1 }, { type: 'spoke', x: 0, y: 858, enter: 'left', delay: 28, v: 3 }, { type: 'rivet', x: 0, y: 957, enter: 'right', delay: 36, v: 0 }] },
   ],
   exits: [],
 });
