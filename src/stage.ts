@@ -15,7 +15,7 @@ const R = (x0: number, y0: number, x1: number, y1: number, ladder = false): Rect
 // step = [rise between treads, the y of one tread] when the art's steps are known, so feet land on each tread
 const ST = (xb: number, yb: number, xt: number, yt: number, step?: [number, number]): Rect => ({ x0: Math.min(xb, xt) - 26, y0: yt, x1: Math.max(xb, xt) + 26, y1: yb, ladder: true, sx: [xb, xt], step });
 
-export const STAGE: { start: string; start2: string; starts: Record<number, string>; rooms: Record<string, Room> } = { start: 'street', start2: 'quay', starts: { 1: 'street', 2: 'quay', 3: 'palace', 4: 'overpass', 5: 'ticket' }, rooms: {} };
+export const STAGE: { start: string; start2: string; starts: Record<number, string>; rooms: Record<string, Room> } = { start: 'street', start2: 'quay', starts: { 1: 'street', 2: 'quay', 3: 'palace', 4: 'overpass', 5: 'ticket', 6: 'plaza' }, rooms: {} };
 // which stage a room belongs to (rooms default to stage 1)
 export const stageOf = (id: string) => STAGE.rooms[id]?.stage || 1;
 export const LAST_STAGE = () => Math.max(...Object.keys(STAGE.starts).map(Number));
@@ -441,4 +441,64 @@ room({
     { trigger: R(650, 0, 3000, 2000), cam: [806, 500], boss: true, spawns: [{ type: 'switch', x: 1012, y: 815, enter: 'door' }, { type: 'rivet', x: 0, y: 907, enter: 'left', delay: 12, v: 2 }, { type: 'static', x: 0, y: 985, enter: 'right', delay: 20, v: 1 }, { type: 'spoke', x: 0, y: 858, enter: 'left', delay: 28, v: 3 }, { type: 'rivet', x: 0, y: 957, enter: 'right', delay: 36, v: 0 }] },
   ],
   exits: [],
+});
+
+// ================= STAGE 6: CRANE TOWER (Crane Holdings security, boss Ironside) =================
+// ---------------- CRANE PLAZA (1536x1024 art at 1.2): gold crane fountain, limousine, the tower's revolving doors on the right ----------------
+room({
+  id: 'plaza', stage: 6, name: 'CRANE PLAZA', bg: 'plaza', scale: 1.2, w: 1843, h: 1229,
+  floors: [R(0, 712, 1843, 950)], start: [150, 836],
+  breaks: [{ x0: 624, x1: 1134, y0: 510, y1: 650, kind: 'metal' }],
+  props: [{ type: 'bin', x: 380, y: 730, drop: 'soda' }, { type: 'crate', x: 1000, y: 927, drop: 'bat' }, { type: 'drum', x: 1400, y: 738, drop: 'cash' }],
+  waves: [
+    { trigger: R(300, 0, 3000, 2000), cam: [40, 410], say: 'PRIVATE PROPERTY!', spawns: [{ type: 'grease', x: 0, y: 761, enter: 'right', v: 3 }, { type: 'rivet', x: 0, y: 897, enter: 'right', delay: 0.6, v: 2 }, { type: 'strobe', x: 0, y: 821, enter: 'left', delay: 1.8, v: 1 }, { type: 'spoke', x: 0, y: 935, enter: 'right', delay: 3.2, v: 3 }, { type: 'vixie', x: 0, y: 791, enter: 'left', delay: 4.8, v: 0 }] },
+    { trigger: R(900, 0, 3000, 2000), cam: [883, 410], say: 'MR CRANE SAYS NO VISITORS', spawns: [{ type: 'grease', x: 1600, y: 719, enter: 'door', v: 1 }, { type: 'static', x: 0, y: 882, enter: 'right', delay: 0.8, v: 3 }, { type: 'rivet', x: 1600, y: 719, enter: 'door', delay: 2, v: 2 }, { type: 'spoke', x: 0, y: 791, enter: 'left', delay: 3.4, v: 2 }, { type: 'grease', x: 1600, y: 719, enter: 'door', delay: 5, v: 0 }, { type: 'strobe', x: 0, y: 927, enter: 'right', delay: 6.6, v: 3 }] },
+  ],
+  exits: [
+    { r: R(1480, 706, 1720, 750), to: 'atrium', spawn: [160, 820], mode: 'up', arrow: 'up', mark: [1600, 600], label: 'CRANE TOWER', face: 1, sound: 'door' },
+  ],
+});
+
+// ---------------- CRANE TOWER LOBBY (atrium, 1536x1024 art at 1.15): gold reception desk, Victor's portrait, city model, lifts on the right ----------------
+room({
+  id: 'atrium', stage: 6, name: 'CRANE TOWER LOBBY', bg: 'atrium', scale: 1.15, w: 1766, h: 1178,
+  floors: [R(0, 692, 1766, 940)], start: [140, 820],
+  breaks: [{ x0: 980, x1: 1280, y0: 400, y1: 672, kind: 'glass' }, { x0: 430, x1: 650, y0: 400, y1: 480, kind: 'glass' }],
+  props: [{ type: 'bin', x: 900, y: 708, drop: 'chicken' }, { type: 'crate', x: 520, y: 900, drop: 'pipe' }, { type: 'drum', x: 1340, y: 890, drop: 'gold' }],
+  waves: [
+    { trigger: R(300, 0, 3000, 2000), cam: [60, 400], say: 'SECURITY TO THE LOBBY!', spawns: [{ type: 'rivet', x: 0, y: 730, enter: 'right', v: 1 }, { type: 'grease', x: 0, y: 840, enter: 'right', delay: 0.6, v: 2 }, { type: 'static', x: 0, y: 900, enter: 'left', delay: 1.8, v: 3 }, { type: 'spoke', x: 0, y: 780, enter: 'right', delay: 3.2, v: 0 }, { type: 'vixie', x: 0, y: 870, enter: 'left', delay: 4.8, v: 1 }] },
+    { trigger: R(900, 0, 3000, 2000), cam: [806, 400], say: 'THE LIFTS ARE OFF LIMITS', spawns: [{ type: 'grease', x: 1545, y: 700, enter: 'door', v: 1 }, { type: 'strobe', x: 0, y: 830, enter: 'right', delay: 0.8, v: 3 }, { type: 'rivet', x: 1545, y: 700, enter: 'door', delay: 2, v: 0 }, { type: 'spoke', x: 0, y: 890, enter: 'left', delay: 3.4, v: 2 }, { type: 'static', x: 0, y: 760, enter: 'right', delay: 5, v: 2 }, { type: 'grease', x: 1545, y: 700, enter: 'door', delay: 6.6, v: 0 }] },
+  ],
+  exits: [
+    { r: R(1450, 686, 1640, 730), to: 'site', spawn: [160, 840], mode: 'up', arrow: 'up', mark: [1545, 520], label: 'FLOOR 40', face: 1, sound: 'door' },
+  ],
+});
+
+// ---------------- FLOOR 40 (site, 1536x1024 art at 1.2): bare concrete, red girders, scissor lift, the PENTHOUSE lift on the right; boss Ironside ----------------
+room({
+  id: 'site', stage: 6, name: 'FLOOR 40', bg: 'site', scale: 1.2, w: 1843, h: 1229,
+  floors: [R(0, 716, 1843, 930)], start: [160, 840],
+  breaks: [{ x0: 410, x1: 680, y0: 400, y1: 690, kind: 'metal' }, { x0: 900, x1: 1260, y0: 600, y1: 700, kind: 'metal' }],
+  props: [{ type: 'drum', x: 300, y: 731, drop: 'burger' }, { type: 'crate', x: 760, y: 913, drop: 'pipe' }, { type: 'drum', x: 1300, y: 735, drop: 'chicken' }, { type: 'crate', x: 1500, y: 905, drop: 'cash' }],
+  waves: [
+    { trigger: R(300, 0, 3000, 2000), cam: [40, 390], say: 'HARD HATS ONLY!', spawns: [{ type: 'rivet', x: 0, y: 748, enter: 'right', v: 3 }, { type: 'grease', x: 0, y: 864, enter: 'right', delay: 0.8, v: 2 }, { type: 'spoke', x: 0, y: 806, enter: 'left', delay: 2, v: 1 }, { type: 'static', x: 0, y: 913, enter: 'right', delay: 3.4, v: 0 }, { type: 'rivet', x: 0, y: 781, enter: 'left', delay: 5, v: 2 }] },
+    { trigger: R(650, 0, 3000, 2000), cam: [883, 390], boss: true, spawns: [{ type: 'ironside', x: 1670, y: 723, enter: 'door' }, { type: 'grease', x: 0, y: 814, enter: 'left', delay: 12, v: 2 }, { type: 'rivet', x: 0, y: 905, enter: 'right', delay: 20, v: 1 }, { type: 'spoke', x: 0, y: 772, enter: 'left', delay: 28, v: 3 }, { type: 'static', x: 0, y: 864, enter: 'right', delay: 36, v: 0 }] },
+  ],
+  exits: [],
+});
+
+// ================= STAGE 7: THE PENTHOUSE (Victor Crane 'The Landlord') =================
+// ---------------- THE PENTHOUSE (1536x1024 art at 1.15): white sofas, open safe of deeds, the city map, gold stairs up to the ROOF on the right ----------------
+room({
+  id: 'penthouse', stage: 7, name: 'THE PENTHOUSE', bg: 'penthouse', scale: 1.15, w: 1766, h: 1178,
+  floors: [R(0, 672, 1766, 930)], start: [140, 820],
+  breaks: [{ x0: 440, x1: 720, y0: 580, y1: 670, kind: 'glass' }, { x0: 1090, x1: 1240, y0: 510, y1: 680, kind: 'glass' }],
+  props: [{ type: 'drum', x: 330, y: 690, drop: 'chicken' }, { type: 'crate', x: 800, y: 900, drop: 'bat' }, { type: 'bin', x: 1400, y: 690, drop: 'gold' }],
+  waves: [
+    { trigger: R(300, 0, 3000, 2000), cam: [60, 390], say: "MR CRANE IS NOT TO BE DISTURBED!", spawns: [{ type: 'grease', x: 0, y: 720, enter: 'right', v: 3 }, { type: 'vixie', x: 0, y: 850, enter: 'right', delay: 0.6, v: 2 }, { type: 'rivet', x: 0, y: 900, enter: 'left', delay: 1.6, v: 1 }, { type: 'strobe', x: 0, y: 770, enter: 'right', delay: 3, v: 0 }, { type: 'spoke', x: 0, y: 880, enter: 'left', delay: 4.4, v: 3 }, { type: 'static', x: 0, y: 740, enter: 'right', delay: 5.8, v: 2 }] },
+    { trigger: R(900, 0, 3000, 2000), cam: [806, 390], say: 'LAST LINE! HOLD THE STAIRS!', spawns: [{ type: 'rivet', x: 1640, y: 680, enter: 'door', v: 1 }, { type: 'grease', x: 0, y: 820, enter: 'right', delay: 0.8, v: 3 }, { type: 'spoke', x: 1640, y: 680, enter: 'door', delay: 2, v: 0 }, { type: 'vixie', x: 0, y: 900, enter: 'left', delay: 3.4, v: 2 }, { type: 'strobe', x: 0, y: 760, enter: 'right', delay: 5, v: 1 }, { type: 'static', x: 1640, y: 680, enter: 'door', delay: 6.6, v: 3 }] },
+  ],
+  exits: [
+    { r: R(1520, 666, 1740, 710), to: 'helipad', spawn: [160, 840], mode: 'up', arrow: 'up', mark: [1640, 480], label: 'ROOF', face: 1, sound: 'door' },
+  ],
 });
