@@ -8,14 +8,17 @@ export interface Exit { r: Rect; to: string; spawn: [number, number]; spawnDX?: 
 // for whichever level you are on. ladder = you are on stairs or a ladder; stair = draw glowing steps from foot to top.
 export interface Guide { y0: number; y1: number; ladder?: boolean; x: number; y: number; text: string; stair?: [number, number, number, number] }
 export interface PropDef { type: 'crate' | 'bin' | 'drum' | 'wall' | 'car' | 'phone'; x: number; y: number; drop?: string }
-export interface Room { id: string; name: string; bg: string; fg?: string; scale: number; w: number; h: number; floors: Rect[]; waves: Wave[]; exits: Exit[]; props: PropDef[]; start: [number, number]; noTimer?: boolean; guide?: Guide[]; breaks?: { x0: number; x1: number; y0: number; y1: number; kind: 'glass' | 'wood' | 'metal' | 'brick' }[] }
+export interface Room { id: string; stage?: number; name: string; bg: string; fg?: string; scale: number; w: number; h: number; floors: Rect[]; waves: Wave[]; exits: Exit[]; props: PropDef[]; start: [number, number]; noTimer?: boolean; guide?: Guide[]; breaks?: { x0: number; x1: number; y0: number; y1: number; kind: 'glass' | 'wood' | 'metal' | 'brick' }[] }
 
 const R = (x0: number, y0: number, x1: number, y1: number, ladder = false): Rect => ({ x0, y0, x1, y1, ladder });
 // stairs from (xb, yb) at the bottom to (xt, yt) at the top
 // step = [rise between treads, the y of one tread] when the art's steps are known, so feet land on each tread
 const ST = (xb: number, yb: number, xt: number, yt: number, step?: [number, number]): Rect => ({ x0: Math.min(xb, xt) - 26, y0: yt, x1: Math.max(xb, xt) + 26, y1: yb, ladder: true, sx: [xb, xt], step });
 
-export const STAGE: { start: string; start2: string; rooms: Record<string, Room> } = { start: 'street', start2: 'quay', rooms: {} };
+export const STAGE: { start: string; start2: string; starts: Record<number, string>; rooms: Record<string, Room> } = { start: 'street', start2: 'quay', starts: { 1: 'street', 2: 'quay', 3: 'palace' }, rooms: {} };
+// which stage a room belongs to (rooms default to stage 1)
+export const stageOf = (id: string) => STAGE.rooms[id]?.stage || 1;
+export const LAST_STAGE = () => Math.max(...Object.keys(STAGE.starts).map(Number));
 
 function room(r: Room) { STAGE.rooms[r.id] = r; }
 
@@ -305,4 +308,50 @@ room({
   exits: [
     { r: R(60, 598, 320, 630), to: 'warehouse', spawn: [1580, 690], mode: 'up', arrow: 'up', mark: [190, 470], label: 'WAREHOUSE', always: true, face: -1, sound: 'door' },
   ],
+});
+
+for (const id of ['quay', 'warehouse', 'coldstore', 'stacks', 'crane', 'ship']) STAGE.rooms[id].stage = 2;
+
+// ================= STAGE 3: THE ROLLER PALACE (Neon Saints turf, boss DJ Halo) =================
+// ---------------- OUTSIDE THE ROLLER PALACE (1536x1024 art at 1.25): wet pavement, bus shelter, ticket booth, doors on the right ----------------
+room({
+  id: 'palace', stage: 3, name: 'THE ROLLER PALACE', bg: 'palace', scale: 1.25, w: 1920, h: 1280,
+  floors: [R(0, 752, 1920, 1010)], start: [150, 861],
+  breaks: [{ x0: 94, x1: 525, y0: 600, y1: 745, kind: 'metal' }, { x0: 540, x1: 890, y0: 480, y1: 745, kind: 'glass' }, { x0: 925, x1: 1140, y0: 495, y1: 750, kind: 'glass' }, { x0: 1190, x1: 1330, y0: 440, y1: 650, kind: 'glass' }],
+  props: [{ type: 'bin', x: 300, y: 780, drop: 'soda' }, { type: 'car', x: 760, y: 942, drop: 'burger' }, { type: 'drum', x: 1200, y: 787, drop: 'pipe' }, { type: 'crate', x: 1820, y: 935, drop: 'cash' }],
+  waves: [
+    { trigger: R(320, 0, 3000, 2000), cam: [80, 480], say: 'NEON SAINTS TURF', spawns: [{ type: 'strobe', x: 0, y: 802, enter: 'right', v: 0 }, { type: 'vixie', x: 0, y: 905, enter: 'right', delay: 0.8, v: 1 }, { type: 'static', x: 0, y: 861, enter: 'left', delay: 2.2, v: 2 }, { type: 'strobe', x: 0, y: 964, enter: 'right', delay: 3.6, v: 3 }, { type: 'spoke', x: 0, y: 839, enter: 'right', delay: 5.2, v: 1 }] },
+    { trigger: R(1000, 0, 3000, 2000), cam: [960, 480], spawns: [{ type: 'vixie', x: 0, y: 802, enter: 'right', v: 3 }, { type: 'static', x: 0, y: 920, enter: 'right', delay: 0.8, v: 0 }, { type: 'strobe', x: 1580, y: 765, enter: 'door', delay: 1.8, v: 2 }, { type: 'rivet', x: 0, y: 861, enter: 'left', delay: 3, v: 2 }, { type: 'vixie', x: 1580, y: 765, enter: 'door', delay: 4.4, v: 0 }, { type: 'static', x: 0, y: 964, enter: 'right', delay: 6, v: 3 }] },
+  ],
+  exits: [
+    { r: R(1430, 746, 1735, 792), to: 'lobby', spawn: [140, 900], mode: 'up', arrow: 'up', mark: [1580, 600], label: 'ROLLER PALACE', face: 1, sound: 'door' },
+  ],
+});
+
+// ---------------- THE LOBBY (1536x1024 art at 1.15): skate hire, arcade cabinets, snack bar, photo booth, RINK arch on the right ----------------
+room({
+  id: 'lobby', stage: 3, name: 'ROLLER PALACE LOBBY', bg: 'lobby', scale: 1.15, w: 1766, h: 1178,
+  floors: [R(0, 716, 1766, 990)], start: [140, 836],
+  breaks: [{ x0: 0, x1: 448, y0: 380, y1: 736, kind: 'wood' }, { x0: 458, x1: 782, y0: 449, y1: 704, kind: 'glass' }, { x0: 828, x1: 1242, y0: 449, y1: 704, kind: 'glass' }, { x0: 1236, x1: 1426, y0: 345, y1: 704, kind: 'wood' }],
+  props: [{ type: 'bin', x: 820, y: 732, drop: 'chicken' }, { type: 'crate', x: 520, y: 941, drop: 'bat' }, { type: 'drum', x: 1340, y: 935, drop: 'gold' }],
+  waves: [
+    { trigger: R(300, 0, 3000, 2000), cam: [60, 450], say: 'NO SKATES, NO ENTRY!', spawns: [{ type: 'static', x: 0, y: 758, enter: 'right', v: 1 }, { type: 'strobe', x: 0, y: 876, enter: 'right', delay: 0.6, v: 2 }, { type: 'vixie', x: 0, y: 941, enter: 'left', delay: 1.8, v: 3 }, { type: 'grease', x: 0, y: 810, enter: 'right', delay: 3.2, v: 0 }, { type: 'strobe', x: 0, y: 902, enter: 'left', delay: 4.8, v: 1 }] },
+    { trigger: R(900, 0, 3000, 2000), cam: [806, 450], spawns: [{ type: 'vixie', x: 1600, y: 725, enter: 'door', v: 1 }, { type: 'static', x: 0, y: 863, enter: 'right', delay: 0.8, v: 3 }, { type: 'strobe', x: 1600, y: 725, enter: 'door', delay: 2, v: 0 }, { type: 'spoke', x: 0, y: 928, enter: 'left', delay: 3.4, v: 2 }, { type: 'vixie', x: 0, y: 784, enter: 'right', delay: 5, v: 2 }, { type: 'static', x: 1600, y: 725, enter: 'door', delay: 6.6, v: 0 }] },
+  ],
+  exits: [
+    { r: R(1470, 710, 1740, 756), to: 'rink', spawn: [160, 950], mode: 'up', arrow: 'up', mark: [1600, 560], label: 'RINK', face: 1, sound: 'door' },
+  ],
+});
+
+// ---------------- THE RINK (1536x1024 art at 1.3): glossy skating floor, stands behind the rail, DJ Halo's stage on the right ----------------
+room({
+  id: 'rink', stage: 3, name: 'THE RINK', bg: 'rink', scale: 1.3, w: 1997, h: 1331,
+  floors: [R(0, 814, 1997, 1065)], start: [160, 950],
+  breaks: [{ x0: 1345, x1: 1540, y0: 390, y1: 676, kind: 'metal' }, { x0: 1880, x1: 1997, y0: 370, y1: 676, kind: 'metal' }],
+  props: [{ type: 'crate', x: 420, y: 826, drop: 'burger' }, { type: 'bin', x: 1000, y: 1031, drop: 'soda' }],
+  waves: [
+    { trigger: R(300, 0, 3000, 2000), cam: [0, 525], say: 'SKATE OR DIE!', spawns: [{ type: 'strobe', x: 0, y: 855, enter: 'right', v: 1 }, { type: 'vixie', x: 0, y: 974, enter: 'right', delay: 0.6, v: 0 }, { type: 'static', x: 0, y: 912, enter: 'left', delay: 1.6, v: 3 }, { type: 'strobe', x: 0, y: 1021, enter: 'right', delay: 3, v: 2 }, { type: 'vixie', x: 0, y: 836, enter: 'left', delay: 4.4, v: 1 }, { type: 'static', x: 0, y: 950, enter: 'right', delay: 6, v: 0 }] },
+    { trigger: R(700, 0, 3000, 2000), cam: [1037, 525], boss: true, spawns: [{ type: 'halo', x: 1668, y: 820, enter: 'door' }, { type: 'vixie', x: 0, y: 902, enter: 'left', delay: 12, v: 2 }, { type: 'static', x: 0, y: 997, enter: 'right', delay: 20, v: 1 }, { type: 'strobe', x: 0, y: 855, enter: 'left', delay: 28, v: 3 }, { type: 'vixie', x: 0, y: 974, enter: 'right', delay: 36, v: 0 }] },
+  ],
+  exits: [],
 });

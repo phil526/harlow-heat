@@ -51,7 +51,17 @@ export interface Rider {
 }
 interface Car { z: number; x: number; speed: number; k: string; w: number; wrong?: [number, number] }
 
+// the rides between stages: the same road, each leg with its own route names
+export const RIDE_LEGS: Record<number, { title: string; to: string; arrive: string; arch: [string, string, string] }> = {
+  1: { title: 'SOUTHSIDE TO RIVERTOWN', to: 'RIVERTOWN', arrive: 'ARRIVING AT RIVERTOWN DOCKS...', arch: ['THE RIDE  ·  KESSLER AVE', 'HARLOW BRIDGE', 'RIVERTOWN DOCKS'] },
+  2: { title: 'RIVERTOWN TO MIDTOWN', to: 'MIDTOWN', arrive: 'ARRIVING AT THE ROLLER PALACE...', arch: ['THE RIDE  ·  PIER ROAD', 'HARLOW BRIDGE', 'MIDTOWN'] },
+  3: { title: 'MIDTOWN TO ROUTE 9', to: 'ROUTE 9', arrive: 'ARRIVING AT THE ROUTE 9 OVERPASS...', arch: ['THE RIDE  ·  NEON STRIP', 'EAST RIVER BRIDGE', 'ROUTE 9'] },
+  4: { title: 'ROUTE 9 TO THE GREY LINE', to: 'GREY LINE', arrive: 'ARRIVING AT GREY LINE STATION...', arch: ['THE RIDE  ·  ROUTE 9', 'HARLOW BRIDGE', 'CENTRAL'] },
+  5: { title: 'CENTRAL TO CRANE TOWER', to: 'CRANE TOWER', arrive: 'ARRIVING AT CRANE TOWER...', arch: ['THE RIDE  ·  CENTRAL', 'FINANCIAL DISTRICT', 'CRANE TOWER'] },
+};
 export class Ride {
+  static leg = 1;
+  leg = Ride.leg;
   sparks: { x: number; y: number; vx: number; vy: number; t: number; life: number }[] = [];
   god = false;
   segs: Seg[] = []; len = 0; riders: Rider[] = []; heroes: Rider[] = []; cars: Car[] = [];
@@ -158,7 +168,7 @@ export class Ride {
     const tunnel = (a: number, b: number) => { for (let i = a; i < b; i++) { S[i].tunnel = true; S[i].sprites = []; } S[a].portal = true; };
     tunnel(900, 1040); tunnel(c2 + 1000, c2 + 1110);
     for (const e of [480, 1480, 1880]) { S[e].overpass = true; S[e].sprites = S[e].sprites.filter((q) => q.k !== 'board'); }
-    S[14].arch = 'THE RIDE  ·  KESSLER AVE'; S[c1 + 4].arch = 'HARLOW BRIDGE'; S[c2 + 4].arch = 'RIVERTOWN DOCKS'; S[fin - 1].arch = 'FINISH';
+    { const L = (RIDE_LEGS[Ride.leg] || RIDE_LEGS[1]).arch; S[14].arch = L[0]; S[c1 + 4].arch = L[1]; S[c2 + 4].arch = L[2]; } S[fin - 1].arch = 'FINISH';
     for (let i = 2; i < 46; i += 2) S[i].crowd = true;
     for (let i = fin - 44; i < Math.min(S.length, fin + 24); i += 2) S[i].crowd = true;
     this.crossSeg = c2 + 450; // the level crossing and its train were taken out (Philip, 28 Nov); the spot just keeps the road clear
@@ -1200,8 +1210,8 @@ export class Ride {
     const fz = this.segs.findIndex((s) => s.finish) * SEG; const bx = VW / 2 - 220, by = VH - 34;
     g.fillStyle = '#1a0d2a'; g.fillRect(bx - 3, by - 3, 446, 12); g.fillStyle = '#4a3a6a'; g.fillRect(bx, by, 440, 6);
     for (const r of this.riders) { const p = clamp(r.z / fz, 0, 1); g.fillStyle = r.kind === 'hero' ? (r.atlas === 'bike_kat' ? '#ff3a4a' : '#9db64a') : '#d8d0e8'; g.fillRect(bx + p * 440 - 3, by - (r.kind === 'hero' ? 7 : 3), 6, r.kind === 'hero' ? 14 : 8); }
-    text('RIVERTOWN', bx + 440, by - 8, 7, '#fff', 'right'); text(`${Math.max(0, (fz - me.z) / fz * 4.6).toFixed(1)} MI`, VW / 2, VH - 44, 9, '#fff');
-    if (this.state === 'intro') { g.fillStyle = 'rgba(10,4,25,0.55)'; g.fillRect(0, VH / 2 - 70, VW, 110); text('THE RIDE', VW / 2, VH / 2 - 26, 30, '#ff7a20'); text('SOUTHSIDE TO RIVERTOWN', VW / 2, VH / 2 + 14, 14, '#ffe14a'); }
+    text((RIDE_LEGS[this.leg] || RIDE_LEGS[1]).to, bx + 440, by - 8, 7, '#fff', 'right'); text(`${Math.max(0, (fz - me.z) / fz * 4.6).toFixed(1)} MI`, VW / 2, VH - 44, 9, '#fff');
+    if (this.state === 'intro') { g.fillStyle = 'rgba(10,4,25,0.55)'; g.fillRect(0, VH / 2 - 70, VW, 110); text('THE RIDE', VW / 2, VH / 2 - 26, 30, '#ff7a20'); text((RIDE_LEGS[this.leg] || RIDE_LEGS[1]).title, VW / 2, VH / 2 + 14, 14, '#ffe14a'); }
     if (this.state === 'count') { text(String(Math.ceil(this.countT / TICK)), VW / 2, VH / 2, 48, '#ffe14a'); text(touch.active ? 'HIT GAS ON GO FOR A ROCKET START!' : 'PRESS GAS RIGHT ON GO FOR A ROCKET START!', VW / 2, VH / 2 + 44, 10, '#ff9ad0'); }
     if (this.bannerT > 0 && !(this.state === 'done' && this.resultT > this.dimAt)) text(this.banner, VW / 2, VH / 2 - 60, 26, '#ffe14a');
     if (this.state === 'race' && this.t - this.goAt < 14 && this.introT >= 0) { text(touch.active ? 'STICK STEER · GAS SPEED UP · BRAKE SLOW DOWN · HIT PUNCH · NITRO BOOST' : 'JUMP = GAS · SPECIAL = BRAKE · ATTACK = PUNCH (3RD HIT KICKS) · DASH = NITRO · TAUNT', VW / 2, 82, 9, '#e8e0ff'); text('PUNCH WHILE PUSHING INTO A RIVAL ALONGSIDE = GRAB', VW / 2, 96, 8, '#bfe8ff'); }
@@ -1210,7 +1220,7 @@ export class Ride {
       text(this.timeUp ? 'TIME UP!' : 'RIDE COMPLETE', VW / 2, 140, 30, this.timeUp ? '#ff6a7a' : '#ffe14a');
       this.heroes.forEach((h, i) => text(`${h.name}  ${h.finished ? 'MADE IT' : 'STOPPED'}  ·  GANG RIDERS FLOORED ${h.kos}  ·  $${h.cash}`, VW / 2, 220 + i * 36, 12, i ? '#ff6a7a' : '#5ab4ff'));
       if (this.secrets) text('SECRET SHORTCUT FOUND!', VW / 2, 330, 12, '#9dff7a');
-      text('ARRIVING AT RIVERTOWN DOCKS...', VW / 2, 380, 14, '#ff9ad0');
+      text((RIDE_LEGS[this.leg] || RIDE_LEGS[1]).arrive, VW / 2, 380, 14, '#ff9ad0');
       if (this.resultT > this.dimAt + 3.5) text('PRESS ATTACK', VW / 2, 460, 12, Math.floor(this.t * 3) % 2 ? '#ffe14a' : '#8a7aa8');
     }
     if (this.fade > 0) { g.fillStyle = `rgba(0,0,0,${this.fade})`; g.fillRect(0, 0, VW, VH); }

@@ -6,10 +6,18 @@ import { execFileSync } from 'child_process';
 const webp = {
   name: 'webp', setup(b) {
     b.onLoad({ filter: /\.(png|jpg)$/ }, (a) => {
+      // stage packs (assets/ext/): written next to the page as ext/NAME.webp and fetched when that stage starts,
+      // so the page itself stays under the 16 MB artifact limit
+      const ext = a.path.includes('/assets/ext/');
       const st = fs.statSync(a.path); fs.mkdirSync('.cache', { recursive: true });
       const q = a.path.includes('/bg/') || a.path.endsWith('.jpg') ? 65 : 80;
       const out = path.join('.cache', path.basename(a.path) + '.' + Math.round(st.mtimeMs) + '.q' + q + '.webp');
       if (!fs.existsSync(out)) execFileSync('python3', ['tools/towebp.py', a.path, out, String(q)]);
+      if (ext) {
+        const name = path.basename(a.path).replace(/\.(png|jpg)$/, '.webp');
+        for (const d of ['dist/ext', 'ext']) { fs.mkdirSync(d, { recursive: true }); fs.copyFileSync(out, path.join(d, name)); }
+        return { contents: 'export default "ext/' + name + '";', loader: 'js' };
+      }
       return { contents: 'export default "data:image/webp;base64,' + fs.readFileSync(out).toString('base64') + '";', loader: 'js' };
     });
   },

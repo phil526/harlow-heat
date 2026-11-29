@@ -1,6 +1,10 @@
 import { S, diffK } from './settings';
 import { HEROES, ENEMIES, HeroDef, EnemyDef, Hit, EnemyAttack, HX, EX, HX2, HX3, HX4, HX6, TX, WEAPONS, HAND, KAT_WALK, BRICK_WALK } from './defs';
 // side-on walk frame for a walk counter k measured in eighths of a stride (both heroes' cycles are six frames)
+// stage 3+ bosses: who runs in beside them, what they shout for backup, and their arena hazard
+const BOSS_CREW: Record<string, { flank: string[]; call: string; backup: string[]; haz: 'drum' | 'chand'; hazText: string }> = {
+  halo: { flank: ['strobe', 'vixie'], call: 'SAINTS! HIT THE FLOOR!', backup: ['strobe', 'static'], haz: 'chand', hazText: 'DROP THE LIGHTS!' },
+};
 function walk4(h: { def: { id: string } }, k: number) { const a = h.def.id === 'kat' ? KAT_WALK : h.def.id === 'brick' ? BRICK_WALK : HX4.walk, n = a.length; return a[((Math.floor(k * n / 8) % n) + n) % n]; }
 import { Atlas, drawFrame, drawFrameX, silhouette, tinted, battered } from './sprites';
 import { Ambient } from './ambient';
@@ -124,7 +128,7 @@ export class Item extends Actor {
   constructor(type: string) { super(); this.type = type; }
 }
 
-interface Shot { kind: 'knife' | 'molotov' | 'wheel'; x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; rot: number; by: Hero | Enemy; gone: boolean }
+interface Shot { kind: 'knife' | 'molotov' | 'wheel' | 'wave'; x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; rot: number; by: Hero | Enemy; gone: boolean }
 interface Fx { kind: 'cash' | 'spark' | 'dust' | 'shard' | 'text' | 'ring' | 'whoosh' | 'flame' | 'burst' | 'lines' | 'glow' | 'smear' | 'drop' | 'hat' | 'crack' | 'glint'; x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; life: number; s: number; c?: string; text?: string; rot?: number; f?: number; w?: string; h?: number; hx?: number; hy?: number }
 
 export const ITEM_INFO: Record<string, { heal: number; score: number; label: string }> = {
@@ -194,7 +198,7 @@ export class Game {
     this.stage = stage;
     players.forEach((p, i) => this.heroes.push(new Hero(HEROES[p.hero], i, p.device, p.outfit || 0)));
     this.heroes.forEach((h, i) => { h.lives = Math.max(diffK().lives, players[i].lives || 0); h.score = players[i].score || 0; });
-    this.enterRoom(stage === 2 ? STAGE.start2 : STAGE.start, null);
+    this.enterRoom(STAGE.starts[stage] || STAGE.start, null);
   }
 
   // ---------- rooms ----------
@@ -1564,7 +1568,7 @@ export class Game {
     const hero = this.heroes.find((x) => !x.out && !x.cpu) || this.heroes.find((x) => !x.out) || this.heroes[0];
     b.face = hero && hero.x < tx ? -1 : 1;
     // two of the gang run in first and wait either side of where the boss will land
-    const flank = (mama || b.def.id === 'hook' ? ['rivet', 'rivet'] : b.def.id === 'kane' ? ['spoke', 'spoke'] : ['strobe', 'spoke']).map((type, i) => {
+    const flank = (BOSS_CREW[b.def.id]?.flank || (mama || b.def.id === 'hook' ? ['rivet', 'rivet'] : b.def.id === 'kane' ? ['spoke', 'spoke'] : ['strobe', 'spoke'])).map((type, i) => {
       const side = i ? 1 : -1; const e = this.spawnEnemy(type, 0, ty, side < 0 ? 'left' : 'right', b.wave, Math.floor(Math.random() * 4));
       let x = tx + side * 190, y = ty + (i ? 34 : -34);
       if (!this.walkable(x, y)) y = ty; if (!this.walkable(x, y)) x = tx - side * 190; if (!this.walkable(x, y)) x = tx + side * 110;
@@ -2034,25 +2038,27 @@ export class Game {
   // 3. at a third of their health the boss whistles up two more thugs
   callBackup(e: Enemy) {
     e.backup = true; sfx.play('whistle');
-    this.bubbles = this.bubbles.filter((b) => b.a !== e); this.bubbles.push({ a: e, text: e.def.id === 'mama' ? 'BOYS! GET IN HERE!' : e.def.id === 'hook' ? 'DOGS! UP HERE!' : e.def.id === 'kane' ? 'JACKALS! RIDE OUT!' : 'DOOR CREW! NOW!', t: 0, life: 1.8 });
+    this.bubbles = this.bubbles.filter((b) => b.a !== e); this.bubbles.push({ a: e, text: BOSS_CREW[e.def.id]?.call || (e.def.id === 'mama' ? 'BOYS! GET IN HERE!' : e.def.id === 'hook' ? 'DOGS! UP HERE!' : e.def.id === 'kane' ? 'JACKALS! RIDE OUT!' : 'DOOR CREW! NOW!'), t: 0, life: 1.8 });
     const yy = (dy: number) => this.walkable(this.lockX() + 160, e.y + dy) && this.walkable(this.lockX() + VW - 160, e.y + dy) ? e.y + dy : e.y;
     const live = this.enemies.filter((o) => !o.def.boss && o.hp > 0 && !o.gone).length;
-    this.spawnEnemy(e.def.id === 'kane' ? 'spoke' : 'rivet', 0, yy(-36), 'left', e.wave, 2);
-    if (live < 2) this.spawnEnemy(e.def.id === 'kane' ? 'static' : 'spoke', 0, yy(36), 'right', e.wave, 1);
+    const bk = BOSS_CREW[e.def.id]?.backup;
+    this.spawnEnemy(bk ? bk[0] : e.def.id === 'kane' ? 'spoke' : 'rivet', 0, yy(-36), 'left', e.wave, 2);
+    if (live < 2) this.spawnEnemy(bk ? bk[1] : e.def.id === 'kane' ? 'static' : 'spoke', 0, yy(36), 'right', e.wave, 1);
   }
   // 4. arena hazards: Mama boots a burning oil drum along the roof, Bulkhead stamps and the Roxy's chandelier comes down
   updateBossHaz(e: Enemy, dt: number) {
     const d = e.def, m = d.attacks[0]; e.frame = e.t < 0.16 ? m.frWind : m.frStrike;
     if (e.t >= 0.16 && e.t - dt < 0.16) {
       const tgt = this.pickTarget(e);
-      if (d.id === 'mama' || d.id === 'kane') {
+      const crew = BOSS_CREW[d.id];
+      if (crew ? crew.haz === 'drum' : d.id === 'mama' || d.id === 'kane') {
         this.hazards.push({ kind: 'drum', x: e.x + e.face * 70, y: e.y, z: 0, vx: e.face * 430, vy: tgt ? clamp((tgt.y - e.y) * 0.6, -45, 45) : 0, t: 0, warn: 0, rot: 0, hit: new Set(), landed: false, gone: false });
         sfx.play('wood'); sfx.play('whoosh'); this.dust(e.x + e.face * 70, e.y, 5);
-        this.bubbles = this.bubbles.filter((b) => b.a !== e); this.bubbles.push({ a: e, text: d.id === 'kane' ? 'ROLL OUT!' : 'HOT DELIVERY!', t: 0, life: 1.3 });
+        this.bubbles = this.bubbles.filter((b) => b.a !== e); this.bubbles.push({ a: e, text: crew?.hazText || (d.id === 'kane' ? 'ROLL OUT!' : 'HOT DELIVERY!'), t: 0, life: 1.3 });
       } else {
         this.hazards.push({ kind: 'chand', cargo: d.id === 'hook', x: tgt ? tgt.x : e.x, y: tgt ? tgt.y : e.y, z: 760, vx: 0, vy: 0, t: 0, warn: 1.0, rot: 0, hit: new Set(), landed: false, gone: false });
         sfx.play('slam'); this.quake = Math.max(this.quake, 8); this.dust(e.x, e.y, 6);
-        this.bubbles = this.bubbles.filter((b) => b.a !== e); this.bubbles.push({ a: e, text: d.id === 'hook' ? 'HEADS UP! CARGO!' : 'LOOK UP!', t: 0, life: 1.3 });
+        this.bubbles = this.bubbles.filter((b) => b.a !== e); this.bubbles.push({ a: e, text: crew?.hazText || (d.id === 'hook' ? 'HEADS UP! CARGO!' : 'LOOK UP!'), t: 0, life: 1.3 });
       }
     }
     if (e.t > 0.5) { e.set('idle'); e.cool = Math.max(e.cool, 0.4); }
@@ -2201,6 +2207,8 @@ export class Game {
   // Grease lobs a burning bottle at the nearest hero
   toss(e: Enemy) {
     const tgt = this.pickTarget(e); if (!tgt) return;
+    // DJ Halo's boombox blast: a wall of neon equaliser bars that runs along the floor; jump it
+    if (e.atk?.proj === 'wave') { this.shots.push({ kind: 'wave', x: e.x + e.face * 70, y: e.y, z: 0, vx: e.face * 430, vy: 0, vz: 0, t: 0, rot: 0, by: e, gone: false }); sfx.play('boss'); this.quake = Math.max(this.quake, 3); return; }
     if (e.atk?.proj === 'wheel') { this.shots.push({ kind: 'wheel', x: e.x + e.face * 60, y: e.y, z: 40, vx: e.face * 540, vy: 0, vz: 120, t: 0, rot: 0, by: e, gone: false }); sfx.play('swing'); return; }
     const T = 0.8, z = e.height * 0.8;
     this.shots.push({ kind: 'molotov', x: e.x + e.face * 30, y: e.y, z, vx: (tgt.x - e.x - e.face * 30) / T, vy: (tgt.y - e.y) / T, vz: -z / T + 0.5 * GRAV * T, t: 0, rot: 0, by: e, gone: false });
@@ -2214,6 +2222,13 @@ export class Game {
         if (Math.random() < 0.5) this.fx.push({ kind: 'flame', x: s.x, y: s.y, z: s.z + 10, vx: 0, vy: 0, vz: 40, t: 0, life: 0.25, s: 6 });
         if (s.z <= 0) { s.gone = true; this.fires.push({ x: s.x, y: s.y, t: 0, life: 1.9 }); sfx.play('glass'); this.quake = Math.max(this.quake, 3);
           for (let i = 0; i < 8; i++) this.fx.push({ kind: 'shard', x: s.x, y: s.y, z: 6, vx: rnd(-200, 200), vy: rnd(-30, 30), vz: rnd(100, 300), t: 0, life: 0.6, s: rnd(3, 6), c: '#8adf9a', rot: rnd(0, 6) }); }
+      } else if (s.kind === 'wave') {
+        const en = s.by as Enemy;
+        for (const h of this.heroes) {
+          if (h.out || h.invuln > 0 || h.z > 40 || ['fall', 'bounce', 'down', 'getup', 'dead', 'respawn', 'dropin', 'landing', 'arrive', 'special', 'super', 'team'].includes(h.state)) continue;
+          if (Math.abs(h.y - s.y) < 34 && Math.abs(h.x - s.x) < 40) { this.damage(h, en.atk?.dmg || 12, en, true, 60, 300); h.invuln = Math.max(h.invuln, 0.5); }
+        }
+        if (s.x < this.cam.x - 120 || s.x > this.cam.x + VW + 120 || s.t > 3) s.gone = true;
       } else if (s.kind === 'wheel') {
         // Kane's wheel rolls along the floor, bouncing, flattening anyone in its way; jump it
         s.vz -= GRAV * dt; s.z += s.vz * dt; if (s.z <= 0) { s.z = 0; s.vz = Math.abs(s.vz) > 120 ? -s.vz * 0.45 : 0; this.dust(s.x, s.y, 0.6); }
@@ -2639,7 +2654,7 @@ export class Game {
     for (const sh of this.shots) {
       const x = sh.x - cx, y = sh.y - sh.z - cy;
       g.fillStyle = 'rgba(10,5,25,0.35)'; g.beginPath(); g.ellipse(sh.x - cx, sh.y - cy, 12, 4, 0, 0, Math.PI * 2); g.fill();
-      if (sh.kind === 'wheel') this.drawWheel(g, x, y - 40, sh.rot, 40); else if (sh.kind === 'molotov') this.drawWeapon(g, 'molotov', x, y, sh.rot, 1, 0.5); else this.drawWeapon(g, 'knife', x - Math.sign(sh.vx) * 20, y, 0, Math.sign(sh.vx), 0);
+      if (sh.kind === 'wave') this.drawWave(g, x, y, sh.t, Math.sign(sh.vx)); else if (sh.kind === 'wheel') this.drawWheel(g, x, y - 40, sh.rot, 40); else if (sh.kind === 'molotov') this.drawWeapon(g, 'molotov', x, y, sh.rot, 1, 0.5); else this.drawWeapon(g, 'knife', x - Math.sign(sh.vx) * 20, y, 0, Math.sign(sh.vx), 0);
     }
     for (const f of this.fx) this.drawFx(g, f, cx, cy);
     if (this.intro) this.drawIntroWorld(g, cx, cy);
@@ -2928,6 +2943,15 @@ export class Game {
       g.strokeStyle = '#1a0d2a'; g.lineWidth = 9; g.beginPath(); g.arc(4, 8, 11, Math.PI * 1.05, Math.PI * 2.55); g.stroke();
       g.strokeStyle = '#b8b8c8'; g.lineWidth = 5; g.beginPath(); g.arc(4, 8, 11, Math.PI * 1.05, Math.PI * 2.55); g.stroke();
     } else { g.fillStyle = '#1a0d2a'; g.fillRect(-9, -9, 18, 18); g.fillStyle = '#d8d8e8'; g.fillRect(-7, -7, 14, 14); g.fillStyle = '#7a7a8a'; g.fillRect(-2, -2, 4, 6); }
+    g.restore();
+  }
+  // DJ Halo's sound blast: a moving stack of equaliser bars, pink and cyan, flickering in height
+  drawWave(g: CanvasRenderingContext2D, x: number, y: number, t: number, dir: number) {
+    g.save(); g.globalCompositeOperation = 'lighter';
+    for (let col = 0; col < 4; col++) {
+      const cx = x - dir * col * 16, n = 5 + Math.floor((Math.sin(t * 30 + col * 1.7) + 1) * 3), a = 0.85 - col * 0.18;
+      for (let i = 0; i < n; i++) { g.fillStyle = i > 6 ? `rgba(255,80,200,${a})` : `rgba(80,230,255,${a})`; g.fillRect(cx - 6, y - 10 - i * 12, 12, 8); }
+    }
     g.restore();
   }
   // a motorbike wheel: black tyre, chrome rim, spokes turning

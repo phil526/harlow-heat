@@ -41,12 +41,18 @@ import bgRoof from '../assets/bg/roof.jpg';
 import bgCinema from '../assets/bg/cinema.jpg';
 import bgBasement from '../assets/bg/basement.jpg';
 import bgSkyline from '../assets/bg/skyline.jpg';
-import bgQuay from '../assets/bg/quay.jpg';
-import bgWarehouse from '../assets/bg/warehouse.jpg';
-import bgStacks from '../assets/bg/stacks.jpg';
-import bgCrane from '../assets/bg/crane.jpg';
-import bgShip from '../assets/bg/ship.jpg';
-import bgCold from '../assets/bg/coldstore.jpg';
+import bgQuay from '../assets/ext/bg/quay.jpg';
+import bgWarehouse from '../assets/ext/bg/warehouse.jpg';
+import bgStacks from '../assets/ext/bg/stacks.jpg';
+import bgCrane from '../assets/ext/bg/crane.jpg';
+import bgShip from '../assets/ext/bg/ship.jpg';
+import bgCold from '../assets/ext/bg/coldstore.jpg';
+import bgPalace from '../assets/ext/bg/palace.jpg';
+import bgLobby from '../assets/ext/bg/lobby.jpg';
+import bgRink from '../assets/ext/bg/rink.jpg';
+// stage 3
+import haloPng from '../assets/ext/sprites/halo.png';
+import haloJ from '../assets/ext/sprites/halo.json';
 
 export const ART = {
   atlas: {} as Record<string, Atlas>,
@@ -78,7 +84,7 @@ const skinKeep = (h: number, s: number, l: number) => h > 4 && h < 46 && l > 0.1
 
 export async function loadAll(progress: (f: number) => void) {
   const sheets: [string, string, any][] = [['fgprops', fgPng, fgJ], ['breakables', bigPng, bigJ], ['brick', brickPng, brickJ], ['kat', katPng, katJ], ['rivet', rivetPng, rivetJ], ['strobe', strobePng, strobeJ], ['spoke', spokePng, spokeJ], ['bulkhead', bulkPng, bulkJ], ['props', propsPng, propsJ], ['bike_kat', bikeKatPng, bikeKatJ], ['bike_brick', bikeBrickPng, bikeBrickJ], ['rivals', rivalsPng, rivalsJ], ['traffic', trafficPng, trafficJ], ['road', roadPng, roadJ], ['weapons', weaponsPng, weaponsJ]];
-  const bgs: [string, string][] = [['street', bgStreet], ['diner', bgDiner], ['alley', bgAlley], ['roof', bgRoof], ['cinema', bgCinema], ['basement', bgBasement], ['skyline', bgSkyline], ['quay', bgQuay], ['warehouse', bgWarehouse], ['stacks', bgStacks], ['crane', bgCrane], ['ship', bgShip], ['coldstore', bgCold]];
+  const bgs: [string, string][] = [['street', bgStreet], ['diner', bgDiner], ['alley', bgAlley], ['roof', bgRoof], ['cinema', bgCinema], ['basement', bgBasement], ['skyline', bgSkyline]];
   const total = sheets.length + bgs.length + 2; let done = 0; const tick = () => progress(++done / total);
   await Promise.all([
     ...sheets.map(async ([k, src, j]) => { ART.atlas[k] = { img: await loadImage(src), frames: j.frames }; if (j.names) (ART.atlas[k] as any).names = j.names; tick(); }),
@@ -96,4 +102,35 @@ export async function loadAll(progress: (f: number) => void) {
   await Promise.all(Object.entries(PAGES).map(async ([k, src]) => { ART.pages[k] = await loadImage(src); }));
   (propsJ as any).names.forEach((n: string, i: number) => (ART.propFrame[n] = i));
   ((bigJ as any).names || []).forEach((n: string, i: number) => (ART.bigFrame[n] = i));
+}
+
+// ---- stage packs: the big art for stages 2+ is published next to the page (ext/) and fetched when the stage starts ----
+type Pack = { bgs: [string, string][]; sheets: [string, [string, any][], string[]?][] };
+export const PACKS: Record<number, Pack> = {
+  2: { bgs: [['quay', bgQuay], ['warehouse', bgWarehouse], ['stacks', bgStacks], ['crane', bgCrane], ['ship', bgShip], ['coldstore', bgCold]], sheets: [] },
+  3: { bgs: [['palace', bgPalace], ['lobby', bgLobby], ['rink', bgRink]], sheets: [['halo', [[haloPng, haloJ]], ['halo']]] },
+};
+const packP: Record<number, Promise<void> | undefined> = {}, packDone: Record<number, boolean> = {};
+export const stageLoaded = (n: number) => !PACKS[n] || !!packDone[n];
+// sheets: [atlas key, [[png url, json], ...more sheets merged after it], sheet names for ART.at]
+export function needStage(n: number, progress?: (f: number) => void): Promise<void> {
+  const p = PACKS[n]; if (!p || packDone[n]) return Promise.resolve();
+  if (packP[n]) return packP[n]!;
+  const total = p.bgs.length + p.sheets.reduce((a, s) => a + s[1].length, 0); let done = 0; const tick = () => progress?.(++done / total);
+  const job = (async () => {
+    const bgs = await Promise.all(p.bgs.map(async ([k, src]) => { const im = await loadImage(src); tick(); return [k, im] as const; }));
+    const sheets = await Promise.all(p.sheets.map(async ([k, list, names]) => {
+      const parts = await Promise.all(list.map(async ([src, j]) => { const im = await loadImage(src); tick(); return { img: im, frames: j.frames, names: j.names } as Atlas & { names?: string[] }; }));
+      return [k, parts, names] as const;
+    }));
+    for (const [k, im] of bgs) ART.bg[k] = im;
+    for (const [k, parts, names] of sheets) {
+      let n0 = 0; const m: Record<string, number> = {}; (names || []).forEach((nm, i) => { m[nm] = n0; n0 += parts[i].frames.length; }); ART.at[k] = m;
+      ART.atlas[k] = parts.length > 1 ? mergeAtlas(parts[0], parts.slice(1)) : parts[0];
+      if (parts[0].names) (ART.atlas[k] as any).names = parts[0].names;
+    }
+    packDone[n] = true;
+  })();
+  packP[n] = job; job.catch(() => { packP[n] = undefined; });
+  return job;
 }

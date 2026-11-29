@@ -10,10 +10,11 @@ await p.addInitScript((d) => { try { localStorage.setItem('hh_settings', JSON.st
 await p.goto((process.env.URL || 'http://localhost:8765/harlow-heat.html') + '?test');
 await p.waitForFunction(() => window.__hh && window.__hh.scene !== 'loading', null, { timeout: 20000 });
 for (let r = 0; r < +runs; r++) {
-  const res = await p.evaluate(({ hero, base, partner, stage2 }) => {
+  const res = await p.evaluate(async ({ hero, base, partner, stage2, stageN }) => {
     const g = window.__hh.start(partner ? [{ hero, device: 'bot' }, { hero: hero === 'kat' ? 'brick' : 'kat', device: 'cpu' }] : [{ hero, device: 'bot' }]); window.__hh.scene = 'bot';   // main loop idles; we step the game ourselves
-    const route = { street: base ? 'basement' : 'alley', basement: 'street', alley: 'roof', roof: 'cinema', quay: 'warehouse', warehouse: base ? 'coldstore' : 'stacks', coldstore: 'warehouse', stacks: 'crane', crane: 'ship' };
-    if (stage2) { g.stage = 2; g.visited.clear(); g.enterRoom('quay', null); }
+    const route = { street: base ? 'basement' : 'alley', basement: 'street', alley: 'roof', roof: 'cinema', quay: 'warehouse', warehouse: base ? 'coldstore' : 'stacks', coldstore: 'warehouse', stacks: 'crane', crane: 'ship', palace: 'lobby', lobby: 'rink' };
+    if (stage2) stageN = 2;
+    if (stageN > 1) { await window.__hh.needStage(stageN); g.stage = stageN; g.visited.clear(); g.enterRoom(window.__hh.starts[stageN], null); }
     const seen = new Set(); const log = []; let roomT = 0, roomHp = 0, last = g.room.id, stuck = 0, lx = 0, ly = 0;
     const h = g.heroes[0]; const dt = 1 / 60; let t = 0;
     const lost = () => (h.lives * 1000 + h.hp);
@@ -47,7 +48,7 @@ for (let r = 0; r < +runs; r++) {
     }
     log.push({ room: last, t: Math.round(roomT), dmg: mark - lost() });
     return { result: g.result || 'timeout@' + g.room.id + ' wave ' + g.waveI + ' live ' + g.waveLive + ' at ' + Math.round(h.x) + ',' + Math.round(h.y), time: Math.round(t), score: h.score, lives: h.lives, cont: g.continues, dmgTaken: g.dmgTaken, kos: g.stats.kos, secrets: g.stats.secrets, comboBest: h.comboBest, pscore: g.heroes[1] ? g.heroes[1].score + '/' + g.heroes[1].lives : '-', timeOver, log, waves: waves.join(' ') };
-  }, { hero, base: +base, partner: !!process.env.PARTNER, stage2: process.env.STAGE === '2' });
+  }, { hero, base: +base, partner: !!process.env.PARTNER, stage2: false, stageN: +(process.env.STAGE || 1) });
   console.log(JSON.stringify(res));
 }
 console.log('errors:', errs.slice(0, 5));

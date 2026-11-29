@@ -1,11 +1,12 @@
-import { loadAll, ART } from './assets';
+import { loadAll, ART, needStage, stageLoaded } from './assets';
 import { Game, Hero, VW, VH } from './game';
 import { HEROES, OUTFITS, WEAPONS, ENEMIES, HX2 } from './defs';
 import { skinButtons } from './buttons';
 import { pollInput, initTouch, Device, testInput, blankPad, touch } from './input';
 import * as sfx from './audio';
 import { drawFrame, drawFrameX } from './sprites';
-import { Ride } from './ride';
+import { Ride, RIDE_LEGS } from './ride';
+import { stageOf, LAST_STAGE, STAGE } from './stage';
 import { S, saveSettings, DIFFS, diffK, scores, qualifies, addScore, ACTIONS, resetControls, Action } from './settings';
 import { lastKey, lastBtn, clearLast, keyName, XBOX } from './input';
 if (XBOX) document.documentElement.style.cursor = 'none';   // on the console the pad plays the game; no stray pointer over it
@@ -161,11 +162,22 @@ function drawSelect() {
 }
 // Stage 2 follows the ride: the same fighters, keeping their score and lives
 let stagePlayers: { hero: 'brick' | 'kat'; device: string; outfit?: number; score?: number; lives?: number }[] = []; let carried = 0;
-function startStage2() {
+export const STAGE_NAMES: Record<number, string> = { 1: 'KESSLER AVENUE', 2: 'RIVERTOWN DOCKS', 3: 'THE ROLLER PALACE', 4: 'ROUTE 9 OVERPASS', 5: 'GREY LINE SUBWAY', 6: 'CRANE TOWER', 7: 'THE PENTHOUSE' };
+function startStage2() { startStage(2); }
+function startStage(n: number) {
   const ps = stagePlayers.length ? stagePlayers : [{ hero: 'kat' as const, device: 'kbA' }];
-  carried = ps.reduce((a, p) => a + (p.device === 'cpu' ? 0 : p.score || 0), 0);
-  startGame(ps, 2); run.heroes = ps.filter((p) => p.device !== 'cpu').map((p) => p.hero);
-  if (game) { game.banner = 'STAGE 2: RIVERTOWN DOCKS'; game.bannerT = 3.2; }
+  whenStage(n, () => {
+    carried = ps.reduce((a, p) => a + (p.device === 'cpu' ? 0 : p.score || 0), 0);
+    startGame(ps, n); run.heroes = ps.filter((p) => p.device !== 'cpu').map((p) => p.hero);
+    if (game) { game.banner = 'STAGE ' + n + ': ' + STAGE_NAMES[n]; game.bannerT = 3.2; }
+  });
+}
+// a stage's big art lives next to the page and is fetched on first use: show the loading bar until it is in
+let loadMsg = '';
+function whenStage(n: number, go: () => void) {
+  if (stageLoaded(n)) { go(); return; }
+  scene = 'loading'; loadF = 0; loadMsg = 'LOADING STAGE ' + n + '...';
+  needStage(n, (f) => (loadF = f)).then(() => { loadMsg = ''; go(); }, () => { loadMsg = 'COULD NOT LOAD STAGE ' + n + '. CHECK YOUR CONNECTION.'; setTimeout(() => { loadMsg = ''; scene = 'title'; }, 3500); });
 }
 function startGame(given?: { hero: 'brick' | 'kat'; device: string; outfit?: number; score?: number; lives?: number }[], stage = 1) {
   const players: { hero: 'brick' | 'kat'; device: string; outfit?: number }[] = given || [{ hero: IDS[sel.p1], device: sel.p1dev, outfit: sel.o1 }];
@@ -174,7 +186,7 @@ function startGame(given?: { hero: 'brick' | 'kat'; device: string; outfit?: num
   stagePlayers = players.map((p) => ({ ...p }));
   if (rideOnly && !given) { run = newRun(); startRide(players.map((p) => ({ ...p, score: 0 })), null); return; }
   game = new Game(players, stage); paused = false; scene = 'game'; run = newRun(); hintQ = []; hint = null;
-  const ROOM_MUSIC: Record<string, string> = { street: 'street', diner: 'diner', basement: 'inside', alley: 'night', roof: 'roof', cinema: 'roxy', quay: 'night', warehouse: 'inside', coldstore: 'inside', stacks: 'street', crane: 'roof', ship: 'roxy' };
+  const ROOM_MUSIC: Record<string, string> = { street: 'street', diner: 'diner', basement: 'inside', alley: 'night', roof: 'roof', cinema: 'roxy', quay: 'night', warehouse: 'inside', coldstore: 'inside', stacks: 'street', crane: 'roof', ship: 'roxy', palace: 'night', lobby: 'roxy', rink: 'roxy' };
   game.onEvent = (e, data) => {
     if (e === 'boss') sfx.music('boss');
     if (e === 'bossdown' && !game!.result) sfx.music(ROOM_MUSIC[game!.room.id] || 'street');
@@ -182,7 +194,7 @@ function startGame(given?: { hero: 'brick' | 'kat'; device: string; outfit?: num
     if (e === 'clear') { sfx.music('clear'); sfx.say('a_clear', 3); const h = game!.heroes.find((x) => !x.out) || game!.heroes[0]; setTimeout(() => sfx.say(game ? game.vo(h, 'win') : '', 2), 2200); }
     if (e === 'over') { sfx.music('over'); sfx.say('a_over', 3); }
   };
-  sfx.music(stage === 2 ? 'night' : 'street'); setTimeout(() => { if (game) sfx.say(game.vo(game.heroes[0], 'start'), 2); }, 1200);
+  sfx.music(STAGE_MUSIC[stage] || 'street'); setTimeout(() => { if (game) sfx.say(game.vo(game.heroes[0], 'start'), 2); }, 1200);
   if (devRun) applyDev(devRun);
   (window as any).__hh.game = game;
 }
@@ -193,9 +205,9 @@ function startTest() {
   sfx.music('inside');
 }
 // ---- God mode: a full set-up screen from the title, and a smaller panel from the pause menu
-const GOD_ROOMS: [string, string][] = [['street', 'KESSLER AVENUE'], ['diner', "DOT'S DINER"], ['basement', 'PAWN SHOP BASEMENT'], ['alley', 'BACK ALLEY'], ['roof', 'ROOFTOPS'], ['cinema', 'THE ROXY'], ['test', 'TEST STAGE'], ['ride', 'THE RIDE'], ['quay', '2: THE QUAY'], ['warehouse', '2: WAREHOUSE 9'], ['coldstore', '2: COLD STORE'], ['stacks', '2: CONTAINER STACKS'], ['crane', '2: THE CRANE'], ['ship', '2: THE RUSTY MARY']];
-const STAGE2_ROOMS = ['quay', 'warehouse', 'coldstore', 'stacks', 'crane', 'ship'];
-const GOD_FOES = ['dummy', 'rivet', 'strobe', 'spoke', 'vixie', 'static', 'grease', 'mama', 'bulkhead', 'hook', 'kane'];
+const GOD_ROOMS: [string, string][] = [['street', 'KESSLER AVENUE'], ['diner', "DOT'S DINER"], ['basement', 'PAWN SHOP BASEMENT'], ['alley', 'BACK ALLEY'], ['roof', 'ROOFTOPS'], ['cinema', 'THE ROXY'], ['test', 'TEST STAGE'], ['ride', 'THE RIDE'], ['quay', '2: THE QUAY'], ['warehouse', '2: WAREHOUSE 9'], ['coldstore', '2: COLD STORE'], ['stacks', '2: CONTAINER STACKS'], ['crane', '2: THE CRANE'], ['ship', '2: THE RUSTY MARY'], ['palace', '3: ROLLER PALACE'], ['lobby', '3: THE LOBBY'], ['rink', '3: THE RINK']];
+const STAGE_MUSIC: Record<number, string> = { 1: 'street', 2: 'night', 3: 'roxy', 4: 'street', 5: 'night', 6: 'roof', 7: 'roxy' };
+const GOD_FOES = ['dummy', 'rivet', 'strobe', 'spoke', 'vixie', 'static', 'grease', 'mama', 'bulkhead', 'hook', 'kane', 'halo'];
 const WAVE_FOES = GOD_FOES.filter((k) => k !== 'dummy' && !ENEMIES[k].boss);
 const SPEEDS = [1, 0.5, 0.25, 2];
 type Dev = { room: number; hero: number; cpu: boolean; waves: number; spawn: number; count: number; inv: boolean; oneHit: boolean; heat: boolean; freeze: boolean; speed: number; boxes: boolean; info: boolean };
@@ -244,7 +256,9 @@ function startGod() {
   if (D.cpu) players.push({ hero: hero === 'kat' ? 'brick' : 'kat', device: 'cpu' });
   const id = GOD_ROOMS[D.room][0]; run = newRun();
   if (id === 'ride') { stagePlayers = players.map((p) => ({ ...p })); startRide(players.map((p) => ({ ...p, score: 0 })), null); applyDev(D); return; }
-  startGame(players, STAGE2_ROOMS.includes(id) ? 2 : 1);
+  const sN = id === 'test' ? 1 : stageOf(id);
+  if (!stageLoaded(sN)) { whenStage(sN, startGod); return; }
+  startGame(players, sN);
   const gm = game!; if (gm.room.id !== id) { gm.result = ''; gm.vs = null; gm.nextRoom = null; gm.enterRoom(id, null); }
   if (id === 'test') gm.godSpawn('dummy');
   gm.banner = 'GOD MODE'; gm.bannerT = 2;
@@ -279,7 +293,8 @@ function godGo() {
   const heroes = game ? game.heroes.map((h) => ({ hero: h.def.id as 'brick' | 'kat', device: h.cpu ? 'cpu' : h.device, score: h.score }))
     : ride!.heroes.map((h) => ({ hero: (h.atlas === 'bike_kat' ? 'kat' : 'brick') as 'brick' | 'kat', device: h.cpu ? 'cpu' : h.device, score: h.cash }));
   if (id === 'ride') { if (scene === 'ride') return; startRide(heroes, null); applyDev(D); return; }
-  const stage = STAGE2_ROOMS.includes(id) ? 2 : 1;
+  const stage = id === 'test' ? 1 : stageOf(id);
+  if (!stageLoaded(stage)) { const sc = scene; whenStage(stage, () => { scene = sc; godGo(); }); return; }
   if (!game) { sfx.engine(0); startGame(heroes, stage); }
   const gm = game!; gm.result = ''; gm.vs = null; gm.nextRoom = null; gm.stage = stage; gm.enterRoom(id, null); if (id === 'test') gm.godSpawn('dummy');
 }
@@ -396,7 +411,13 @@ function updateGame(devs: Device[], dt: number) {
     const hu = gm.heroes.filter((h) => !h.cpu);
     run = { ...run, stage: hu.reduce((a, h) => a + h.score, 0), kos: gm.stats.kos, items: gm.stats.items, secrets: gm.stats.secrets, combo: Math.max(0, ...gm.heroes.map((h) => h.comboBest)), cont: gm.continues, time: gm.playT, dmg: gm.dmgTaken, heroes: hu.map((h) => h.def.id) };
     S.hintsSeen = true; saveSettings();
-    if (gm.stage === 2) { run.stage -= carried; run.ride = 0; game = null; startLevelEnd(2); return; }
+    if (gm.stage > 1) {
+      run.stage -= carried; stagePlayers = stagePlayers.map((p, i) => ({ ...p, score: gm.heroes[i] ? gm.heroes[i].score : p.score, lives: gm.heroes[i] ? gm.heroes[i].lives : 0 }));
+      // the next stage's art starts coming in while the ride plays
+      if (gm.stage < LAST_STAGE()) void needStage(gm.stage + 1).catch(() => {});
+      if (RIDE_LEGS[gm.stage] && gm.stage < LAST_STAGE()) { const leg = gm.stage; game = null; run.ride = 0; startRide(riders, null, leg); return; }
+      run.ride = 0; game = null; startLevelEnd(gm.stage); return;
+    }
     stagePlayers = stagePlayers.map((p, i) => ({ ...p, lives: gm.heroes[i] ? gm.heroes[i].lives : 0 }));
     if (ART.pages.comic2) { game = null; playComic(ART.pages.comic2, PANELS2, () => startRide(riders, null)); sfx.music('title'); }
     else startRide(riders, null);
@@ -406,8 +427,10 @@ function updateGame(devs: Device[], dt: number) {
     if (tap || devs.some((d) => d.pad.attackP || d.pad.startP)) { scene = 'title'; game = null; }
   }
 }
-function startRide(players: { hero: 'brick' | 'kat'; device: string; score?: number }[], snap: HTMLCanvasElement | null) {
-  ride = new Ride(players); game = null; paused = false; scene = 'ride';
+// rides between stages: 1 = Southside to Rivertown; the later legs reuse the same road with their own names
+let rideLeg = 1;
+function startRide(players: { hero: 'brick' | 'kat'; device: string; score?: number }[], snap: HTMLCanvasElement | null, leg = 1) {
+  rideLeg = leg; Ride.leg = leg; ride = new Ride(players); game = null; paused = false; scene = 'ride';
   if (snap) { trans = { img: snap, t: 0 }; ride.fade = 0; } else trans = null;
   ride.onDone = () => { sfx.play('menuOk'); sfx.music('clear'); };
   sfx.play('rev'); sfx.music('ride'); setTimeout(() => sfx.say('a_ride', 2), 600);
@@ -436,6 +459,7 @@ function updateRide(devs: Device[], dt: number) {
     if (!run.heroes.length) run.heroes = hu.map((h) => (h.atlas === 'bike_kat' ? 'kat' : 'brick'));
     for (const p of stagePlayers) { const h = r.heroes.find((x) => (x.atlas === 'bike_kat' ? 'kat' : 'brick') === p.hero); if (h) p.score = h.cash; }
     ride = null; sfx.engine(0); tap = null;
+    if (rideLeg > 1) { const leg = rideLeg; run.ride -= carried; startLevelEnd(leg); return; }
     if (ART.pages.comic3) { playComic(ART.pages.comic3, PANELS3, startLevelEnd); sfx.music('night'); } else startLevelEnd();
   }
 }
@@ -723,7 +747,7 @@ function updateLevelEnd(devs: Device[], dt: number) {
     if (lv.pos >= 3) { lv.entry = false; lv.placed = addScore({ name: lv.name.map((i) => ABC[i]).join('').trim() || '???', score: lv.total, rank: lv.rank, hero: run.heroes[0] || 'kat' }); lv.t = Math.max(lv.t, rankT + 1.3); }
     return;
   }
-  if (lv.placed >= 0 && go && lv.t > rankT + 2) { sfx.play('menuOk'); if (lv.stage === 1) startStage2(); else scene = 'title'; }
+  if (lv.placed >= 0 && go && lv.t > rankT + 2) { sfx.play('menuOk'); if (lv.stage < LAST_STAGE()) startStage(lv.stage + 1); else scene = 'title'; }
   tap = null;
 }
 function drawLevelEnd() {
@@ -843,6 +867,9 @@ const MAP1: Record<string, [number, number, string]> = { diner: [1, 0, "DINER"],
 const LINKS1 = [['street', 'alley'], ['street', 'diner'], ['street', 'basement'], ['alley', 'roof'], ['roof', 'cinema']];
 const MAP2: Record<string, [number, number, string]> = { quay: [0, 1, 'QUAY'], warehouse: [1, 1, 'WHSE 9'], coldstore: [1, 2, 'COLD'], stacks: [2, 1, 'STACKS'], crane: [2, 0, 'CRANE'], ship: [3, 0, 'SHIP'] };
 const LINKS2 = [['quay', 'warehouse'], ['warehouse', 'coldstore'], ['warehouse', 'stacks'], ['stacks', 'crane'], ['crane', 'ship']];
+const MAP3: Record<string, [number, number, string]> = { palace: [0, 0, 'OUTSIDE'], lobby: [1, 0, 'LOBBY'], rink: [2, 0, 'RINK'] };
+const LINKS3 = [['palace', 'lobby'], ['lobby', 'rink']];
+const MAPS: Record<number, [Record<string, [number, number, string]>, string[][]]> = { 1: [MAP1, LINKS1], 2: [MAP2, LINKS2], 3: [MAP3, LINKS3] };
 function drawObjective(gm: Game) {
   const o = gm.objective();
   if (o && gm.bannerT <= 0) {
@@ -854,7 +881,7 @@ function drawObjective(gm: Game) {
   }
   // little stage map under the timer: where you are, what's cleared, where to go next
   if (gm.intro) return;
-  const MAP = gm.stage === 2 ? MAP2 : MAP1, LINKS = gm.stage === 2 ? LINKS2 : LINKS1; if (!MAP[gm.room.id]) return;
+  const M = MAPS[gm.stage] || MAPS[1], MAP = M[0], LINKS = M[1]; if (!MAP[gm.room.id]) return;
   const bw = 50, bh = 13, gx = 56, gy = 17, x0 = VW / 2 - (3 * gx + bw) / 2, y0 = 82;
   const pos = (k: string) => [x0 + MAP[k][0] * gx, y0 + MAP[k][1] * gy];
   g.save(); g.globalAlpha = 0.9;
@@ -954,6 +981,7 @@ function frame(now: number) {
   if (scene === 'loading') {
     g.fillStyle = '#120820'; g.fillRect(0, 0, VW, VH);
     text('HARLOW HEAT', VW / 2, VH / 2 - 20, 28, '#ff7a20'); bar(VW / 2 - 200, VH / 2 + 10, 400, 10, loadF, '#ffe14a', '#2a1840');
+    if (loadMsg) text(loadMsg, VW / 2, VH / 2 + 50, 12, '#c9bde8');
   } else if (scene === 'title') { updateTitle(devs); if (scene === 'title') drawTitle(); }
   else if (scene === 'godsetup') { updateGodSetup(devs); if (scene === 'godsetup') drawGodSetup(); }
   else if (scene === 'help') { updateHelp(devs); drawHelp(); }
@@ -973,7 +1001,7 @@ function frame(now: number) {
   tap = null;
   requestAnimationFrame(frame);
 }
-(window as any).__hh = { ART, sfx, testInput, stage2: () => startStage2(), get scene() { return scene; }, set scene(s: any) { scene = s; }, game: null as Game | null, ride: null as Ride | null, startRide: (p: any[]) => startRide(p, null), start: (p: any[]) => { startGame(p); return game; }, comic: (k: number, t: number) => { playComic(k === 1 ? ART.comic! : k === 2 ? ART.pages.comic2 : ART.pages.comic3, [PANELS, PANELS2, PANELS3][k - 1], () => {}); comicT = t; } };
-loadAll((f) => (loadF = f)).then(() => { scene = TEST ? 'title' : 'title'; });
+(window as any).__hh = { ART, sfx, testInput, stage2: () => startStage2(), stage: (n: number) => startStage(n), needStage, starts: STAGE.starts, get scene() { return scene; }, set scene(s: any) { scene = s; }, game: null as Game | null, ride: null as Ride | null, startRide: (p: any[]) => startRide(p, null), start: (p: any[]) => { startGame(p); return game; }, comic: (k: number, t: number) => { playComic(k === 1 ? ART.comic! : k === 2 ? ART.pages.comic2 : ART.pages.comic3, [PANELS, PANELS2, PANELS3][k - 1], () => {}); comicT = t; } };
+loadAll((f) => (loadF = f)).then(() => { scene = TEST ? 'title' : 'title'; void needStage(2).catch(() => {}); });
 requestAnimationFrame(frame);
 void touch;
