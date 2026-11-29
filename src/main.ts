@@ -7,7 +7,8 @@ import * as sfx from './audio';
 import { drawFrame, drawFrameX } from './sprites';
 import { Ride } from './ride';
 import { S, saveSettings, DIFFS, diffK, scores, qualifies, addScore, ACTIONS, resetControls, Action } from './settings';
-import { lastKey, lastBtn, clearLast, keyName } from './input';
+import { lastKey, lastBtn, clearLast, keyName, XBOX } from './input';
+if (XBOX) document.documentElement.style.cursor = 'none';   // on the console the pad plays the game; no stray pointer over it
 
 const canvas = document.getElementById('game') as HTMLCanvasElement;
 const g = canvas.getContext('2d')!;
@@ -937,6 +938,8 @@ function frame(now: number) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now; t += dt; lastDt = dt;
   g.setTransform(K, 0, 0, K, 0, 0); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
   const devs = scene === 'loading' ? [] : pollInput();
+  // a controller press counts as the first touch for sound where the browser allows it (Edge on Xbox, played with the pad alone)
+  if (devs.some((d) => d.id.startsWith('gp') && (d.pad.attackP || d.pad.jumpP || d.pad.startP || d.pad.specialP))) sfx.unlock();
   document.getElementById('touch')!.classList.toggle('inplay', (scene === 'game' || scene === 'ride') && !paused);
   const jb = document.querySelector('[data-btn=jump]'); if (jb) { const lbl = scene === 'ride' ? 'GAS' : 'JUMP'; if (jb.textContent !== lbl) jb.textContent = lbl; const db = document.querySelector('[data-btn=dash]'); if (db) { const dl = scene === 'ride' ? 'NITRO' : 'DASH'; if (db.textContent !== dl) db.textContent = dl; } const sb = document.querySelector('[data-btn=special]'); if (sb) { const sl = scene === 'ride' ? 'BRAKE' : 'SPECIAL'; if (sb.textContent !== sl) sb.textContent = sl; } }
   if (scene === 'loading') {

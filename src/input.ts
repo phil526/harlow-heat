@@ -12,11 +12,30 @@ export const blankPad = (): Pad => ({ x: 0, y: 0, attack: false, jump: false, sp
 
 import { S, KB_DEFAULT, PAD_DEFAULT, Action } from './settings';
 const keys = new Set<string>();
+// Edge on Xbox: ask for the controller as a real gamepad instead of a mouse cursor (other browsers ignore this)
+export const XBOX = /Xbox/i.test(navigator.userAgent);
+try { (navigator as any).gamepadInputEmulation = 'gamepad'; } catch { /* not supported */ }
+// if Edge still sends the pad as key presses (GamepadA, GamepadDPadUp...), turn them back into a controller
+const XKEY: Record<string, number> = { GamepadA: 0, GamepadB: 1, GamepadX: 2, GamepadY: 3, GamepadLeftShoulder: 4, GamepadRightShoulder: 5, GamepadLeftTrigger: 6, GamepadRightTrigger: 7, GamepadView: 8, GamepadMenu: 9, GamepadLeftThumbstickButton: 10, GamepadRightThumbstickButton: 11, GamepadDPadUp: 12, GamepadDPadDown: 13, GamepadDPadLeft: 14, GamepadDPadRight: 15, GamepadLeftThumbstickUp: 12, GamepadLeftThumbstickDown: 13, GamepadLeftThumbstickLeft: 14, GamepadLeftThumbstickRight: 15 };
+const xkeys = new Set<string>(); let xkeySeen = false;
 addEventListener('keydown', (e) => {
   if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
+  if (e.key in XKEY) { e.preventDefault(); xkeys.add(e.key); xkeySeen = true; return; }   // also stops B from going back a page
+  if (e.key === 'BrowserBack' || e.code === 'BrowserBack') e.preventDefault();
   keys.add(e.code);
 });
-addEventListener('keyup', (e) => keys.delete(e.code));
+addEventListener('keyup', (e) => { if (e.key in XKEY) { xkeys.delete(e.key); return; } keys.delete(e.code); });
+addEventListener('blur', () => xkeys.clear());
+const xkeyPad = (): Gamepad => {
+  const on = new Set([...xkeys].map((k) => XKEY[k]));
+  return { index: 7, connected: true, axes: [0, 0, 0, 0], buttons: Array.from({ length: 16 }, (_, i) => ({ pressed: on.has(i), value: on.has(i) ? 1 : 0, touched: false })) } as unknown as Gamepad;
+};
+// on the console the B button (the browser's back) shouldn't throw you out of the game: keep a spare history entry and
+// step back onto it. Only on Xbox, so a PC's back button still leaves the page.
+if (XBOX) try {
+  history.pushState({ hh: 1 }, '', location.href);
+  addEventListener('popstate', () => { try { history.pushState({ hh: 1 }, '', location.href); } catch { /* sandboxed */ } });
+} catch { /* sandboxed frame */ }
 addEventListener('blur', () => keys.clear());
 
 type Raw = { x: number; y: number; attack: boolean; jump: boolean; special: boolean; start: boolean; dash?: boolean; taunt?: boolean; guard?: boolean };
@@ -110,6 +129,7 @@ export function pollInput(): Device[] {
   if (touch.active) list.push(['touch', 'Touch', { x: touch.x, y: touch.y, attack: touch.attack, jump: touch.jump, special: touch.special, dash: touch.dash, taunt: touch.taunt, start: touch.start }]);
   const gps = navigator.getGamepads ? navigator.getGamepads() : [];
   for (const gp of gps) if (gp && gp.connected) list.push(['gp' + gp.index, 'Controller ' + (gp.index + 1), padRaw(gp)]);
+  if (xkeySeen) list.push(['gp7', 'Controller', padRaw(xkeyPad())]);
   for (const id in testInput) list.push([id, id, { ...emptyRaw(), ...testInput[id] }]);
   const out: Device[] = [];
   for (const [id, name, raw] of list) {
