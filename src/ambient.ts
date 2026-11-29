@@ -5,6 +5,7 @@ import * as sfx from './audio';
 import { ART } from './assets';
 import { drawFrameX } from './sprites';
 import { STREET_DX } from './stage';
+import { StreetFx } from './streetfx';
 
 type Glow = { x: number; y: number; r: number; c: string; f?: 'neon' | 'fire' | 'lamp' | 'tv' | 'juke'; w?: number; h?: number };
 interface Cfg { rain?: boolean; glows: Glow[]; steam?: [number, number, number][]; birds?: [number, number][]; projector?: boolean; motes?: boolean; windows?: number[][]; trash?: number; cat?: boolean; cars?: boolean; train?: boolean; phone?: boolean; dot?: boolean; film?: boolean; crowd?: boolean }
@@ -113,6 +114,7 @@ export class Ambient {
   peeps: Peep[] = []; kos = 0; trash: number[][] = []; cat: { x: number; dir: number; run: boolean; t: number; next: number } = { x: 0, dir: 1, run: false, t: 0, next: 4 };
   cars: number[][] = []; carT = 3; trainT = 14; trainX = -1; dead: Record<number, number> = {}; joltT = 0; sparks: number[][] = [];
   dot = { pose: 'stand', t: 0, next: 2, thrown: false }; food: Food[] = []; crowd: Peep[] = [];
+  street = new StreetFx();
 
   update(dt: number, game: Game) {
     const id = game.room.id; const cfg = CFG[id];
@@ -128,6 +130,7 @@ export class Ambient {
       this.dot = { pose: 'stand', t: 0, next: 2, thrown: false };
     }
     this.t += dt;
+    if (id === 'street') this.street.update(dt, game);
     if (!cfg) return;
     // steam / smoke puffs
     this.steamT -= dt;
@@ -160,6 +163,7 @@ export class Ambient {
 
   drawBack(g: CanvasRenderingContext2D, game: Game, cx: number, cy: number) {
     const cfg = CFG[game.room.id]; if (!cfg) return;
+    if (game.room.id === 'street') this.street.draw(g, game, cx, cy);
     g.save(); g.globalCompositeOperation = 'lighter';
     cfg.glows.forEach((gl, i) => {
       const x = gl.x - cx, y = gl.y - cy; if (x < -gl.r - 300 || x > 960 + gl.r + 300 || y < -gl.r || y > 540 + gl.r) return;
@@ -206,6 +210,7 @@ export class Ambient {
   }
   // a thug slammed into a wall: the nearest neon sign sparks, splutters and dies for a few seconds
   jolt(x: number, game: Game) {
+    if (game.room.id === 'street') this.street.jolt(x, game);
     const cfg = CFG[game.room.id]; if (!cfg || this.joltT > this.t) return;
     let best = -1, bd = 520;
     cfg.glows.forEach((gl, i) => { if ((gl.f === 'neon' && gl.w || gl.f === 'lamp') && Math.abs(gl.x - x) < bd && !(this.dead[i] > this.t)) { bd = Math.abs(gl.x - x); best = i; } });

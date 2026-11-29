@@ -240,7 +240,7 @@ const WATER: Bed = { kind: 'noise', type: 'lowpass', f: 520, q: 0.8, lvl: 0.08, 
 const ROOM = (lvl: number): Bed => ({ kind: 'noise', type: 'lowpass', f: 220, q: 0.6, lvl });
 // v54: no constant beds any more (Philip heard them as a white hiss under the music), only the odd distant noise
 const AMB: Record<string, Amb> = {
-  street: { beds: [], ev: [['car', 6, 13], ['farsiren', 24, 42], ['farthunder', 30, 60]] },
+  street: { beds: [], ev: [['car', 6, 13], ['farsiren', 24, 42]] },   // its thunder follows the flash in streetfx.ts
   diner: { beds: [], ev: [['clink', 4, 9], ['ding', 18, 32]] },
   basement: { beds: [], ev: [['drip', 2, 5], ['knock', 10, 18]] },
   alley: { beds: [], ev: [['drip', 2.5, 6], ['farsiren', 22, 40], ['clank', 14, 24]] },
@@ -288,6 +288,8 @@ export function ambTick() {
   const def = AMB[ambName]; if (!def) return; const t = ac.currentTime;
   def.ev.forEach(([n, a, b], i) => { if (t >= ambNext[i]) { ambNext[i] = t + a + Math.random() * (b - a); ambEvent(n, t, ambBus!); } });
 }
+/** the low rumble after a far-off flash of lightning */
+export function farThunder() { if (ac && ac.state === 'running') ambEvent('farthunder', ac.currentTime, ambBus || sfxBus); }
 function ambEvent(n: string, t: number, bus: GainNode) {
   const r = (a: number, b: number) => a + Math.random() * (b - a);
   switch (n) {
