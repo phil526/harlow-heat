@@ -50,7 +50,7 @@ export class Actor {
   flash = 0; flashN = -1; fadeOut = 0; squash = 0; lean = 0; px = 0; py = 0; walkD = 0; bounced = false; hitLow = false; seedA = Math.random(); trail: number[][] = []; trailT = 0; dustT = 0;
   // turn pinch, head snap, finisher spin, footstep counter, idle time
   turnT = 0; snap = 0; spinFall = 0; stepN = 0; idleT = 0;
-  set(s: string) { this.state = s; this.t = 0; }
+  set(s: string) { this.state = s; this.t = 0; this.mirror = false; }
   get hx() { return this.atlas.frames.length >= HX.count; }
   get hw() { return this.atlas.frames.length >= 23; }
   get ex() { return this.atlas.frames.length >= EX.count; }
@@ -705,7 +705,7 @@ export class Game {
       // Brick: two jabs to the face while holding on; Kat: two knees
       const hitF = d.id === 'brick' ? d.combo[0].f : d.fr.grabAtk;
       h.frame = h.t < 0.06 ? d.fr.grab : (h.grabHits > 0 && h.t - h.contactT < 0.22 ? hitF : holdF);
-      e.x = h.x + h.face * 58; e.y = h.y + 1; e.face = -h.face;
+      e.x = h.x + h.face * 58; e.y = h.y - 1; e.face = -h.face;   // just behind the hero, so the knees and jabs show in front
       if (p.attackP) {
         const dir = p.x ? Math.sign(p.x) : 0;
         // grab and throw straight away (ATTACK + a direction): hurled into the rest of the gang
@@ -938,7 +938,7 @@ export class Game {
     }
     if (st === 'gkick') {
       // Kat lets go, spins on the spot and drives a back kick through them: they fly off and take out anyone behind
-      if (h.t < 0.13) { h.frame = HX.wind.kick; h.mirror = false; if (!e || e.state !== 'held') { drop(); h.set('idle'); } else { e.x = h.x + h.face * 58; e.y = h.y + 1; } return; }
+      if (h.t < 0.13) { h.frame = HX.wind.kick; h.mirror = false; if (!e || e.state !== 'held') { drop(); h.set('idle'); } else { e.x = h.x + h.face * 58; e.y = h.y - 1; } return; }
       h.frame = h.h2 ? HX2.back : d.fr.jumpAtk; h.mirror = !!h.h2;
       if (!h.landed) { h.landed = true; if (e) { this.damage(e, 9, h, false, 0, 0); if (e.hp > 0 || e.state === 'held') { e.state = 'held'; fling(h.face * 640, 300, 40, 6); } else drop(); }
         this.smear(h, 'kick', 110); sfx.play('hitHeavy'); this.quake = Math.max(this.quake, 6); this.hitstop = Math.max(this.hitstop, 0.12); this.callout(h, 'SPINNING KICK!'); if (Math.random() < 0.6) this.speak(h, 'k_throw'); this.onEvent('throw'); }
