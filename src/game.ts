@@ -171,7 +171,7 @@ export class Game {
   // the boss's entrance (music cut, lights down, thugs line up, the arrival, a name card, the hero squares up)
   intro: { boss: Enemy; t: number; flank: { e: Enemy; x: number; y: number }[]; landed: boolean; landT: number; slamT: number; lineT: number; hero: Hero; line: string; said: number; heli?: { x: number; y: number; x0: number; beat: number; vol: number } } | null = null;
   // after a boss goes down: a spotlight on the winners
-  spot: { t: number } | null = null; flashT = 0; koT = 0; koAt = { x: 0, y: 0 };
+  spot: { t: number } | null = null; flashT = 0; koT = 0; kdN = 0; koAt = { x: 0, y: 0 };
   zoom = 1; zoomAt = { x: 0, y: 0 }; amb = new Ambient(); fgl = new Foreground();
   shots: Shot[] = []; fires: { x: number; y: number; t: number; life: number }[] = []; bubbles: { a: Actor; text: string; t: number; life: number }[] = [];
   freezeT = 0; superBy: Hero | null = null;
@@ -1195,7 +1195,7 @@ export class Game {
       if (e.state === 'hold' || e.state === 'bgrab') this.releaseHold(e, false);
       e.hurtCount++; e.hurtWindow = 1.1; if (e.dizzyCool <= 0) e.stun += dmg;
       // jabs snap the head back, body blows fold them over, a finisher spins them round as they go down
-      if (from instanceof Hero) { if (!low && !kd && dmg <= 8) e.snap = 0.18; else if (!kd && dmg >= 10) e.hitLow = true; if (kd && !e.def.boss) e.spinFall = 0.42; }
+      if (from instanceof Hero) { if (!low && !kd && dmg <= 8) e.snap = 0.18; else if (!kd && dmg >= 10) e.hitLow = true; if (kd && !e.def.boss && ++this.kdN % 10 === 0) e.spinFall = 0.42; }   // the spinning fall is a rare treat (Philip: about 1 in 10); normally they go over on their backs
       if (e.def.rage && !e.rage && e.hp > 0 && e.hp <= e.maxHp * 0.5) this.enrage(e);
       if (e.def.boss && !e.backup && e.hp > 0 && e.hp <= e.maxHp * 0.34) this.callBackup(e);
       if (e.def.boss && !e.last && e.hp > 0 && e.hp <= e.maxHp * 0.15) this.lastStand(e);
