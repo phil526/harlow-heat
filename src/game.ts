@@ -117,7 +117,7 @@ export class Item extends Actor {
 }
 
 interface Shot { kind: 'knife' | 'molotov' | 'wheel'; x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; rot: number; by: Hero | Enemy; gone: boolean }
-interface Fx { kind: 'cash' | 'spark' | 'dust' | 'shard' | 'text' | 'ring' | 'whoosh' | 'flame' | 'burst' | 'lines' | 'glow' | 'smear' | 'drop' | 'hat' | 'crack' | 'glint'; x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; life: number; s: number; c?: string; text?: string; rot?: number; f?: number; w?: string; h?: number }
+interface Fx { kind: 'cash' | 'spark' | 'dust' | 'shard' | 'text' | 'ring' | 'whoosh' | 'flame' | 'burst' | 'lines' | 'glow' | 'smear' | 'drop' | 'hat' | 'crack' | 'glint'; x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; life: number; s: number; c?: string; text?: string; rot?: number; f?: number; w?: string; h?: number; hx?: number; hy?: number }
 
 export const ITEM_INFO: Record<string, { heal: number; score: number; label: string }> = {
   chicken: { heal: 70, score: 0, label: 'ROAST CHICKEN' }, burger: { heal: 35, score: 0, label: 'BURGER' }, soda: { heal: 15, score: 0, label: 'SODA' },
@@ -2399,7 +2399,9 @@ export class Game {
   // 3. a swoosh that follows the shape of the move
   smear(h: Hero, w: string, reach: number) {
     const c = w.startsWith('w_') ? (w === 'w_bat' ? '#e8c890' : w === 'w_knife' ? '#ffffff' : '#d8e4f0') : w === 'fin' ? h.def.colour : '#ffffff';
-    this.fx.push({ kind: 'smear', x: h.x, y: h.y + 1, z: h.z, vx: 0, vy: 0, vz: 0, t: 0, life: w === 'jab' ? 0.1 : 0.15, s: reach, c, f: h.face, w: h.def.id + ':' + w, h: h.height });
+    // the jab's streak sits right on the fist, measured from the punch frame itself
+    const fist = w === 'jab' ? enemyHand(h.atlas, h.frame, h.height) : undefined;
+    this.fx.push({ kind: 'smear', x: h.x, y: h.y + 1, z: h.z, vx: 0, vy: 0, vz: 0, t: 0, life: w === 'jab' ? 0.1 : 0.15, s: reach, c, f: h.face, w: h.def.id + ':' + w, h: h.height, hx: fist?.[0], hy: fist?.[1] });
   }
   // 7. heavy landings crack the floor, ring out dust and rattle the props
   slamFx(x: number, y: number, s: number) {
@@ -3143,9 +3145,9 @@ export class Game {
     };
     const sweep = Math.min(1, k * 3);   // the arc draws itself in, then fades
     if (w === 'jab') {
-      const y = -H * 0.66, x0 = 30, x1 = R * 1.05; g.fillStyle = f.c!;
-      g.beginPath(); g.moveTo(x0, y - 2); g.lineTo(x1, y - 9); g.lineTo(x1 + 12, y); g.lineTo(x1, y + 9); g.lineTo(x0, y + 2); g.closePath(); g.fill();
-      g.strokeStyle = 'rgba(255,255,255,0.6)'; g.lineWidth = 2; g.beginPath(); g.moveTo(x0 + 20, y - 14); g.lineTo(x1 - 10, y - 18); g.moveTo(x0 + 20, y + 14); g.lineTo(x1 - 10, y + 18); g.stroke();
+      // a short, tight streak trailing the fist and ending at the knuckles (not out past them)
+      const y = f.hy ?? -H * 0.66, tip = (f.hx ?? R * 0.8) + 3, tail = tip - 46; g.fillStyle = f.c!;
+      g.beginPath(); g.moveTo(tail, y - 1); g.lineTo(tip - 9, y - 6); g.quadraticCurveTo(tip, y - 5, tip, y); g.quadraticCurveTo(tip, y + 5, tip - 9, y + 6); g.lineTo(tail, y + 1); g.closePath(); g.fill();
     } else if (w === 'kick') {
       crescent(10, -H * 0.36, R * 0.95, H * 0.2, -2.2, -2.2 + 2.6 * sweep, 22, f.c!);
     } else if (w === 'fin') {
