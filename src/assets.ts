@@ -65,7 +65,8 @@ export const ART = {
   },
 };
 // colour variants for thugs: [hue shift, saturation, brightness]
-const VARIANT: number[][] = [[0, 1, 1], [140, 1, 0.95], [220, 1.1, 1], [300, 0.9, 0.85]];
+// 4 = elite: near-black outfit (skin kept); the gold edge is drawn in game.ts
+const VARIANT: number[][] = [[0, 1, 1], [140, 1, 0.95], [220, 1.1, 1], [300, 0.9, 0.85], [20, 0.35, 0.5]];
 const skinKeep = (h: number, s: number, l: number) => h > 4 && h < 46 && l > 0.15 && l < 0.92 && s > 0.2;
 
 export async function loadAll(progress: (f: number) => void) {
