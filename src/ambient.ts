@@ -80,6 +80,10 @@ const CFG: Record<string, Cfg> = {
   // and what the new stretch adds: the liquor store's bottle sign, the billboard's spotlights, the barber's sign and the bus shelter
   c.glows.push({ x: 337, y: 525, r: 120, c: '255,50,60', f: 'neon', w: 50, h: 90 }, { x: 587, y: 236, r: 120, c: '255,200,120', f: 'lamp' }, { x: 694, y: 236, r: 120, c: '255,200,120', f: 'lamp' },
     { x: 794, y: 236, r: 120, c: '255,200,120', f: 'lamp' }, { x: 1487, y: 375, r: 200, c: '255,80,200', f: 'neon', w: 225, h: 60 }, { x: 1762, y: 462, r: 150, c: '255,210,120', f: 'lamp' });
+  // v59 block past the el: pool hall 8-ball neon and its two lamps, the alley lamp, the pawnbroker's diamond
+  c.glows.push({ x: 4862, y: 375, r: 220, c: '255,60,170', f: 'neon', w: 260, h: 80 }, { x: 4760, y: 327, r: 120, c: '255,200,120', f: 'lamp' }, { x: 4994, y: 327, r: 120, c: '255,200,120', f: 'lamp' },
+    { x: 5337, y: 412, r: 130, c: '255,200,120', f: 'lamp' }, { x: 5544, y: 387, r: 150, c: '255,200,60', f: 'neon', w: 150, h: 60 });
+  c.windows!.push([4694, 494, 5031, 612]);
   c.steam!.push([1000, 735, 0.8]); c.windows!.push([1392, 494, 1528, 580]); c.birds!.push([880, 690], [940, 694]);
 }
 

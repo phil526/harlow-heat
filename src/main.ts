@@ -831,7 +831,7 @@ function drawOptions() {
 
 // ---------------- objective line + stage map ----------------
 const MAP1: Record<string, [number, number, string]> = { diner: [1, 0, "DINER"], street: [0, 1, 'STREET'], alley: [1, 1, 'ALLEY'], roof: [2, 1, 'ROOF'], cinema: [3, 1, 'ROXY'], basement: [0, 2, 'BASEMENT'] };
-const LINKS1 = [['street', 'alley'], ['street', 'diner'], ['diner', 'alley'], ['street', 'basement'], ['alley', 'roof'], ['roof', 'cinema']];
+const LINKS1 = [['street', 'alley'], ['street', 'diner'], ['street', 'basement'], ['alley', 'roof'], ['roof', 'cinema']];
 const MAP2: Record<string, [number, number, string]> = { quay: [0, 1, 'QUAY'], warehouse: [1, 1, 'WHSE 9'], coldstore: [1, 2, 'COLD'], stacks: [2, 1, 'STACKS'], crane: [2, 0, 'CRANE'], ship: [3, 0, 'SHIP'] };
 const LINKS2 = [['quay', 'warehouse'], ['warehouse', 'coldstore'], ['warehouse', 'stacks'], ['stacks', 'crane'], ['crane', 'ship']];
 function drawObjective(gm: Game) {

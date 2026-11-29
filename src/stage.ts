@@ -25,7 +25,7 @@ export function defineRooms(dims: Record<string, [number, number]>) {
 }
 
 
-// ---------------- KESSLER AVENUE (street, 3708x724 art at 1.25; the old 2172 px art starts at 1536) ----------------
+// ---------------- KESSLER AVENUE (street, 4509x724 art at 1.25; the old 2172 px art starts at 1536, v59 block past the el from 3560) ----------------
 room({
   id: 'street', name: 'KESSLER AVENUE', bg: 'street', scale: 1.25, w: 2715, h: 905,
   floors: [R(0, 668, 2222, 898)], start: [150, 770],
@@ -39,10 +39,7 @@ room({
     { trigger: R(1700, 0, 3000, 2000), cam: [1755, 365], say: 'ROAD BLOCKED!', spawns: [{ type: 'spoke', x: 0, y: 740, enter: 'left', v: 1 }, { type: 'strobe', x: 0, y: 850, enter: 'left', delay: 1 }, { type: 'rivet', x: 0, y: 800, enter: 'left', delay: 2.5, v: 3 }, { type: 'static', x: 0, y: 880, enter: 'left', delay: 8 }] },
   ],
   exits: [
-    // the gap in the fence beside the roadblock at the end of the avenue: the main way on, after the last fight (v58: never back on yourself)
-    { r: R(2120, 668, 2222, 898), to: 'alley', spawn: [180, 1440], mode: 'walk', arrow: 'right', mark: [2170, 560], label: 'THROUGH THE FENCE', face: 1 },
     { r: R(470, 664, 585, 705), to: 'basement', spawn: [180, 640], mode: 'up', arrow: 'up', mark: [527, 585], label: 'PAWN SHOP', always: true, sound: 'door' },
-    { r: R(760, 664, 885, 700), to: 'alley', spawn: [180, 1440], mode: 'up', arrow: 'up', mark: [822, 620], label: 'ALLEY', face: 1, afterWave: 0 },
     { r: R(1085, 664, 1210, 705), to: 'diner', spawn: [150, 560], mode: 'up', arrow: 'up', mark: [1147, 585], label: "DOT'S DINER", face: 1, afterWave: 0 },
   ],
 });
@@ -62,6 +59,15 @@ shiftRoom(STAGE.rooms.street, STREET_DX);
     { trigger: R(1380, 0, 5000, 2000), cam: [1140, 365], spawns: [{ type: 'strobe', x: 0, y: 740, enter: 'right' }, { type: 'rivet', x: 0, y: 860, enter: 'right', delay: 1, v: 2 }, { type: 'vixie', x: 0, y: 800, enter: 'left', delay: 2.8 }] },
   );
   st.exits.forEach((e) => { if (e.afterWave !== undefined) e.afterWave += st.waves.length - add; });
+}
+{ // v59 (Philip: the alley came too early): past the roadblock the avenue runs on under the el to a new block,
+  // the corner pool hall, then the alley between it and the pawnbroker's grille. The alley is the way on, after the last fight.
+  const st = STAGE.rooms.street;
+  st.w = 5636; st.floors[0].x1 = 5620;
+  st.breaks!.push({ x0: 4694, x1: 5031, y0: 494, y1: 612, kind: 'glass' }, { x0: 5469, x1: 5620, y0: 456, y1: 660, kind: 'metal' });
+  st.props.push({ type: 'bin', x: 5200, y: 690, drop: 'burger' }, { type: 'crate', x: 4620, y: 860, drop: 'cash' });
+  st.waves.push({ trigger: R(4560, 0, 9000, 2000), cam: [4676, 365], say: 'POOL HALL CREW!', spawns: [{ type: 'grease', x: 5094, y: 672, enter: 'door', v: 1 }, { type: 'rivet', x: 0, y: 780, enter: 'right', delay: 0.8, v: 3 }, { type: 'spoke', x: 0, y: 860, enter: 'left', delay: 2, v: 2 }, { type: 'strobe', x: 5294, y: 672, enter: 'door', delay: 3.4, v: 1 }, { type: 'vixie', x: 0, y: 740, enter: 'right', delay: 5 }] });
+  st.exits.push({ r: R(5235, 664, 5355, 705), to: 'alley', spawn: [180, 1440], mode: 'up', arrow: 'up', mark: [5294, 560], label: 'ALLEY', face: 1, afterWave: st.waves.length - 1 });
 }
 function shiftRoom(r: Room, dx: number) {
   const rx = (q: Rect) => { q.x0 += dx; q.x1 += dx; if (q.sx) q.sx = [q.sx[0] + dx, q.sx[1] + dx]; };
@@ -84,7 +90,6 @@ room({
   ],
   exits: [
     { r: R(0, 448, 120, 520), to: 'street', spawn: [1147 + STREET_DX, 715], mode: 'up', arrow: 'up', mark: [75, 330], label: 'STREET', always: true, face: 1 },
-    { r: R(1180, 448, 1320, 510), to: 'alley', spawn: [1194, 1400], spawnDX: -70, mode: 'up', arrow: 'up', mark: [1256, 330], label: 'KITCHEN', face: -1 },
   ],
 });
 
@@ -130,8 +135,7 @@ room({
     { trigger: R(0, 522, 1293, 565), cam: [240, 178], spawns: [{ type: 'vixie', x: 569, y: 545, enter: 'drop', v: 2 }, { type: 'spoke', x: 909, y: 545, enter: 'drop', delay: 1, v: 3 }, { type: 'rivet', x: 469, y: 548, enter: 'drop', delay: 2.8, v: 1 }] },
   ],
   exits: [
-    { r: R(0, 1388, 30, 1530), to: 'street', spawn: [822 + STREET_DX, 715], mode: 'walk', arrow: 'left', mark: [60, 1330], label: 'STREET', always: true, face: 1 },
-    { r: R(1129, 1355, 1259, 1386), to: 'diner', spawn: [1250, 520], mode: 'up', arrow: 'up', mark: [1194, 1160], label: 'KITCHEN', always: true, face: -1, sound: 'door' },
+    { r: R(0, 1388, 30, 1530), to: 'street', spawn: [5294, 715], mode: 'walk', arrow: 'left', mark: [60, 1330], label: 'STREET', always: true, face: 1 },
     { r: R(1074, 160, 1149, 205), to: 'roof', spawn: [300, 700], mode: 'up', arrow: 'up', mark: [1112, 120], label: 'ROOF', sound: 'climb' },
   ],
 });

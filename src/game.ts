@@ -261,8 +261,8 @@ export class Game {
     let g = idx(tx, ty); const s = idx(a.x, a.y);
     if (g < 0) {
       // target is off the floor (a hover spot above the stalls, past a landing edge): aim for the nearest floor point instead
-      let bd = Infinity;
-      for (const r of F) { if (r.ladder) continue; const cx = clamp(tx, r.x0 + 4, r.x1 - 4), co = skOff(r, cx), cy = clamp(ty, r.y0 + co + 2, r.y1 + co - 2), dd = Math.hypot(cx - tx, (cy - ty) * 2); if (dd < bd) { bd = dd; tx = cx; ty = cy; } }
+      let bd = Infinity; const ox = tx, oy = ty;   // measure every floor from the original target (not from the best so far)
+      for (const r of F) { if (r.ladder) continue; const cx = clamp(ox, r.x0 + 4, r.x1 - 4), co = skOff(r, cx), cy = clamp(oy, r.y0 + co + 2, r.y1 + co - 2), dd = Math.hypot(cx - ox, (cy - oy) * 2); if (dd < bd) { bd = dd; tx = cx; ty = cy; } }
       g = idx(tx, ty);
     }
     if (s < 0 || g < 0 || s === g || inR(F[s], tx, ty)) return { x: tx, y: ty };
@@ -2271,8 +2271,8 @@ export class Game {
     }
   }
   // ---------- where to go next ----------
-  static ROUTE: Record<string, string> = { street: 'alley', diner: 'alley', basement: 'street', alley: 'roof', roof: 'cinema', quay: 'warehouse', warehouse: 'stacks', coldstore: 'warehouse', stacks: 'crane', crane: 'ship' };
-  static HOWTO: Record<string, string> = { quay: 'INTO WAREHOUSE 9: PRESS UP AT THE DOOR', warehouse: 'UP THE STAIRS TO THE YARD DOOR', coldstore: 'BACK OUT TO THE WAREHOUSE', stacks: 'CLIMB THE STACKS TO THE CRANE', crane: 'JUMP DOWN ONTO THE SHIP!', street: 'THROUGH THE GAP IN THE FENCE, PAST THE ROADBLOCK', diner: 'OUT THROUGH THE KITCHEN DOOR: PRESS UP', basement: 'BACK UP THE LADDER TO THE STREET', alley: 'CLIMB TO THE TOP: PRESS UP AT THE ROOF LADDER', roof: 'SMASH IN THROUGH THE SKYLIGHT: PRESS UP ON IT' };
+  static ROUTE: Record<string, string> = { street: 'alley', diner: 'street', basement: 'street', alley: 'roof', roof: 'cinema', quay: 'warehouse', warehouse: 'stacks', coldstore: 'warehouse', stacks: 'crane', crane: 'ship' };
+  static HOWTO: Record<string, string> = { quay: 'INTO WAREHOUSE 9: PRESS UP AT THE DOOR', warehouse: 'UP THE STAIRS TO THE YARD DOOR', coldstore: 'BACK OUT TO THE WAREHOUSE', stacks: 'CLIMB THE STACKS TO THE CRANE', crane: 'JUMP DOWN ONTO THE SHIP!', street: 'ON PAST THE ROADBLOCK TO THE ALLEY BY THE POOL HALL: PRESS UP', diner: 'BACK OUT TO THE STREET: PRESS UP AT THE DOOR', basement: 'BACK UP THE LADDER TO THE STREET', alley: 'CLIMB TO THE TOP: PRESS UP AT THE ROOF LADDER', roof: 'SMASH IN THROUGH THE SKYLIGHT: PRESS UP ON IT' };
   mainExit() { const to = Game.ROUTE[this.room.id]; return this.room.exits.find((e) => e.to === to) || null; }
   objective(): { text: string; target: { x: number; y: number } | null; exit: Exit | null; dir: string } | null {
     if (this.result || this.vs || this.intro || this.room.id === 'test') return null;
