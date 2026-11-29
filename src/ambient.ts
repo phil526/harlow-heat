@@ -46,8 +46,8 @@ const CFG: Record<string, Cfg> = {
   },
   alley: {
     rain: true,
-    glows: [{ x: 908, y: 1030, r: 150, c: '255,190,90', f: 'lamp' }, { x: 53, y: 798, r: 140, c: '255,190,90', f: 'lamp' }],
-    steam: [[922, 760, 1], [150, 1300, 0.5]], trash: 2,
+    glows: [{ x: 1177, y: 1030, r: 150, c: '255,190,90', f: 'lamp' }, { x: 322, y: 798, r: 140, c: '255,190,90', f: 'lamp' }, { x: 160, y: 590, r: 150, c: '255,190,90', f: 'lamp' }],
+    steam: [[1191, 760, 1], [419, 1300, 0.5]], trash: 2,
   },
   roof: {
     rain: true,
@@ -65,6 +65,13 @@ const CFG: Record<string, Cfg> = {
     ],
     projector: true, motes: true, film: true, crowd: true,
   },
+  // Stage 2: the docks' lamps (a thug slammed into the wall near one makes it splutter out)
+  quay: { glows: [{ x: 653, y: 246, r: 150, c: '255,200,120', f: 'lamp' }, { x: 1418, y: 99, r: 170, c: '255,200,120', f: 'lamp' }, { x: 1615, y: 456, r: 130, c: '255,200,120', f: 'lamp' }, { x: 2182, y: 444, r: 130, c: '255,200,120', f: 'lamp' }] },
+  warehouse: { glows: [{ x: 375, y: 108, r: 220, c: '255,190,90', f: 'lamp' }, { x: 1410, y: 108, r: 220, c: '255,190,90', f: 'lamp' }, { x: 868, y: 138, r: 120, c: '255,200,120', f: 'lamp' }], steam: [[1010, 250, 0.6]] },
+  stacks: { glows: [{ x: 145, y: 102, r: 180, c: '255,240,200', f: 'lamp' }, { x: 304, y: 239, r: 150, c: '255,240,200', f: 'lamp' }] },
+  crane: { glows: [{ x: 205, y: 282, r: 150, c: '255,190,90', f: 'lamp' }, { x: 1700, y: 250, r: 160, c: '255,190,90', f: 'lamp' }] },
+  ship: { glows: [{ x: 503, y: 217, r: 140, c: '255,200,120', f: 'lamp' }, { x: 1252, y: 355, r: 130, c: '255,200,120', f: 'lamp' }, { x: 1637, y: 355, r: 130, c: '255,200,120', f: 'lamp' }] },
+  coldstore: { glows: [{ x: 75, y: 168, r: 130, c: '255,180,90', f: 'lamp' }, { x: 1020, y: 207, r: 130, c: '255,180,90', f: 'lamp' }, { x: 651, y: 30, r: 160, c: '140,220,255', f: 'lamp', w: 230 }, { x: 1312, y: 30, r: 160, c: '140,220,255', f: 'lamp', w: 230 }] },
 };
 
 interface Puff { x: number; y: number; vx: number; vy: number; t: number; life: number; s: number }
@@ -193,10 +200,10 @@ export class Ambient {
   jolt(x: number, game: Game) {
     const cfg = CFG[game.room.id]; if (!cfg || this.joltT > this.t) return;
     let best = -1, bd = 520;
-    cfg.glows.forEach((gl, i) => { if (gl.f === 'neon' && gl.w && Math.abs(gl.x - x) < bd && !(this.dead[i] > this.t)) { bd = Math.abs(gl.x - x); best = i; } });
+    cfg.glows.forEach((gl, i) => { if ((gl.f === 'neon' && gl.w || gl.f === 'lamp') && Math.abs(gl.x - x) < bd && !(this.dead[i] > this.t)) { bd = Math.abs(gl.x - x); best = i; } });
     if (best < 0) return;
     const gl = cfg.glows[best]; this.dead[best] = this.t + 7; this.joltT = this.t + 1.5;
-    for (let k = 0; k < 22; k++) this.sparks.push([gl.x + (Math.random() - 0.5) * gl.w!, gl.y + (Math.random() - 0.3) * (gl.h || 20), (Math.random() - 0.5) * 260, -Math.random() * 160, 0]);
+    for (let k = 0; k < 22; k++) this.sparks.push([gl.x + (Math.random() - 0.5) * (gl.w || 50), gl.y + (Math.random() - 0.3) * (gl.h || 20), (Math.random() - 0.5) * 260, -Math.random() * 160, 0]);
     sfx.play('block'); sfx.play('glass');
   }
   updateLife(dt: number, game: Game, cfg: Cfg) {

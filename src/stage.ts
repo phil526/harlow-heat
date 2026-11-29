@@ -8,7 +8,7 @@ export interface Exit { r: Rect; to: string; spawn: [number, number]; spawnDX?: 
 // for whichever level you are on. ladder = you are on stairs or a ladder; stair = draw glowing steps from foot to top.
 export interface Guide { y0: number; y1: number; ladder?: boolean; x: number; y: number; text: string; stair?: [number, number, number, number] }
 export interface PropDef { type: 'crate' | 'bin' | 'drum' | 'wall'; x: number; y: number; drop?: string }
-export interface Room { id: string; name: string; bg: string; fg?: string; scale: number; w: number; h: number; floors: Rect[]; waves: Wave[]; exits: Exit[]; props: PropDef[]; start: [number, number]; noTimer?: boolean; guide?: Guide[]; breaks?: { x0: number; x1: number; y0: number; y1: number; kind: 'glass' | 'wood' }[] }
+export interface Room { id: string; name: string; bg: string; fg?: string; scale: number; w: number; h: number; floors: Rect[]; waves: Wave[]; exits: Exit[]; props: PropDef[]; start: [number, number]; noTimer?: boolean; guide?: Guide[]; breaks?: { x0: number; x1: number; y0: number; y1: number; kind: 'glass' | 'wood' | 'metal' | 'brick' }[] }
 
 const R = (x0: number, y0: number, x1: number, y1: number, ladder = false): Rect => ({ x0, y0, x1, y1, ladder });
 // stairs from (xb, yb) at the bottom to (xt, yt) at the top
@@ -30,7 +30,7 @@ room({
   floors: [R(0, 668, 2222, 898)], start: [150, 770],
   // knock a thug into these at speed and they smash (phone box, pawn shop and diner windows, laundromat)
   breaks: [{ x0: 195, x1: 310, y0: 440, y1: 650, kind: 'glass' }, { x0: 330, x1: 470, y0: 470, y1: 610, kind: 'glass' }, { x0: 590, x1: 700, y0: 470, y1: 610, kind: 'glass' },
-    { x0: 935, x1: 1080, y0: 480, y1: 645, kind: 'glass' }, { x0: 1210, x1: 1355, y0: 480, y1: 645, kind: 'glass' }, { x0: 1810, x1: 2050, y0: 455, y1: 640, kind: 'glass' }],
+    { x0: 935, x1: 1080, y0: 480, y1: 645, kind: 'glass' }, { x0: 1210, x1: 1355, y0: 480, y1: 645, kind: 'glass' }, { x0: 1810, x1: 2050, y0: 455, y1: 640, kind: 'glass' }, { x0: 0, x1: 180, y0: 470, y1: 650, kind: 'brick' }, { x0: 1441, x1: 1690, y0: 498, y1: 649, kind: 'wood' }],
   props: [{ type: 'crate', x: 380, y: 720, drop: 'burger' }, { type: 'bin', x: 1010, y: 690, drop: 'soda' }, { type: 'crate', x: 1600, y: 860, drop: 'pipe' }, { type: 'drum', x: 2120, y: 700, drop: 'chicken' }],
   waves: [
     { trigger: R(330, 0, 3000, 2000), cam: [120, 365], spawns: [{ type: 'rivet', x: 0, y: 740, enter: 'right' }, { type: 'rivet', x: 0, y: 820, enter: 'left', delay: 0.8, v: 1 }, { type: 'strobe', x: 0, y: 860, enter: 'right', delay: 2.5 }] },
@@ -39,7 +39,7 @@ room({
   ],
   exits: [
     { r: R(470, 664, 585, 705), to: 'basement', spawn: [180, 640], mode: 'up', arrow: 'up', mark: [527, 585], label: 'PAWN SHOP', always: true, sound: 'door' },
-    { r: R(760, 664, 885, 700), to: 'alley', spawn: [110, 1440], mode: 'up', arrow: 'up', mark: [822, 620], label: 'ALLEY', face: 1, afterWave: 0 },
+    { r: R(760, 664, 885, 700), to: 'alley', spawn: [180, 1440], mode: 'up', arrow: 'up', mark: [822, 620], label: 'ALLEY', face: 1, afterWave: 0 },
     { r: R(1085, 664, 1210, 705), to: 'diner', spawn: [150, 560], mode: 'up', arrow: 'up', mark: [1147, 585], label: "DOT'S DINER", face: 1, afterWave: 0 },
   ],
 });
@@ -56,13 +56,14 @@ room({
   ],
   exits: [
     { r: R(0, 448, 120, 520), to: 'street', spawn: [1147, 715], mode: 'up', arrow: 'up', mark: [75, 330], label: 'STREET', always: true, face: 1 },
-    { r: R(1180, 448, 1320, 510), to: 'alley', spawn: [925, 1400], spawnDX: -70, mode: 'up', arrow: 'up', mark: [1256, 330], label: 'KITCHEN', face: -1 },
+    { r: R(1180, 448, 1320, 510), to: 'alley', spawn: [1194, 1400], spawnDX: -70, mode: 'up', arrow: 'up', mark: [1256, 330], label: 'KITCHEN', face: -1 },
   ],
 });
 
 // ---------------- PAWN SHOP BASEMENT (1672x941 art at 0.75): optional side room, down the stairs ----------------
 room({
   id: 'basement', name: 'PAWN SHOP BASEMENT', bg: 'basement', scale: 0.75, w: 1254, h: 706,
+  breaks: [{ x0: 400, x1: 520, y0: 170, y1: 370, kind: 'glass' }],
   floors: [R(30, 482, 1240, 700), R(95, 186, 215, 490, true)], start: [150, 200],
   props: [{ type: 'crate', x: 1080, y: 520, drop: 'gold' }, { type: 'crate', x: 1160, y: 600, drop: 'cash' }, { type: 'drum', x: 520, y: 500, drop: 'chicken' }, { type: 'bin', x: 760, y: 660, drop: 'pipe' }, { type: 'wall', x: 360, y: 488, drop: '1up' }],
   waves: [
@@ -73,42 +74,44 @@ room({
   ],
 });
 
-// ---------------- BACK ALLEY (1024x1536 art at 1.0): tall room, two fire-escape landings, ladder to the roof ----------------
+// ---------------- BACK ALLEY (1293x1536 art at 1.0): tall room, two fire-escape landings, ladder to the roof. Widened on the left (29 Nov) so the stairs' foot sits away from the edge ----------------
 room({
-  id: 'alley', name: 'BACK ALLEY', bg: 'alley', scale: 1, w: 1024, h: 1536,
+  id: 'alley', name: 'BACK ALLEY', bg: 'alley', scale: 1, w: 1293, h: 1536,
+  breaks: [{ x0: 682, x1: 915, y0: 1210, y1: 1345, kind: 'metal' }, { x0: 945, x1: 1060, y0: 1220, y1: 1345, kind: 'metal' }, { x0: 470, x1: 670, y0: 1170, y1: 1340, kind: 'brick' }, { x0: 30, x1: 250, y0: 1080, y1: 1340, kind: 'brick' }],
   floors: [
-    R(0, 1360, 1024, 1530),            // wet alley floor
-    ST(40, 1366, 335, 904),            // lower stairs
-    R(110, 888, 955, 920),             // second-floor landing
-    ST(565, 906, 890, 546),            // upper stairs
-    R(110, 530, 955, 560),             // third-floor landing
-    R(818, 172, 868, 552, true),       // ladder to the roof
+    R(0, 1360, 1293, 1530),            // wet alley floor
+    ST(330, 1366, 604, 904),           // lower stairs (foot on the pavement)
+    R(379, 888, 1224, 920),            // second-floor landing
+    ST(834, 906, 1159, 546),           // upper stairs
+    R(379, 530, 1224, 560),            // third-floor landing
+    R(1087, 172, 1137, 552, true),     // ladder to the roof
   ],
   guide: [
-    { y0: 150, y1: 530, ladder: true, x: 843, y: 180, text: 'KEEP CLIMBING TO THE ROOF' },
-    { y0: 560, y1: 900, ladder: true, x: 890, y: 548, text: 'KEEP GOING UP THE STAIRS', stair: [565, 906, 890, 546] },
-    { y0: 900, y1: 1370, ladder: true, x: 335, y: 904, text: 'KEEP GOING UP THE STAIRS', stair: [40, 1366, 335, 904] },
-    { y0: 515, y1: 575, x: 843, y: 550, text: 'LADDER TO THE ROOF: STAND ON IT, PRESS UP' },
-    { y0: 870, y1: 930, x: 580, y: 904, text: 'NEXT STAIRS ON THE RIGHT: WALK ONTO THEM', stair: [565, 906, 890, 546] },
-    { y0: 1340, y1: 1540, x: 52, y: 1368, text: 'FIRE ESCAPE, TOP LEFT: WALK UP THE STAIRS', stair: [40, 1366, 335, 904] },
+    { y0: 150, y1: 530, ladder: true, x: 1112, y: 180, text: 'KEEP CLIMBING TO THE ROOF' },
+    { y0: 560, y1: 900, ladder: true, x: 1159, y: 548, text: 'KEEP GOING UP THE STAIRS', stair: [834, 906, 1159, 546] },
+    { y0: 900, y1: 1370, ladder: true, x: 604, y: 904, text: 'KEEP GOING UP THE STAIRS', stair: [330, 1366, 604, 904] },
+    { y0: 515, y1: 575, x: 1112, y: 550, text: 'LADDER TO THE ROOF: STAND ON IT, PRESS UP' },
+    { y0: 870, y1: 930, x: 849, y: 904, text: 'NEXT STAIRS ON THE RIGHT: WALK ONTO THEM', stair: [834, 906, 1159, 546] },
+    { y0: 1340, y1: 1540, x: 342, y: 1368, text: 'FIRE ESCAPE ON THE LEFT: WALK UP THE STAIRS', stair: [330, 1366, 604, 904] },
   ],
-  start: [110, 1440],
-  props: [{ type: 'bin', x: 340, y: 1395, drop: 'soda' }, { type: 'crate', x: 700, y: 1420, drop: 'pipe' }, { type: 'crate', x: 250, y: 904, drop: 'chicken' }, { type: 'drum', x: 420, y: 545, drop: 'cash' }],
+  start: [180, 1440],
+  props: [{ type: 'bin', x: 609, y: 1395, drop: 'soda' }, { type: 'crate', x: 969, y: 1420, drop: 'pipe' }, { type: 'crate', x: 519, y: 904, drop: 'chicken' }, { type: 'drum', x: 689, y: 545, drop: 'cash' }],
   waves: [
-    { trigger: R(220, 1340, 1100, 1600), cam: [32, 996], spawns: [{ type: 'rivet', x: 620, y: 1430, enter: 'drop' }, { type: 'strobe', x: 0, y: 1470, enter: 'right', delay: 1.2, v: 1 }, { type: 'rivet', x: 0, y: 1400, enter: 'left', delay: 2.6, v: 2 }] },
-    { trigger: R(0, 880, 1024, 925), cam: [32, 538], say: 'WATCH YOUR STEP!', spawns: [{ type: 'spoke', x: 720, y: 904, enter: 'drop', v: 1 }, { type: 'rivet', x: 470, y: 900, enter: 'drop', delay: 1.4, v: 3 }, { type: 'rivet', x: 850, y: 908, enter: 'drop', delay: 3 }] },
-    { trigger: R(0, 522, 1024, 565), cam: [32, 178], spawns: [{ type: 'vixie', x: 300, y: 545, enter: 'drop', v: 2 }, { type: 'spoke', x: 640, y: 545, enter: 'drop', delay: 1, v: 3 }, { type: 'rivet', x: 200, y: 548, enter: 'drop', delay: 2.8, v: 1 }] },
+    { trigger: R(489, 1340, 1400, 1600), cam: [166, 996], spawns: [{ type: 'rivet', x: 889, y: 1430, enter: 'drop' }, { type: 'strobe', x: 0, y: 1470, enter: 'right', delay: 1.2, v: 1 }, { type: 'rivet', x: 0, y: 1400, enter: 'left', delay: 2.6, v: 2 }] },
+    { trigger: R(0, 880, 1293, 925), cam: [240, 538], say: 'WATCH YOUR STEP!', spawns: [{ type: 'spoke', x: 989, y: 904, enter: 'drop', v: 1 }, { type: 'rivet', x: 739, y: 900, enter: 'drop', delay: 1.4, v: 3 }, { type: 'rivet', x: 1119, y: 908, enter: 'drop', delay: 3 }] },
+    { trigger: R(0, 522, 1293, 565), cam: [240, 178], spawns: [{ type: 'vixie', x: 569, y: 545, enter: 'drop', v: 2 }, { type: 'spoke', x: 909, y: 545, enter: 'drop', delay: 1, v: 3 }, { type: 'rivet', x: 469, y: 548, enter: 'drop', delay: 2.8, v: 1 }] },
   ],
   exits: [
     { r: R(0, 1388, 30, 1530), to: 'street', spawn: [822, 715], mode: 'walk', arrow: 'left', mark: [60, 1330], label: 'STREET', always: true, face: 1 },
-    { r: R(860, 1355, 990, 1386), to: 'diner', spawn: [1250, 520], mode: 'up', arrow: 'up', mark: [925, 1160], label: 'KITCHEN', always: true, face: -1, sound: 'door' },
-    { r: R(805, 160, 880, 205), to: 'roof', spawn: [300, 700], mode: 'up', arrow: 'up', mark: [843, 120], label: 'ROOF', sound: 'climb' },
+    { r: R(1129, 1355, 1259, 1386), to: 'diner', spawn: [1250, 520], mode: 'up', arrow: 'up', mark: [1194, 1160], label: 'KITCHEN', always: true, face: -1, sound: 'door' },
+    { r: R(1074, 160, 1149, 205), to: 'roof', spawn: [300, 700], mode: 'up', arrow: 'up', mark: [1112, 120], label: 'ROOF', sound: 'climb' },
   ],
 });
 
 // ---------------- ROOFTOPS (2172x724 art at 1.25): run across to the cinema skylight ----------------
 room({
   id: 'roof', name: 'ROOFTOPS', bg: 'roof', scale: 1.25, w: 2715, h: 905,
+  breaks: [{ x0: 407, x1: 649, y0: 437, y1: 588, kind: 'metal' }, { x0: 679, x1: 1010, y0: 332, y1: 588, kind: 'wood' }, { x0: 1720, x1: 1990, y0: 437, y1: 588, kind: 'metal' }],
   floors: [R(0, 592, 450, 752), R(450, 592, 2010, 900), R(2010, 662, 2715, 900)], start: [300, 700],
   props: [{ type: 'drum', x: 70, y: 640, drop: '1up' }, { type: 'bin', x: 560, y: 790, drop: 'burger' }, { type: 'drum', x: 1180, y: 640, drop: 'chicken' }, { type: 'crate', x: 1500, y: 860, drop: 'cash' }],
   waves: [
@@ -155,6 +158,7 @@ room({
 // ---------------- THE QUAY (1774x887 art at 1.25) ----------------
 room({
   id: 'quay', name: 'RIVERTOWN DOCKS', bg: 'quay', scale: 1.25, w: 2218, h: 1109,
+  breaks: [{ x0: 680, x1: 970, y0: 520, y1: 742, kind: 'metal' }, { x0: 990, x1: 1230, y0: 510, y1: 742, kind: 'metal' }, { x0: 1230, x1: 1470, y0: 510, y1: 742, kind: 'metal' }, { x0: 1525, x1: 1665, y0: 480, y1: 742, kind: 'brick' }, { x0: 2075, x1: 2210, y0: 480, y1: 742, kind: 'brick' }],
   floors: [R(0, 764, 2218, 1000)], start: [160, 900],
   props: [{ type: 'drum', x: 520, y: 790, drop: 'soda' }, { type: 'crate', x: 1150, y: 975, drop: 'pipe' }, { type: 'crate', x: 1500, y: 800, drop: 'chicken' }, { type: 'drum', x: 2120, y: 960, drop: 'cash' }],
   waves: [
@@ -170,7 +174,7 @@ room({
 room({
   id: 'warehouse', name: 'WAREHOUSE 9', bg: 'warehouse', scale: 1, w: 1774, h: 887,
   floors: [R(20, 634, 1760, 882), ST(100, 642, 262, 362), R(240, 342, 1740, 372)], start: [120, 760],
-  breaks: [{ x0: 440, x1: 620, y0: 400, y1: 620, kind: 'wood' }, { x0: 1220, x1: 1390, y0: 500, y1: 625, kind: 'wood' }],
+  breaks: [{ x0: 440, x1: 620, y0: 400, y1: 620, kind: 'wood' }, { x0: 1220, x1: 1390, y0: 500, y1: 625, kind: 'wood' }, { x0: 760, x1: 930, y0: 420, y1: 600, kind: 'metal' }],
   guide: [
     { y0: 600, y1: 900, x: 100, y: 642, text: 'STAIRS ON THE LEFT: WALK UP THEM', stair: [100, 642, 262, 362] },
     { y0: 360, y1: 650, ladder: true, x: 262, y: 362, text: 'KEEP GOING UP THE STAIRS', stair: [100, 642, 262, 362] },
@@ -191,6 +195,7 @@ room({
 // ---------------- CONTAINER STACKS (1024x1536 art at 1.0): tall room, climb three ladders to the crane ----------------
 room({
   id: 'stacks', name: 'THE CONTAINER STACKS', bg: 'stacks', scale: 1, w: 1024, h: 1536,
+  breaks: [{ x0: 320, x1: 540, y0: 960, y1: 1240, kind: 'metal' }, { x0: 560, x1: 770, y0: 960, y1: 1240, kind: 'metal' }, { x0: 900, x1: 1020, y0: 1070, y1: 1240, kind: 'wood' }, { x0: 260, x1: 480, y0: 640, y1: 890, kind: 'metal' }, { x0: 500, x1: 700, y0: 640, y1: 890, kind: 'metal' }, { x0: 320, x1: 680, y0: 400, y1: 600, kind: 'metal' }],
   floors: [
     R(0, 1262, 1024, 1530),            // the yard
     R(125, 905, 175, 1268, true),      // ladder 1 (left) up to the first roof
@@ -225,6 +230,7 @@ room({
 // ---------------- THE CRANE (1774x887 art at 1.3): the gantry high over the docks; HOOK, the crane driver, waits by his cab ----------------
 room({
   id: 'crane', name: 'THE CRANE', bg: 'crane', scale: 1.3, w: 2306, h: 1153,
+  breaks: [{ x0: 100, x1: 480, y0: 610, y1: 748, kind: 'metal' }, { x0: 480, x1: 860, y0: 610, y1: 748, kind: 'metal' }, { x0: 860, x1: 1240, y0: 610, y1: 748, kind: 'metal' }, { x0: 1240, x1: 1620, y0: 610, y1: 748, kind: 'metal' }],
   floors: [R(0, 772, 2306, 958)], start: [200, 860],
   props: [{ type: 'drum', x: 620, y: 790, drop: 'chicken' }, { type: 'crate', x: 1260, y: 930, drop: 'burger' }],
   waves: [
@@ -242,7 +248,7 @@ room({
 room({
   id: 'ship', name: 'THE RUSTY MARY', bg: 'ship', scale: 1, w: 1774, h: 887,
   floors: [R(20, 590, 1760, 815)], start: [420, 700],
-  breaks: [{ x0: 90, x1: 195, y0: 450, y1: 580, kind: 'wood' }, { x0: 1180, x1: 1340, y0: 430, y1: 575, kind: 'wood' }],
+  breaks: [{ x0: 90, x1: 195, y0: 450, y1: 580, kind: 'wood' }, { x0: 1180, x1: 1340, y0: 430, y1: 575, kind: 'wood' }, { x0: 230, x1: 420, y0: 450, y1: 588, kind: 'metal' }, { x0: 690, x1: 1000, y0: 480, y1: 585, kind: 'metal' }],
   props: [{ type: 'drum', x: 70, y: 610, drop: 'chicken' }, { type: 'crate', x: 980, y: 790, drop: 'burger' }, { type: 'drum', x: 1720, y: 640, drop: 'soda' }],
   waves: [
     { trigger: R(0, 0, 1800, 1000), cam: [100, 347], say: 'ALL ABOARD!', spawns: [{ type: 'spoke', x: 0, y: 650, enter: 'right', delay: 0.6, v: 3 }, { type: 'grease', x: 0, y: 760, enter: 'right', delay: 1.4, v: 1 }, { type: 'static', x: 0, y: 700, enter: 'left', delay: 3, v: 3 }, { type: 'spoke', x: 0, y: 790, enter: 'right', delay: 4.5, v: 2 }] },
@@ -255,7 +261,7 @@ room({
 room({
   id: 'coldstore', name: 'COLD STORE', bg: 'coldstore', scale: 1, w: 1774, h: 887,
   floors: [R(20, 604, 1760, 880)], start: [190, 680],
-  breaks: [{ x0: 430, x1: 640, y0: 440, y1: 590, kind: 'wood' }, { x0: 760, x1: 940, y0: 430, y1: 590, kind: 'wood' }],
+  breaks: [{ x0: 430, x1: 640, y0: 440, y1: 590, kind: 'wood' }, { x0: 760, x1: 940, y0: 430, y1: 590, kind: 'wood' }, { x0: 1560, x1: 1680, y0: 270, y1: 400, kind: 'glass' }, { x0: 1120, x1: 1480, y0: 470, y1: 590, kind: 'metal' }],
   props: [{ type: 'crate', x: 1200, y: 630, drop: 'gold' }, { type: 'crate', x: 1320, y: 700, drop: 'cash' }, { type: 'drum', x: 1650, y: 640, drop: 'chicken' }, { type: 'wall', x: 1560, y: 610, drop: '1up' }],
   waves: [
     { trigger: R(380, 600, 3000, 2000), cam: [120, 347], say: 'SMUGGLED GOODS!', spawns: [{ type: 'rivet', x: 0, y: 700, enter: 'right', v: 3 }, { type: 'vixie', x: 0, y: 800, enter: 'right', delay: 0.8, v: 3 }, { type: 'grease', x: 0, y: 660, enter: 'right', delay: 2.4, v: 2 }, { type: 'rivet', x: 0, y: 840, enter: 'left', delay: 4 }] },

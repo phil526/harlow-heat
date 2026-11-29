@@ -956,6 +956,8 @@ function frame(now: number) {
   }
   else if (scene === 'ride' && ride) { updateRide(devs, dt); if (ride) drawRide(); }
   if ((scene === 'game' && !game) || (scene === 'ride' && !ride)) scene = 'title';
+  // each room's sound bed (rain, wind, water, hum), quieter while paused
+  sfx.ambience(scene === 'game' && game && !game.result ? game.room.id : '', paused ? 0.35 : 1); sfx.ambTick();
   tap = null;
   requestAnimationFrame(frame);
 }

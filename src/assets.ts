@@ -26,6 +26,8 @@ import trafficJ from '../assets/sprites/traffic.json';
 import roadPng from '../assets/sprites/road.png';
 import roadJ from '../assets/sprites/road.json';
 import weaponsPng from '../assets/sprites/weapons.png';
+import fgPng from '../assets/sprites/fgprops.png';
+import fgJ from '../assets/sprites/fgprops.json';
 import weaponsJ from '../assets/sprites/weapons.json';
 import faces from '../assets/ui/faces.png';
 import facesJ from '../assets/ui/faces.json';
@@ -70,11 +72,11 @@ const VARIANT: number[][] = [[0, 1, 1], [140, 1, 0.95], [220, 1.1, 1], [300, 0.9
 const skinKeep = (h: number, s: number, l: number) => h > 4 && h < 46 && l > 0.15 && l < 0.92 && s > 0.2;
 
 export async function loadAll(progress: (f: number) => void) {
-  const sheets: [string, string, any][] = [['brick', brickPng, brickJ], ['kat', katPng, katJ], ['rivet', rivetPng, rivetJ], ['strobe', strobePng, strobeJ], ['spoke', spokePng, spokeJ], ['bulkhead', bulkPng, bulkJ], ['props', propsPng, propsJ], ['bike_kat', bikeKatPng, bikeKatJ], ['bike_brick', bikeBrickPng, bikeBrickJ], ['rivals', rivalsPng, rivalsJ], ['traffic', trafficPng, trafficJ], ['road', roadPng, roadJ], ['weapons', weaponsPng, weaponsJ]];
+  const sheets: [string, string, any][] = [['fgprops', fgPng, fgJ], ['brick', brickPng, brickJ], ['kat', katPng, katJ], ['rivet', rivetPng, rivetJ], ['strobe', strobePng, strobeJ], ['spoke', spokePng, spokeJ], ['bulkhead', bulkPng, bulkJ], ['props', propsPng, propsJ], ['bike_kat', bikeKatPng, bikeKatJ], ['bike_brick', bikeBrickPng, bikeBrickJ], ['rivals', rivalsPng, rivalsJ], ['traffic', trafficPng, trafficJ], ['road', roadPng, roadJ], ['weapons', weaponsPng, weaponsJ]];
   const bgs: [string, string][] = [['street', bgStreet], ['diner', bgDiner], ['alley', bgAlley], ['roof', bgRoof], ['cinema', bgCinema], ['basement', bgBasement], ['skyline', bgSkyline], ['quay', bgQuay], ['warehouse', bgWarehouse], ['stacks', bgStacks], ['crane', bgCrane], ['ship', bgShip], ['coldstore', bgCold]];
   const total = sheets.length + bgs.length + 2; let done = 0; const tick = () => progress(++done / total);
   await Promise.all([
-    ...sheets.map(async ([k, src, j]) => { ART.atlas[k] = { img: await loadImage(src), frames: j.frames }; tick(); }),
+    ...sheets.map(async ([k, src, j]) => { ART.atlas[k] = { img: await loadImage(src), frames: j.frames }; if (j.names) (ART.atlas[k] as any).names = j.names; tick(); }),
     ...bgs.map(async ([k, src]) => { ART.bg[k] = await loadImage(src); tick(); }),
     (async () => { ART.faces = await loadImage(faces); ART.faceRects = facesJ as any; tick(); })(),
     (async () => { ART.keyart = await loadImage(keyart); tick(); })(),

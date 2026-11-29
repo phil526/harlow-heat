@@ -2,6 +2,7 @@ import { S, diffK } from './settings';
 import { HEROES, ENEMIES, HeroDef, EnemyDef, Hit, EnemyAttack, HX, EX, HX2, HX3, HX4, HX6, TX, WEAPONS, HAND } from './defs';
 import { Atlas, drawFrame, drawFrameX, silhouette, battered } from './sprites';
 import { Ambient } from './ambient';
+import { Foreground } from './foreground';
 import { Pad, blankPad, rumble } from './input';
 import { STAGE, Room, Rect, Wave, Exit, Spawn } from './stage';
 import { ART } from './assets';
@@ -169,7 +170,7 @@ export class Game {
   intro: { boss: Enemy; t: number; flank: { e: Enemy; x: number; y: number }[]; landed: boolean; landT: number; slamT: number; lineT: number; hero: Hero; line: string; said: number; heli?: { x: number; y: number; x0: number; beat: number; vol: number } } | null = null;
   // after a boss goes down: a spotlight on the winners
   spot: { t: number } | null = null; flashT = 0; koT = 0; koAt = { x: 0, y: 0 };
-  zoom = 1; zoomAt = { x: 0, y: 0 }; amb = new Ambient();
+  zoom = 1; zoomAt = { x: 0, y: 0 }; amb = new Ambient(); fgl = new Foreground();
   shots: Shot[] = []; fires: { x: number; y: number; t: number; life: number }[] = []; bubbles: { a: Actor; text: string; t: number; life: number }[] = [];
   freezeT = 0; superBy: Hero | null = null;
   // fight visuals: anime impact frames, directional camera kick, zoom pulse, super cut-ins, smashed scenery
@@ -330,7 +331,7 @@ export class Game {
     this.updateShots(dt); this.updateHazards(dt);
     for (const b of this.bubbles) b.t += dt; this.bubbles = this.bubbles.filter((b) => b.t < b.life && !b.a.gone);
     for (const a of [...this.heroes, ...this.enemies]) this.tickAnim(a, dt);
-    this.amb.update(dt, this);
+    this.amb.update(dt, this); this.fgl.update(dt, this);
     for (const p of this.props) this.updateBody(p, dt);
     for (const it of this.items) { this.updateBody(it, dt); it.life -= dt; if (it.life < 0) it.gone = true; }
     this.enemies = this.enemies.filter((e) => !e.gone); this.props = this.props.filter((p) => !p.gone); this.items = this.items.filter((i) => !i.gone);
@@ -1516,7 +1517,7 @@ export class Game {
     if (t > 1 && this.heroes.some((h) => !h.cpu && (h.pad.attackP || h.pad.startP))) { if (!I.landed) this.introLand(I); this.endIntro(); return; }
     for (const a of [...this.heroes, ...this.enemies]) this.tickAnim(a, dt);
     for (const b2 of this.bubbles) b2.t += dt; this.bubbles = this.bubbles.filter((x) => x.t < x.life && !x.a.gone);
-    this.updateFx(dt); this.amb.update(dt, this);
+    this.updateFx(dt); this.amb.update(dt, this); this.fgl.update(dt, this);
     const c = this.camTarget(); this.cam.x += (c.x - this.cam.x) * Math.min(1, dt * 6); this.cam.y += (c.y - this.cam.y) * Math.min(1, dt * 6);
   }
   endIntro() {
@@ -2389,9 +2390,11 @@ export class Game {
   checkBreak(e: Enemy) {
     const B = this.room.breaks; if (!B || Math.abs(e.vx) < 240 || this.walkable(e.x, e.y - 46)) return;
     B.forEach((b, i) => {
-      const key = this.room.id + i; if (this.broken.has(key) || e.x < b.x0 + 8 || e.x > b.x1 - 8) return;
-      this.broken.add(key); this.quake = Math.max(this.quake, 9); this.hitstop = Math.max(this.hitstop, 0.07); sfx.play('crash');
+      const key = this.room.id + i; if (this.broken.has(key) || e.x < b.x0 + 8 || e.x > b.x1 - 8 || e.y < b.y1 - 30 || e.y > b.y1 + 230) return;
+      this.broken.add(key); this.quake = Math.max(this.quake, 9); this.hitstop = Math.max(this.hitstop, 0.07);
       const glass = b.kind === 'glass';
+      if (b.kind === 'metal' || b.kind === 'brick') { this.wallDent(e, b); return; }
+      sfx.play('crash');
       for (let j = 0; j < (glass ? 26 : 14); j++) {
         const yy = rnd(b.y0, b.y1);
         this.fx.push({ kind: 'shard', x: rnd(b.x0, b.x1), y: e.y + rnd(-6, 10), z: Math.max(4, e.y - yy), vx: Math.sign(e.vx) * rnd(20, 220), vy: rnd(10, 60), vz: rnd(40, 260), t: 0, life: 1.2, s: glass ? rnd(3, 7) : rnd(4, 8), c: glass ? (j % 3 ? '#bfe6ff' : '#ffffff') : (j % 2 ? '#8a5a2a' : '#3a3a4a'), rot: rnd(0, 6) });
@@ -2401,6 +2404,24 @@ export class Game {
       const by = e.lastHitBy || e.thrownBy; if (by) by.score += 500;
       this.fx.push({ kind: 'text', x: e.x, y: e.y, z: e.height + 30, vx: 0, vy: 0, vz: 60, t: 0, life: 1.1, s: 1, text: 'SMASH! +500', c: '#bfe6ff' });
     });
+  }
+
+  // a thug slammed into a container, railing, motorbike or brick wall: it dents or caves in, with sparks or brick dust
+  wallDent(e: Enemy, b: { x0: number; x1: number; y0: number; y1: number; kind: string }) {
+    const metal = b.kind === 'metal', hx = clamp(e.x, b.x0 + 30, b.x1 - 30);
+    (b as any).hx = hx;   // the dent is painted where he hit
+    sfx.play(metal ? 'clang' : 'thud'); if (!metal) sfx.play('crash');
+    for (let j = 0; j < (metal ? 5 : 16); j++) {
+      const z = rnd(30, Math.min(150, e.y - b.y0));
+      if (metal) this.fx.push({ kind: 'spark', x: hx + rnd(-34, 34), y: e.y - 2, z, vx: 0, vy: 0, vz: 0, t: 0, life: 0.14, s: rnd(0.35, 0.55), rot: rnd(0, 6) });
+      else this.fx.push({ kind: 'shard', x: hx + rnd(-40, 40), y: e.y + rnd(-4, 10), z, vx: Math.sign(e.vx) * rnd(20, 200), vy: rnd(10, 50), vz: rnd(60, 260), t: 0, life: 1.1, s: rnd(5, 9), c: j % 3 ? '#8a3a2a' : '#5a2a22', rot: rnd(0, 6) });
+    }
+    if (metal) for (let j = 0; j < 10; j++) this.fx.push({ kind: 'shard', x: hx + rnd(-20, 20), y: e.y, z: rnd(40, 120), vx: rnd(-260, 260), vy: rnd(-20, 40), vz: rnd(120, 320), t: 0, life: 0.5, s: rnd(2, 3), c: j % 2 ? '#ffd23a' : '#ffffff', rot: rnd(0, 6) });
+    else this.dust(hx, e.y, 14);
+    this.amb.jolt(hx, this);
+    e.hp = Math.max(0, e.hp - 8); e.vx *= -0.3;
+    const by = e.lastHitBy || e.thrownBy; if (by) by.score += 300;
+    this.fx.push({ kind: 'text', x: e.x, y: e.y, z: e.height + 30, vx: 0, vy: 0, vz: 60, t: 0, life: 1.1, s: 1, text: (metal ? 'CLANG!' : 'CRUNCH!') + ' +300', c: metal ? '#ffd23a' : '#ffb08a' });
   }
 
   // ---------- fx ----------
@@ -2504,6 +2525,7 @@ export class Game {
     // foreground overlay (e.g. railings)
     if (room.fg && ART.bg[room.fg]) g.drawImage(ART.bg[room.fg], cx / s, cy / s, VW / s, VH / s, 0, 0, VW, VH);
     this.amb.drawFront(g, this, cx, cy);
+    this.fgl.draw(g, this, cx, cy);
     if (this.impactT > 0) this.drawImpact(g, cx, cy);
     g.restore();
 
@@ -2552,6 +2574,7 @@ export class Game {
     const x0 = b.x0 - cx, y0 = b.y0 - cy, w = b.x1 - b.x0, h = b.y1 - b.y0; let sd = i * 977 + 13;
     const r = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647; };
     g.save();
+    if (b.kind === 'metal' || b.kind === 'brick') { this.drawDent(g, b, cx, cy, r); g.restore(); return; }
     if (b.kind === 'glass') {
       // a jagged hole with shards still stuck in the frame
       const pts: [number, number][] = []; const n = 14;
@@ -2569,6 +2592,36 @@ export class Game {
       g.stroke();
     }
     g.restore();
+  }
+  drawDent(g: CanvasRenderingContext2D, b: { x0: number; x1: number; y0: number; y1: number; kind: string }, cx: number, cy: number, r: () => number) {
+    const hx = ((b as any).hx ?? (b.x0 + b.x1) / 2) - cx, h = b.y1 - b.y0, yc = b.y1 - cy - h * 0.42;
+    if (b.kind === 'metal') {
+      // a dent: a crumpled hollow, the ribs bent in, bare metal scraped bright along the rim
+      const W = 46, H = Math.min(56, h * 0.4), pts: [number, number][] = [];
+      for (let k = 0; k < 14; k++) { const a = k / 14 * Math.PI * 2, q = 0.78 + r() * 0.28; pts.push([hx + Math.cos(a) * W * q, yc + Math.sin(a) * H * q]); }
+      const path = () => { g.beginPath(); pts.forEach(([x, y], k) => (k ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); };
+      const gr = g.createLinearGradient(hx - W, yc - H, hx + W, yc + H); gr.addColorStop(0, 'rgba(6,2,12,0.75)'); gr.addColorStop(0.6, 'rgba(6,2,12,0.35)'); gr.addColorStop(1, 'rgba(6,2,12,0.1)');
+      path(); g.fillStyle = gr; g.fill();
+      g.save(); path(); g.clip();
+      for (let k = -2; k <= 2; k++) { // corrugation ribs pushed in: dark crease beside a lit one, bowed towards the middle
+        const x = hx + k * W * 0.36, bow = (3 - Math.abs(k)) * 7;
+        g.lineWidth = 3; g.strokeStyle = 'rgba(8,3,14,0.55)'; g.beginPath(); g.moveTo(x, yc - H); g.quadraticCurveTo(x + bow, yc, x, yc + H); g.stroke();
+        g.lineWidth = 1.5; g.strokeStyle = 'rgba(230,220,210,0.28)'; g.beginPath(); g.moveTo(x + 3, yc - H); g.quadraticCurveTo(x + 3 + bow, yc, x + 3, yc + H); g.stroke();
+      }
+      g.restore();
+      g.strokeStyle = 'rgba(215,215,225,0.7)'; g.lineWidth = 2.5; g.beginPath(); pts.slice(10).concat(pts.slice(0, 4)).forEach(([x, y], k) => (k ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke();
+      g.fillStyle = 'rgba(225,225,235,0.75)'; for (let k = 0; k < 6; k++) { const p = pts[Math.floor(r() * 14)]; g.fillRect(p[0] + (r() - 0.5) * 8, p[1] + (r() - 0.5) * 8, 3, 2); }
+    } else {
+      // caved-in brickwork: a ragged dark hole, loose bricks round the rim, cracks running off
+      const W = 52, H = Math.min(64, h * 0.4), pts: [number, number][] = [];
+      for (let k = 0; k < 12; k++) { const a = k / 12 * Math.PI * 2, q = 0.7 + r() * 0.35; pts.push([hx + Math.cos(a) * W * q, yc + Math.sin(a) * H * q]); }
+      g.fillStyle = 'rgba(14,6,12,0.85)'; g.beginPath(); pts.forEach(([x, y], k) => (k ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); g.fill();
+      g.fillStyle = '#6a2a20'; g.strokeStyle = '#1a0a10'; g.lineWidth = 2;
+      for (let k = 0; k < 7; k++) { const a = r() * Math.PI * 2, x = hx + Math.cos(a) * W * 0.85, y = yc + Math.sin(a) * H * 0.85; g.save(); g.translate(x, y); g.rotate((r() - 0.5) * 0.6); g.fillRect(-10, -5, 20, 10); g.strokeRect(-10, -5, 20, 10); g.restore(); }
+      g.strokeStyle = 'rgba(12,6,14,0.8)'; g.lineWidth = 2.5; g.beginPath();
+      for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2 + r(); let x = hx + Math.cos(a) * W * 0.9, y = yc + Math.sin(a) * H * 0.9; g.moveTo(x, y); for (let j = 0; j < 3; j++) { x += Math.cos(a) * 16 + (r() - 0.5) * 12; y += Math.sin(a) * 10 + (r() - 0.5) * 8; g.lineTo(x, y); } }
+      g.stroke();
+    }
   }
   drawCrack(g: CanvasRenderingContext2D, f: Fx, cx: number, cy: number) {
     const x = f.x - cx, y = f.y - cy, k = f.t / f.life; let sd = Math.floor(f.rot!) + 7;

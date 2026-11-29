@@ -119,6 +119,7 @@ export function play(name: string) {
     case 'chain': for (let i = 0; i < 3; i++) { tone(t + i * 0.07, 0.05, 2400 + i * 300, 2100, 0.08, 'square'); noise(t + i * 0.07, 0.04, 5000, 2, 0.12, 'highpass'); } break;
     case 'drum': tone(t, 0.7, 70, 34, 1); noise(t, 0.4, 260, 0.5, 0.8, 'lowpass'); tone(t + 0.02, 0.3, 160, 60, 0.5, 'triangle'); break;
     case 'whistle': tone(t, 0.16, 2300, 2700, 0.16, 'sine'); tone(t + 0.2, 0.38, 2700, 2100, 0.16, 'sine'); break;
+    case 'clang': [180, 291, 452, 733].forEach((f, i) => tone(t, 0.5 - i * 0.08, f, f * 0.98, 0.22 - i * 0.04, i % 2 ? 'square' : 'triangle')); noise(t, 0.06, 3000, 1.2, 0.5); break;
     case 'confirm': [523, 784, 1046].forEach((f, i) => tone(t + i * 0.05, 0.12, f, f, 0.22, 'square')); break;
   }
 }
@@ -227,4 +228,82 @@ export function engine(level: number) {
   eng.f.frequency.setTargetAtTime(400 + level * 1200, t, 0.1);
   eng.g.gain.setTargetAtTime(level > 0 ? 0.05 + level * 0.07 : 0, t, 0.1);
   if (level <= 0) { const e = eng; eng = null; setTimeout(() => { try { e.o.stop(); e.o2.stop(); } catch { /* */ } }, 400); }
+}
+
+// ---- room ambience: a quiet bed of looping sound for each room (rain, wind, water, hum) plus odd one-off noises ----
+// All made in code from the shared noise buffer, so it costs nothing to download.
+type Bed = { kind: 'noise'; type: BiquadFilterType; f: number; q: number; lvl: number; lfo?: [number, number]; gate?: number } | { kind: 'hum'; f: number; wave: OscillatorType; lvl: number; cut?: number };
+type Amb = { beds: Bed[]; ev: [string, number, number][] };
+const RAIN: Bed = { kind: 'noise', type: 'highpass', f: 2600, q: 0.5, lvl: 0.05 };
+const WIND = (lvl: number): Bed => ({ kind: 'noise', type: 'bandpass', f: 420, q: 0.7, lvl, lfo: [0.13, 0.75] });
+const WATER: Bed = { kind: 'noise', type: 'lowpass', f: 520, q: 0.8, lvl: 0.08, lfo: [0.35, 0.6] };
+const ROOM = (lvl: number): Bed => ({ kind: 'noise', type: 'lowpass', f: 220, q: 0.6, lvl });
+const AMB: Record<string, Amb> = {
+  street: { beds: [RAIN, { kind: 'noise', type: 'lowpass', f: 160, q: 0.6, lvl: 0.07, lfo: [0.07, 0.5] }], ev: [['car', 5, 11], ['farsiren', 22, 40], ['farthunder', 28, 55]] },
+  diner: { beds: [{ kind: 'noise', type: 'bandpass', f: 5200, q: 0.8, lvl: 0.022, lfo: [0.5, 0.4] }, { kind: 'hum', f: 60, wave: 'sine', lvl: 0.02 }, ROOM(0.025)], ev: [['clink', 3, 8], ['ding', 16, 30]] },
+  basement: { beds: [ROOM(0.07), { kind: 'hum', f: 50, wave: 'sine', lvl: 0.025 }], ev: [['drip', 1.5, 4], ['knock', 8, 16]] },
+  alley: { beds: [RAIN, { kind: 'noise', type: 'bandpass', f: 1500, q: 3, lvl: 0.03, lfo: [0.9, 0.4] }], ev: [['drip', 2, 5], ['farsiren', 20, 36], ['clank', 12, 22]] },
+  roof: { beds: [WIND(0.08), RAIN], ev: [['coo', 6, 12], ['farsiren', 24, 40], ['farthunder', 25, 50]] },
+  cinema: { beds: [ROOM(0.04), { kind: 'noise', type: 'bandpass', f: 2400, q: 1.2, lvl: 0.03, gate: 17 }], ev: [['creak', 7, 14], ['crackle', 0.25, 0.9]] },
+  quay: { beds: [WATER, WIND(0.035)], ev: [['gull', 4, 10], ['horn', 24, 42], ['clank', 10, 20]] },
+  warehouse: { beds: [ROOM(0.045), { kind: 'hum', f: 100, wave: 'sawtooth', lvl: 0.012, cut: 380 }], ev: [['beeps', 12, 24], ['clank', 6, 14], ['drip', 5, 10]] },
+  stacks: { beds: [WIND(0.07)], ev: [['creak', 5, 10], ['gull', 8, 16], ['horn', 30, 50]] },
+  crane: { beds: [WIND(0.12)], ev: [['chain', 4, 8], ['gull', 10, 20]] },
+  ship: { beds: [WATER, WIND(0.03)], ev: [['creak', 4, 9], ['gull', 8, 15], ['horn', 28, 45]] },
+  coldstore: { beds: [{ kind: 'hum', f: 55, wave: 'sine', lvl: 0.04 }, { kind: 'hum', f: 110, wave: 'triangle', lvl: 0.012, cut: 300 }, { kind: 'noise', type: 'highpass', f: 6000, q: 0.5, lvl: 0.014 }], ev: [['click', 14, 26], ['drip', 6, 12], ['creak', 10, 18]] },
+};
+let ambName = ''; let ambBus: GainNode | null = null; let ambNodes: AudioScheduledSourceNode[] = []; let ambNext: number[] = []; let ambDuck = 1;
+/** start the sound bed for a room ('' = silence); cross-fades from the last one. duck < 1 turns it down (pause menu). */
+export function ambience(name: string, duck = 1) {
+  if (!ac || ac.state !== 'running') return;
+  if (ambBus && duck !== ambDuck) { ambDuck = duck; ambBus.gain.setTargetAtTime(duck, ac.currentTime, 0.3); }
+  if (name === ambName) return;
+  const t = ac.currentTime;
+  if (ambBus) { const old = ambBus, nodes = ambNodes; old.gain.setTargetAtTime(0.0001, t, 0.35); setTimeout(() => { nodes.forEach((n) => { try { n.stop(); } catch { /* */ } }); old.disconnect(); }, 2500); }
+  ambName = name; ambBus = null; ambNodes = [];
+  const def = AMB[name]; if (!def) return;
+  const bus = ac.createGain(); bus.gain.value = 0.0001; bus.connect(sfxBus); bus.gain.setTargetAtTime(duck, t, 0.7); ambBus = bus; ambDuck = duck;
+  for (const b of def.beds) {
+    const g = ac.createGain(); g.gain.value = b.lvl * 1.6; g.connect(bus);
+    if (b.kind === 'noise') {
+      const s = ac.createBufferSource(); s.buffer = noiseBuf; s.loop = true; s.playbackRate.value = 0.97 + Math.random() * 0.06;
+      const f = ac.createBiquadFilter(); f.type = b.type; f.frequency.value = b.f; f.Q.value = b.q; s.connect(f); f.connect(g); s.start(t, Math.random()); ambNodes.push(s);
+      if (b.lfo || b.gate) { // slow swells (gusts, waves) or a fast flutter (projector)
+        const o = ac.createOscillator(); o.type = b.gate ? 'square' : 'sine'; o.frequency.value = b.gate || b.lfo![0];
+        const d = ac.createGain(); d.gain.value = b.lvl * 1.6 * (b.gate ? 0.9 : b.lfo![1]); o.connect(d); d.connect(g.gain); o.start(t); ambNodes.push(o);
+      }
+    } else {
+      const o = ac.createOscillator(); o.type = b.wave; o.frequency.value = b.f;
+      if (b.cut) { const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = b.cut; o.connect(f); f.connect(g); } else o.connect(g);
+      o.start(t); ambNodes.push(o);
+    }
+  }
+  ambNext = def.ev.map(([, a, b]) => t + a * 0.5 + Math.random() * (b - a));
+}
+/** fire the room's one-off noises when they're due; call every frame */
+export function ambTick() {
+  if (!ac || !ambBus || ac.state !== 'running') return;
+  const def = AMB[ambName]; if (!def) return; const t = ac.currentTime;
+  def.ev.forEach(([n, a, b], i) => { if (t >= ambNext[i]) { ambNext[i] = t + a + Math.random() * (b - a); ambEvent(n, t, ambBus!); } });
+}
+function ambEvent(n: string, t: number, bus: GainNode) {
+  const r = (a: number, b: number) => a + Math.random() * (b - a);
+  switch (n) {
+    case 'car': noise(t, 2.2, 300, 0.7, 0.09, 'lowpass', bus, 900); noise(t + 0.6, 1.4, 900, 0.6, 0.05, 'lowpass', bus, 250); break;
+    case 'farsiren': { const v = 0.025; for (let k = 0; k < 3; k++) { tone(t + k * 1.1, 0.55, 640, 1180, v, 'triangle', bus); tone(t + k * 1.1 + 0.55, 0.55, 1180, 640, v, 'triangle', bus); } break; }
+    case 'farthunder': noise(t, 3, 160, 0.7, 0.18, 'lowpass', bus, 50); break;
+    case 'clink': { const f = r(2800, 4200); tone(t, 0.12, f, f * 0.98, 0.025, 'sine', bus); tone(t + r(0.05, 0.15), 0.1, f * 1.31, f * 1.3, 0.018, 'sine', bus); break; }
+    case 'ding': tone(t, 1.2, 1760, 1755, 0.04, 'sine', bus); tone(t, 0.9, 3520, 3515, 0.012, 'sine', bus); break;
+    case 'drip': { const f = r(900, 1500); tone(t, 0.07, f, f * 0.45, 0.05, 'sine', bus); break; }
+    case 'knock': for (let k = 0; k < 3; k++) { tone(t + k * 0.18, 0.12, 140, 90, 0.08, 'triangle', bus); noise(t + k * 0.18, 0.05, 900, 2, 0.04, 'bandpass', bus); } break;
+    case 'clank': [310, 487, 822].forEach((f) => tone(t, r(0.3, 0.6), f, f * 0.99, 0.022, 'square', bus)); noise(t, 0.08, 2600, 1.5, 0.05, 'bandpass', bus); break;
+    case 'chain': for (let k = 0; k < 4; k++) { tone(t + k * 0.09, 0.06, r(2000, 2800), 1900, 0.02, 'square', bus); noise(t + k * 0.09, 0.04, 5200, 2, 0.04, 'highpass', bus); } break;
+    case 'coo': for (let k = 0; k < 2; k++) tone(t + k * 0.42, 0.34, r(380, 420), 330, 0.035, 'sine', bus); break;
+    case 'gull': { const b = r(1700, 2100); for (let k = 0; k < 3; k++) { tone(t + k * 0.24, 0.2, b * 1.15, b * 0.75, 0.025, 'sawtooth', bus); } break; }
+    case 'horn': { const s = ac!.createOscillator(); s.type = 'sawtooth'; s.frequency.value = 92; const f = ac!.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 340; const g = ac!.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.07, t + 0.4); g.gain.setValueAtTime(0.07, t + 2); g.gain.exponentialRampToValueAtTime(0.0001, t + 3); s.connect(f); f.connect(g); g.connect(bus); s.start(t); s.stop(t + 3.1); break; }
+    case 'creak': { const s = ac!.createOscillator(); s.type = 'sawtooth'; s.frequency.setValueAtTime(r(70, 90), t); s.frequency.linearRampToValueAtTime(r(110, 150), t + 0.8); const f = ac!.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 700; f.Q.value = 4; const g = ac!.createGain(); env(g, t, 0.2, 0.05, 0.7); s.connect(f); f.connect(g); g.connect(bus); s.start(t); s.stop(t + 1.1); break; }
+    case 'crackle': noise(t, 0.03, r(2000, 5000), 2, r(0.02, 0.05), 'bandpass', bus); break;
+    case 'beeps': for (let k = 0; k < 4; k++) tone(t + k * 0.5, 0.25, 1040, 1040, 0.02, 'square', bus); break;
+    case 'click': tone(t, 0.05, 220, 120, 0.06, 'square', bus); noise(t, 0.4, 200, 0.6, 0.05, 'lowpass', bus); break;
+  }
 }
