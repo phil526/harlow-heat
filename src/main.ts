@@ -538,7 +538,10 @@ function drawHUD(gm: Game) {
     const h = gm.heroes.find((x) => x.slot === slot);
     const left = slot === 0; const bx = left ? 16 : VW - 16 - 330;
     if (!h) { if (!gm.result) text('PRESS ATTACK TO JOIN', left ? 170 : VW - 170, 40, 11, Math.floor(t * 2.5) % 2 ? '#ffe14a' : '#9a8ab8'); continue; }
-    face(h.def.id, bx + (left ? 0 : 274), 12, 56, h.out);
+    // the portrait takes a beating as the energy bar drops (damaged faces from ChatGPT; falls back to the clean one)
+    { const f = h.hp / h.maxHp, lv = h.out ? 3 : f > 0.75 ? 0 : f > 0.5 ? 1 : f > 0.25 ? 2 : 3, k = lv && ART.faceRects[h.def.id + '_d' + lv] ? h.def.id + '_d' + lv : h.def.id;
+      const hurtK = h.state === 'hurt' || h.state === 'fall' ? 2 : 0;   // a jolt when a blow lands
+      face(k, bx + (left ? 0 : 274) + (hurtK ? Math.round(Math.sin(t * 60) * hurtK) : 0), 12, 56, h.out); }
     const tx = left ? bx + 68 : bx;
     text((slot ? 'P2 ' : 'P1 ') + h.def.name + (h.cpu ? ' (CPU)' : ''), tx, 26, 12, slot ? '#ff6a7a' : '#5ab4ff', 'left');
     text(String(h.score).padStart(7, '0'), tx + 262, 26, 11, '#fff', 'right');
