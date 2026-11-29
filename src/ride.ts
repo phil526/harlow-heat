@@ -26,6 +26,7 @@ interface Seg { i: number; z: number; curve: number; y: number; y2: number; spri
   // ride 2: spike strips (lane centres), launch ramps, slalom cones, checkpoints
   spikes?: number[]; ramp?: number; cone?: number[]; checkpoint?: boolean; police?: boolean; works?: number }
 const G = 9000 * 1.32;                      // gravity for jumps (world units / s^2)
+const AIR_MAX = 340;                        // highest a bike can get above the road (world units)
 const TAUNTS: Record<string, string[]> = { JACKAL: ['NOBODY GETS THROUGH!', 'END OF THE ROAD!'], SAINT: ['GOING SOMEWHERE, SUGAR?', 'NOT THIS WAY!'], RUSTY: ["YOU'RE SCRAP!", 'THIS ROAD IS OURS!'], OFFICER: ['PULL OVER!', 'LICENCE AND REGISTRATION!'], KAT: ['SEE YA!', 'TOO EASY!'], BRICK: ['OUTTA MY ROAD!', 'LATER!'] };
 const pick = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)];
 
@@ -46,7 +47,7 @@ export interface Rider {
   nitro: number; boostT: number; slipT: number; pushX: number; crashKind: string; crashVX: number; lastHitT: number; target: Rider | null; grabFoe: Rider | null;
   gasAt: number; rev: number; revCool: number; closeT: number; siren: boolean; stunT: number; bumpCool: number; startDone: boolean; bogT: number; whooshCool: number; boss: boolean; wuses: number; bigAir: boolean; bottleCool: number;
   // fair play: attack wind-up, safe time after a knock, soft lanes, kerb rumble
-  dismT: number; saluted: boolean; tellT: number; tellKick: boolean; safeT: number; laneTo: number; stickDir: number; stickT: number; edgeT: number; brk: boolean; guard: Rider | null; guardT: number;
+  dismT: number; saluted: boolean; skid: number; skidDir: number; tellT: number; tellKick: boolean; safeT: number; laneTo: number; stickDir: number; stickT: number; edgeT: number; brk: boolean; guard: Rider | null; guardT: number;
 }
 interface Car { z: number; x: number; speed: number; k: string; w: number; wrong?: [number, number] }
 
@@ -108,7 +109,7 @@ export class Ride {
     return { id: Math.random(), kind, name, atlas, frBase, z: 0, x: 0, speed: 0, maxSpeed: MAXS, accel: MAXS / 5, hp: 100, maxHp: 100, act: 'ride', actT: 0, actSide: 1, crashT: 0, out: false, hitDone: false, place: 0,
       weapon: null, cpu: true, device: '', pad: blankPad(), slot: -1, cash: 0, kos: 0, finished: false, finishT: 0, aiLane: rnd(-0.7, 0.7), aiCool: rnd(1, 3), aggro: 1, gang: '', lastHit: null, flash: 0, lean: 0, crashSide: 1, steerS: 0, combo: 0, comboT: -9,
       ay: 0, vAir: 0, air: 0, inAir: false, airT: 0, wob: 0, tuckT: 0, oilT: 0, alley: 0, usedShortcut: false, celebrate: 0, wheelie: 0, bubble: null, tauntCool: rnd(2, 6), sx: -999, sy: -999, unit: 0,
-      nitro: 0, boostT: 0, slipT: 0, pushX: 0, crashKind: 'tumble', crashVX: 0, lastHitT: -9, target: null, grabFoe: null, gasAt: 99, rev: 0, revCool: 0, closeT: 0, siren: false, stunT: 0, bumpCool: 0, startDone: true, bogT: 0, whooshCool: 0, boss: false, wuses: 8, bigAir: false, bottleCool: rnd(6, 10), dismT: 0, saluted: false, tellT: 0, tellKick: false, safeT: 0, laneTo: 9, stickDir: 0, stickT: 0, edgeT: 0, brk: false, guard: null, guardT: 0 };
+      nitro: 0, boostT: 0, slipT: 0, pushX: 0, crashKind: 'tumble', crashVX: 0, lastHitT: -9, target: null, grabFoe: null, gasAt: 99, rev: 0, revCool: 0, closeT: 0, siren: false, stunT: 0, bumpCool: 0, startDone: true, bogT: 0, whooshCool: 0, boss: false, wuses: 8, bigAir: false, bottleCool: rnd(6, 10), dismT: 0, saluted: false, skid: 0, skidDir: 1, tellT: 0, tellKick: false, safeT: 0, laneTo: 9, stickDir: 0, stickT: 0, edgeT: 0, brk: false, guard: null, guardT: 0 };
   }
   spawnCar(z: number) {
     const kinds: [string, number][] = [['taxi', 720], ['sedan', 700], ['truck', 900], ['bus', 980], ['taxi', 720]];
@@ -238,6 +239,8 @@ export class Ride {
     if (this.boss) { if (this.vPhase === 3 && this.bossState === 'on') this.engaged.clear(); this.engaged.add(this.boss); }
     for (const r of this.riders) this.updateRider(r, dt, racing);
     // traffic waits until GO; wrong-way cars loop round their one-way stretch
+    // once a player is over the line, clear the traffic behind them so nothing drives through the finish
+    { const fin = this.heroes.filter((h) => h.finished && !h.cpu); if (fin.length) { const hz = Math.max(...fin.map((h) => h.z)); this.cars = this.cars.filter((c) => !c.wrong && c.z > hz + SEG * 40); } }
     if (racing) for (const c of this.cars) { const wk = this.seg(c.z + SEG * 14).works ?? this.seg(c.z).works; if (wk !== undefined && c.x * wk > 0) c.x = Math.sign(c.x) * Math.max(0, Math.abs(c.x) - dt * 0.8); c.z += c.speed * dt; if (c.wrong) { if (c.z < c.wrong[0]) c.z = c.wrong[1]; } else if (c.z > this.len) c.z -= this.len; }
     for (const b of this.bottles) { b.t += dt; const p = Math.min(1, b.t / b.dur); b.z = b.z0 + (b.tz - b.z0) * p; b.x = b.x0 + (b.tx - b.x0) * p; if (p >= 1) { this.fires.push({ z: b.tz, x: b.tx, t: 3.2 }); sfx.play('glass'); } }
     this.bottles = this.bottles.filter((b) => b.t < b.dur); for (const f of this.fires) f.t -= dt; this.fires = this.fires.filter((f) => f.t > 0);
@@ -327,7 +330,14 @@ export class Ride {
   updateRider(r: Rider, dt: number, racing: boolean) {
     r.actT += dt; if (r.flash > 0) r.flash -= dt;
     r.tauntCool -= dt; if (r.bubble) { r.bubble.t += dt; if (r.bubble.t > 1.8) r.bubble = null; }
-    if (r.kind === 'hero' && r.finished && !this.timeUp && r.act === 'ride' && r.speed < MAXS * 0.06) r.dismT += dt; // stopped past the line: off the bike for the salute
+    if (r.kind === 'hero' && r.finished && !this.timeUp && r.act === 'ride' && r.speed < MAXS * 0.06 && (r.skid >= 1 || r.dismT > 0)) r.dismT += dt; // stopped past the line: off the bike for the salute
+    // past the line: lay the bike into a skid, back wheel stepping out, rubber smoke, until it stops side-on
+    if (r.kind === 'hero' && r.finished && !this.timeUp && r.act === 'ride' && r.dismT <= 0) {
+      if (r.skid === 0) { r.skidDir = r.x > 0.2 ? -1 : 1; sfx.play('skid'); rumble(r.device, 0.5, 200); }
+      const was = r.skid; r.skid = Math.min(1, r.skid + dt * 1.5); if (was < 0.5 && r.skid >= 0.5) sfx.play('skid');
+      r.speed = Math.max(0, r.speed + MAXS * 0.45 * dt * (r.speed > MAXS * 0.1 ? 1 : 0));   // eases off the brakes' bite so the slide lasts if (r.speed > MAXS * 0.05) r.x = clamp(r.x + r.skidDir * dt * 0.55, -EDGE, EDGE); // the back end slides out
+      if (r.sx > -900 && r.speed > MAXS * 0.05) for (let i = 0; i < 2; i++) this.smoke.push({ x: r.sx - r.skidDir * r.unit * 0.2 + rnd(-0.1, 0.1) * r.unit, y: r.sy, vx: rnd(-90, 90), vy: -rnd(10, 50), t: 0, life: 0.8, r: r.unit * rnd(0.06, 0.1) });
+    }
     if (r.wob > 0) r.wob -= dt; if (r.celebrate > 0) r.celebrate -= dt; if (r.wheelie > 0) r.wheelie -= dt; if (r.oilT > 0) r.oilT -= dt;
     if (r.bogT > 0) r.bogT -= dt; if (r.whooshCool > 0) r.whooshCool -= dt; r.bottleCool -= dt;
     // shoves from hits carry the bike sideways for a moment instead of teleporting it
@@ -458,7 +468,7 @@ export class Ride {
     if (!racing) { gas = false; steer = 0; punch = kick = false; }
     { const wk = this.seg(r.z).works; if (wk !== undefined && r.x * wk > 0 && Math.abs(r.x) > 0.36 && racing && !r.inAir) { r.wob = Math.max(r.wob, 0.25); r.speed -= r.speed * 0.6 * dt; if (r.kind === 'hero' && !r.cpu) { this.shake = Math.max(this.shake, 2); if (Math.random() < 0.3) rumble(r.device, 0.3, 60); if (r.sx > -900 && Math.random() < 0.4) this.smoke.push({ x: r.sx + rnd(-0.15, 0.15) * r.unit, y: r.sy, vx: rnd(-80, 80), vy: -rnd(10, 50), t: 0, life: 0.6, r: r.unit * 0.07 }); } } } // bumping over the unfinished road
     if (r.oilT > 0) { steer = clamp(steer * 0.3 + Math.sin(this.t * 9 + r.id * 20) * 0.9, -1, 1); r.speed *= 1 - 0.4 * dt; }
-    if (r.inAir) steer *= 0.35;
+    if (r.inAir) steer *= 0.75; // still steerable in the air, so a jump never takes control away
     const sg = this.seg(r.z);
     // tuck down at full throttle on a straight for a little extra speed
     if (r.kind === 'hero' && gas && r.speed > r.maxSpeed * 0.93 && Math.abs(steer) < 0.25 && !r.inAir && r.act === 'ride') r.tuckT += dt; else r.tuckT = 0;
@@ -483,7 +493,7 @@ export class Ride {
     const human = r.kind === 'hero' && !r.cpu;
     if (human) { r.steerS += (steer - r.steerS) * Math.min(1, dt * (Math.abs(steer) > Math.abs(r.steerS) ? 3.6 : 8)); steer = r.steerS; }
     r.lean += ((r.kind === 'hero' ? steer : clamp(steer - sg.curve * 0.3, -1, 1)) - r.lean) * Math.min(1, dt * 6);
-    r.x += steer * dt * (human ? 1.15 : 1.6) * Math.max(0.25, sp);
+    r.x += steer * dt * (human ? 1.15 : 1.6) * Math.max(0.25, human ? Math.min(1, sp) : sp); // nitro doesn't make the steering twitchy
     r.x -= sg.curve * sp * sp * dt * (human ? 0.22 : 0.38); // centrifugal
     // players can't leave the road: the kerb holds the bike on the tarmac, so they can weave through traffic without running wide
     r.x = human ? clamp(r.x, -EDGE, EDGE) : clamp(r.x, -1.9, 1.9);
@@ -503,11 +513,15 @@ export class Ride {
     const gy = this.groundY(r.z);
     if (!r.inAir) {
       const sl = this.slopeAt(r.z), k = (this.slopeAt(r.z + SEG) - sl) / SEG;
-      if (racing && r.speed > MAXS * 0.6 && r.speed * r.speed * k < -G * 0.6) { r.inAir = true; r.airT = 0; r.vAir = Math.min(r.speed * sl + 900, 3400); r.ay = gy; }
+      if (racing && r.speed > MAXS * 0.6 && Math.min(r.speed, MAXS) ** 2 * k < -G * 0.6) { r.inAir = true; r.airT = 0; r.vAir = Math.min(Math.min(r.speed, MAXS) * sl + 500, 1800); r.ay = gy; }
       else { r.ay = gy; r.vAir = 0; }
     }
     if (r.inAir) {
-      r.airT += dt; r.vAir -= G * dt; r.ay += r.vAir * dt;
+      // gravity bites harder on the way down and the bike never climbs more than a car's height above the road,
+      // so a nitro jump stays short and you land where you're steering
+      r.airT += dt; r.vAir -= G * (r.vAir < 0 ? 1.45 : 1) * dt; if (r.ay - gy > AIR_MAX * 0.7 && r.vAir > 0) r.vAir -= G * 1.5 * dt; r.ay += r.vAir * dt;
+      if (r.ay - gy > AIR_MAX) { r.ay = gy + AIR_MAX; r.vAir = Math.min(r.vAir, 0); }
+      if (r.airT > 0.9) r.vAir -= G * 1.5 * dt;
       if (r.ay <= gy) { r.ay = gy; r.inAir = false; if (r.bigAir && r.airT > 0.6 && r.kind === 'hero') { r.cash += 500; r.nitro = Math.min(100, r.nitro + 15); this.float(r, 'BIG AIR! +$500', '#4af0ff'); } r.bigAir = false; if (r.airT > 0.25) { r.wob = 0.35; r.speed *= 0.97; if (r.kind === 'hero') { this.shake = Math.max(this.shake, 4); sfx.play('thud'); rumble(r.device, 0.7, 120); } if (r.sx > -900) for (let i = 0; i < 10; i++) this.smoke.push({ x: r.sx + rnd(-0.3, 0.3) * r.unit, y: r.sy, vx: rnd(-160, 160), vy: -rnd(10, 60), t: 0, life: 0.7, r: r.unit * 0.06 }); } }
     }
     r.air = Math.max(0, r.ay - gy);
@@ -557,7 +571,7 @@ export class Ride {
         const sg = this.segs[i % this.segs.length];
         if (sg.block !== undefined && Math.abs(sg.block - r.x) < 0.3 && r.speed > MAXS * 0.25) { if (this.hurt(r, 16, 'ROADBLOCK!', sg.block > r.x ? -1 : 1, 2)) r.speed = Math.min(r.speed, MAXS * 0.35); else { this.crash(r, 16, true); r.crashVX = sg.block > r.x ? -0.9 : 0.9; } }
         if (sg.spikes && r.air < 40 && sg.spikes.some((l) => Math.abs(l - r.x) < 0.36) && r.speed > MAXS * 0.2 && !this.hurt(r, 14, 'SPIKES!', 0, 0)) this.crash(r, 14, true, 'SPIKES!');
-        if (sg.ramp !== undefined && !r.inAir && Math.abs(sg.ramp - r.x) < 0.3 && r.speed > MAXS * 0.3) { r.inAir = true; r.airT = 0; r.vAir = 1700 + r.speed * 0.11; r.ay = this.groundY(r.z); r.bigAir = true; if (r.kind === 'hero') sfx.play('whoosh'); }
+        if (sg.ramp !== undefined && !r.inAir && Math.abs(sg.ramp - r.x) < 0.3 && r.speed > MAXS * 0.3) { r.inAir = true; r.airT = 0; r.vAir = Math.min(r.speed, MAXS) * (Math.max(0, this.slopeAt(r.z)) + 0.06) + 1500; r.ay = this.groundY(r.z); r.bigAir = true; if (r.kind === 'hero') sfx.play('whoosh'); }
         if (sg.cone && !r.inAir) { const ci = sg.cone.findIndex((cx) => Math.abs(cx - r.x) < 0.13); if (ci >= 0) { const cx = sg.cone[ci]; sg.cone.splice(ci, 1); sg.sprites = sg.sprites.filter((q) => !(q.k === 'cone' && q.x === cx)); r.wob = 0.5; r.speed *= 0.85; if (r.kind === 'hero') { sfx.play('thud'); this.float(r, 'CONE!', '#ff9a3a'); } } }
         if (sg.oil !== undefined && Math.abs(sg.oil - r.x) < 0.18 && r.oilT <= 0) { r.oilT = 1.1; r.wob = 1.1; if (r.kind === 'hero') { sfx.play('skid'); if (!r.cpu) { this.banner = 'OIL SLICK!'; this.bannerT = 0.9; } } }
       }
@@ -925,7 +939,7 @@ export class Ride {
     const hk = (RIDERW * HERO_K * sc * VW / 2) / heroA.frames[0][3], T = r.dismT, side = r.x > 0.2 ? -1 : 1; // step off on the roomier side
     g.fillStyle = 'rgba(0,0,0,0.35)'; g.beginPath(); g.ellipse(sx, sy, RIDERW * 0.36 * sc * VW / 2, RIDERW * 0.07 * sc * VW / 2, 0, 0, Math.PI * 2); g.fill();
     if (sy - a.frames[0][3] * k > clip) return;
-    this.drawBike(g, a, BF.straight, sx, sy, k, 0);
+    this.drawBike(g, a, BF.straight, sx, sy, k, r.skid > 0 ? r.skidDir * 0.24 * ease(0, 1, r.skid) : 0); // the bike left where it skidded to a stop
     const stand = sx + side * unit * (r.name === 'BRICK' ? 0.78 : 0.62), has = (i: number) => !!heroA.frames[i];
     const front = has(HX5.front) ? HX5.front : HX2.victory, salute = has(HX5.salute) ? HX5.salute : HX2.victory;
     g.fillStyle = 'rgba(0,0,0,0.3)'; g.beginPath(); g.ellipse(stand, sy, unit * 0.22, unit * 0.05, 0, 0, Math.PI * 2); g.fill();
@@ -933,13 +947,13 @@ export class Ride {
       const p = ease(0, 1, T / 0.42);
       drawFrameX(g, heroA, HX2.air, sx + (stand - sx) * p, sy - unit * 0.35 * (1 - p) - Math.sin(p * Math.PI) * unit * 0.3, side < 0, hk, hk, side * 0.25 * (1 - p));
     } else if (T < 0.6) drawFrameX(g, heroA, HX.crouch, stand, sy, side < 0, hk, hk * (1 - 0.06 * Math.sin((T - 0.42) / 0.18 * Math.PI)), 0); // land
-    else if (T < 1.35) drawFrameX(g, heroA, HX3.back[0], stand, sy, false, hk, hk, 0); // back to us, looking out over the docks
-    else if (T < 1.6) { // a quick turn round to face the camera
-      const q = (T - 1.35) / 0.25, w = Math.abs(Math.cos(q * Math.PI));
+    else if (T < 0.75) drawFrameX(g, heroA, HX3.back[0], stand, sy, false, hk, hk, 0); // a beat with the back to us
+    else if (T < 1.0) { // turn round to face the camera
+      const q = (T - 0.75) / 0.25, w = Math.abs(Math.cos(q * Math.PI));
       drawFrameX(g, heroA, q < 0.5 ? HX3.back[0] : front, stand, sy, false, Math.max(0.01, hk * w), hk, 0);
-    } else if (T < 1.85) drawFrameX(g, heroA, front, stand, sy, false, hk, hk, 0);
-    else { const hop = T < 2.1 ? Math.sin((T - 1.85) / 0.25 * Math.PI) * unit * 0.04 : 0; drawFrameX(g, heroA, T > 2.7 && has(HX5.salute2) ? HX5.salute2 : salute, stand, sy - hop, false, hk, hk, 0); } // snap the salute, then a grin
-    if (T >= 1.85 && !r.saluted) { r.saluted = true; sfx.play('confirm'); if (!r.cpu) this.say(r, r.name === 'KAT' ? 'MISSION DONE!' : 'ALL CLEAR!'); }
+    } else if (T < 1.2) drawFrameX(g, heroA, front, stand, sy, false, hk, hk, 0);
+    else { const hop = T < 1.45 ? Math.sin((T - 1.2) / 0.25 * Math.PI) * unit * 0.04 : 0; drawFrameX(g, heroA, T > 2.05 && has(HX5.salute2) ? HX5.salute2 : salute, stand, sy - hop, false, hk, hk, 0); } // snap the salute, then a grin
+    if (T >= 1.2 && !r.saluted) { r.saluted = true; sfx.play('confirm'); if (!r.cpu) this.say(r, r.name === 'KAT' ? 'MISSION DONE!' : 'ALL CLEAR!'); }
     r.sx = stand; r.sy = sy; r.unit = unit;
   }
   // the city at night: a few windows go dark and light up again, aerial lights blink
@@ -1110,6 +1124,7 @@ export class Ride {
     if (r.tuckT > 0.6) { kx = k * 1.05; ky = k * 0.9; } // tucked low for top speed
     if (r.wheelie > 0) { const w = Math.min(1, r.wheelie * 2.5); ky = k * (1 + 0.1 * w); lift = unit * 0.08 * w; rot += Math.sin(this.t * 20) * 0.03 * w; }
     if (r.celebrate > 0) lift += Math.abs(Math.sin(this.t * 10)) * unit * 0.06;
+    if (r.skid > 0) { const q = ease(0, 1, r.skid); f = BF.straight; flip = false; rot = r.skidDir * 0.24 * q + Math.sin(this.t * 50) * 0.015 * (1 - q); lift = 0; }
     if (r.act === 'grab' && r.name === 'KAT' && r.grabFoe && r.actT < 0.52) { this.drawKatLeap(g, r, a, f, sx, sy + shakeY, k, unit, sc); return; }
     if (r.boss) { g.save(); g.globalCompositeOperation = 'lighter'; const gr = g.createRadialGradient(sx, sy - unit * 0.7, 0, sx, sy - unit * 0.7, unit * 0.9); gr.addColorStop(0, 'rgba(255,40,60,0.28)'); gr.addColorStop(1, 'rgba(255,40,60,0)'); g.fillStyle = gr; g.fillRect(sx - unit, sy - unit * 1.6, unit * 2, unit * 1.8); g.restore(); }
     // Brick's headbutt: a quick forward snap on each blow
