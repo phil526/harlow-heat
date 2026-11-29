@@ -38,6 +38,8 @@ room({
     { trigger: R(1700, 0, 3000, 2000), cam: [1755, 365], say: 'ROAD BLOCKED!', spawns: [{ type: 'spoke', x: 0, y: 740, enter: 'left', v: 1 }, { type: 'strobe', x: 0, y: 850, enter: 'left', delay: 1 }, { type: 'rivet', x: 0, y: 800, enter: 'left', delay: 2.5, v: 3 }, { type: 'static', x: 0, y: 880, enter: 'left', delay: 8 }] },
   ],
   exits: [
+    // the gap in the fence beside the roadblock at the end of the avenue: the main way on, after the last fight (v58: never back on yourself)
+    { r: R(2120, 668, 2222, 898), to: 'alley', spawn: [180, 1440], mode: 'walk', arrow: 'right', mark: [2170, 560], label: 'THROUGH THE FENCE', face: 1 },
     { r: R(470, 664, 585, 705), to: 'basement', spawn: [180, 640], mode: 'up', arrow: 'up', mark: [527, 585], label: 'PAWN SHOP', always: true, sound: 'door' },
     { r: R(760, 664, 885, 700), to: 'alley', spawn: [180, 1440], mode: 'up', arrow: 'up', mark: [822, 620], label: 'ALLEY', face: 1, afterWave: 0 },
     { r: R(1085, 664, 1210, 705), to: 'diner', spawn: [150, 560], mode: 'up', arrow: 'up', mark: [1147, 585], label: "DOT'S DINER", face: 1, afterWave: 0 },
@@ -122,7 +124,7 @@ room({
   start: [180, 1440],
   props: [{ type: 'bin', x: 609, y: 1395, drop: 'soda' }, { type: 'crate', x: 969, y: 1420, drop: 'pipe' }, { type: 'crate', x: 519, y: 904, drop: 'chicken' }, { type: 'drum', x: 689, y: 545, drop: 'cash' }],
   waves: [
-    { trigger: R(489, 1340, 1400, 1600), cam: [166, 996], spawns: [{ type: 'rivet', x: 889, y: 1430, enter: 'drop' }, { type: 'strobe', x: 0, y: 1470, enter: 'right', delay: 1.2, v: 1 }, { type: 'rivet', x: 0, y: 1400, enter: 'left', delay: 2.6, v: 2 }] },
+    { trigger: R(240, 1340, 1400, 1600), cam: [166, 996], spawns: [{ type: 'rivet', x: 889, y: 1430, enter: 'drop' }, { type: 'strobe', x: 0, y: 1470, enter: 'right', delay: 1.2, v: 1 }, { type: 'rivet', x: 0, y: 1400, enter: 'left', delay: 2.6, v: 2 }] },
     { trigger: R(0, 880, 1293, 925), cam: [240, 538], say: 'WATCH YOUR STEP!', spawns: [{ type: 'spoke', x: 989, y: 904, enter: 'drop', v: 1 }, { type: 'rivet', x: 739, y: 900, enter: 'drop', delay: 1.4, v: 3 }, { type: 'rivet', x: 1119, y: 908, enter: 'drop', delay: 3 }] },
     { trigger: R(0, 522, 1293, 565), cam: [240, 178], spawns: [{ type: 'vixie', x: 569, y: 545, enter: 'drop', v: 2 }, { type: 'spoke', x: 909, y: 545, enter: 'drop', delay: 1, v: 3 }, { type: 'rivet', x: 469, y: 548, enter: 'drop', delay: 2.8, v: 1 }] },
   ],
@@ -207,7 +209,7 @@ room({
   props: [{ type: 'drum', x: 720, y: 650, drop: 'burger' }, { type: 'crate', x: 1040, y: 840, drop: 'bat' }, { type: 'bin', x: 1600, y: 360, drop: 'cash' }, { type: 'crate', x: 520, y: 360, drop: 'chicken' }],
   waves: [
     { trigger: R(330, 600, 3000, 2000), cam: [120, 347], spawns: [{ type: 'rivet', x: 0, y: 700, enter: 'right', v: 1 }, { type: 'spoke', x: 0, y: 800, enter: 'right', delay: 0.8, v: 2 }, { type: 'rivet', x: 700, y: 760, enter: 'drop', delay: 1.6, v: 3 }, { type: 'grease', x: 0, y: 860, enter: 'right', delay: 3.2, v: 2 }] },
-    { trigger: R(900, 600, 3000, 2000), cam: [814, 347], say: 'MIND THE FORKLIFT!', spawns: [{ type: 'strobe', x: 0, y: 700, enter: 'right', v: 3 }, { type: 'vixie', x: 1550, y: 640, enter: 'door', delay: 1, v: 1 }, { type: 'static', x: 0, y: 840, enter: 'left', delay: 2.2, v: 1 }, { type: 'rivet', x: 1200, y: 760, enter: 'drop', delay: 3.6, v: 2 }, { type: 'spoke', x: 0, y: 780, enter: 'right', delay: 5.5, v: 1 }] },
+    { trigger: R(330, 600, 3000, 2000), cam: [120, 347], say: 'MIND THE FORKLIFT!', spawns: [{ type: 'strobe', x: 0, y: 700, enter: 'right', v: 3 }, { type: 'vixie', x: 0, y: 660, enter: 'right', delay: 1, v: 1 }, { type: 'static', x: 0, y: 840, enter: 'left', delay: 2.2, v: 1 }, { type: 'rivet', x: 950, y: 760, enter: 'drop', delay: 3.6, v: 2 }, { type: 'spoke', x: 0, y: 780, enter: 'right', delay: 5.5, v: 1 }] },
     { trigger: R(240, 330, 1760, 380), cam: [470, 90], spawns: [{ type: 'rivet', x: 872, y: 350, enter: 'door', v: 3 }, { type: 'strobe', x: 1500, y: 356, enter: 'here', delay: 0.8, v: 2 }, { type: 'spoke', x: 872, y: 350, enter: 'door', delay: 2.4, v: 1 }] },
   ],
   exits: [
@@ -220,29 +222,29 @@ room({
 // ---------------- CONTAINER STACKS (1024x1536 art at 1.0): tall room, climb three ladders to the crane ----------------
 room({
   id: 'stacks', name: 'THE CONTAINER STACKS', bg: 'stacks', scale: 1, w: 1024, h: 1536,
-  breaks: [{ x0: 320, x1: 540, y0: 960, y1: 1240, kind: 'metal' }, { x0: 560, x1: 770, y0: 960, y1: 1240, kind: 'metal' }, { x0: 900, x1: 1020, y0: 1070, y1: 1240, kind: 'wood' }, { x0: 260, x1: 480, y0: 640, y1: 890, kind: 'metal' }, { x0: 500, x1: 700, y0: 640, y1: 890, kind: 'metal' }, { x0: 320, x1: 680, y0: 400, y1: 600, kind: 'metal' }],
+  breaks: [{ x0: 320, x1: 540, y0: 960, y1: 1240, kind: 'metal' }, { x0: 560, x1: 770, y0: 960, y1: 1240, kind: 'metal' }, { x0: 900, x1: 1020, y0: 1070, y1: 1240, kind: 'wood' }, { x0: 260, x1: 480, y0: 640, y1: 890, kind: 'metal' }, { x0: 500, x1: 700, y0: 640, y1: 890, kind: 'metal' }, { x0: 416, x1: 776, y0: 400, y1: 600, kind: 'metal' }],
   floors: [
     R(0, 1262, 1024, 1530),            // the yard
     R(125, 905, 175, 1268, true),      // ladder 1 (left) up to the first roof
     R(10, 905, 1020, 934),             // first roof
     R(797, 618, 847, 912, true),       // ladder 2 (right)
     R(20, 618, 1020, 642),             // second roof
-    R(182, 372, 232, 624, true),       // ladder 3 (left) to the top
+    R(863, 372, 913, 624, true),       // ladder 3 (right, just past ladder 2) to the top
     R(110, 372, 1020, 394),            // top of the stack, under the crane
   ],
   guide: [
     { y0: 360, y1: 400, x: 930, y: 380, text: 'THE CRANE: STAND AT ITS FOOT, PRESS UP' },
-    { y0: 372, y1: 624, ladder: true, x: 207, y: 380, text: 'KEEP CLIMBING' },
-    { y0: 600, y1: 660, x: 207, y: 630, text: 'LADDER ON THE LEFT: STAND ON IT, PRESS UP' },
+    { y0: 372, y1: 624, ladder: true, x: 888, y: 380, text: 'KEEP CLIMBING' },
+    { y0: 600, y1: 660, x: 888, y: 630, text: 'NEXT LADDER, JUST TO THE RIGHT: PRESS UP' },
     { y0: 618, y1: 912, ladder: true, x: 822, y: 625, text: 'KEEP CLIMBING' },
     { y0: 890, y1: 950, x: 822, y: 920, text: 'LADDER ON THE RIGHT: STAND ON IT, PRESS UP' },
     { y0: 905, y1: 1268, ladder: true, x: 150, y: 912, text: 'KEEP CLIMBING' },
     { y0: 1240, y1: 1540, x: 150, y: 1270, text: 'LADDER ON THE LEFT: STAND ON IT, PRESS UP' },
   ],
   start: [140, 1400],
-  props: [{ type: 'drum', x: 850, y: 1290, drop: 'burger' }, { type: 'crate', x: 520, y: 1480, drop: 'pipe' }, { type: 'crate', x: 600, y: 925, drop: 'chicken' }, { type: 'drum', x: 420, y: 632, drop: 'cash' }, { type: 'wall', x: 560, y: 1272, drop: '1up' }],
+  props: [{ type: 'drum', x: 850, y: 1290, drop: 'burger' }, { type: 'crate', x: 520, y: 1480, drop: 'pipe' }, { type: 'crate', x: 600, y: 925, drop: 'chicken' }, { type: 'drum', x: 560, y: 632, drop: 'cash' }, { type: 'wall', x: 560, y: 1272, drop: '1up' }],
   waves: [
-    { trigger: R(260, 1240, 1100, 1600), cam: [32, 996], spawns: [{ type: 'rivet', x: 700, y: 1400, enter: 'drop', v: 1 }, { type: 'spoke', x: 0, y: 1460, enter: 'right', delay: 1, v: 2 }, { type: 'strobe', x: 0, y: 1330, enter: 'right', delay: 2.4, v: 3 }, { type: 'rivet', x: 0, y: 1500, enter: 'left', delay: 3.8 }] },
+    { trigger: R(200, 1240, 1100, 1600), cam: [32, 996], spawns: [{ type: 'rivet', x: 700, y: 1400, enter: 'drop', v: 1 }, { type: 'spoke', x: 0, y: 1460, enter: 'right', delay: 1, v: 2 }, { type: 'strobe', x: 0, y: 1330, enter: 'right', delay: 2.4, v: 3 }, { type: 'rivet', x: 0, y: 1500, enter: 'left', delay: 3.8 }] },
     { trigger: R(0, 895, 1024, 940), cam: [32, 560], say: 'DON\'T LOOK DOWN!', spawns: [{ type: 'vixie', x: 600, y: 920, enter: 'drop', v: 3 }, { type: 'rivet', x: 900, y: 922, enter: 'drop', delay: 1.2, v: 2 }, { type: 'static', x: 380, y: 920, enter: 'drop', delay: 2.8, v: 2 }] },
     { trigger: R(0, 610, 1024, 648), cam: [32, 270], spawns: [{ type: 'spoke', x: 600, y: 630, enter: 'drop', v: 3 }, { type: 'strobe', x: 900, y: 632, enter: 'drop', delay: 1, v: 1 }, { type: 'grease', x: 420, y: 630, enter: 'drop', delay: 2.6, v: 3 }] },
   ],

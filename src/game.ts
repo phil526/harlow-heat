@@ -2249,7 +2249,7 @@ export class Game {
   }
   // ---------- where to go next ----------
   static ROUTE: Record<string, string> = { street: 'alley', diner: 'alley', basement: 'street', alley: 'roof', roof: 'cinema', quay: 'warehouse', warehouse: 'stacks', coldstore: 'warehouse', stacks: 'crane', crane: 'ship' };
-  static HOWTO: Record<string, string> = { quay: 'INTO WAREHOUSE 9: PRESS UP AT THE DOOR', warehouse: 'UP THE STAIRS TO THE YARD DOOR', coldstore: 'BACK OUT TO THE WAREHOUSE', stacks: 'CLIMB THE STACKS TO THE CRANE', crane: 'JUMP DOWN ONTO THE SHIP!', street: 'HEAD UP THE ALLEY: PRESS UP AT THE ARROW', diner: 'OUT THROUGH THE KITCHEN DOOR: PRESS UP', basement: 'BACK UP THE LADDER TO THE STREET', alley: 'CLIMB TO THE TOP: PRESS UP AT THE ROOF LADDER', roof: 'SMASH IN THROUGH THE SKYLIGHT: PRESS UP ON IT' };
+  static HOWTO: Record<string, string> = { quay: 'INTO WAREHOUSE 9: PRESS UP AT THE DOOR', warehouse: 'UP THE STAIRS TO THE YARD DOOR', coldstore: 'BACK OUT TO THE WAREHOUSE', stacks: 'CLIMB THE STACKS TO THE CRANE', crane: 'JUMP DOWN ONTO THE SHIP!', street: 'THROUGH THE GAP IN THE FENCE, PAST THE ROADBLOCK', diner: 'OUT THROUGH THE KITCHEN DOOR: PRESS UP', basement: 'BACK UP THE LADDER TO THE STREET', alley: 'CLIMB TO THE TOP: PRESS UP AT THE ROOF LADDER', roof: 'SMASH IN THROUGH THE SKYLIGHT: PRESS UP ON IT' };
   mainExit() { const to = Game.ROUTE[this.room.id]; return this.room.exits.find((e) => e.to === to) || null; }
   objective(): { text: string; target: { x: number; y: number } | null; exit: Exit | null; dir: string } | null {
     if (this.result || this.vs || this.intro || this.room.id === 'test') return null;
