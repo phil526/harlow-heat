@@ -149,6 +149,8 @@ export class Game {
   skyHole: { x: number; y: number; t: number } | null = null; skyY0 = 0;
   // God mode: endless health, heat and lives, no clock; freeze = every enemy just stands there
   god = false; godFreeze = false;
+  // God mode extras: full heat, every hit a KO, waves normal / off / one thug type only, game speed, hitboxes, info readout
+  godHeat = false; godOneHit = false; godWaves = 'normal'; godSpeed = 1; godBoxes = false; godInfo = false;
   goT = 0; banner = ''; bannerT = 0; result: '' | 'clear' | 'over' = ''; resultT = 0; slow = 1; slowT = 0; bossDead = false;
   pre: { room: string; wave: number; idx: Set<number> } | null = null;   // a gang already hanging about where the next wave starts
   waveProg: Record<string, number> = {}; visited = new Set<string>(); roomsDone = new Set<string>(); stats = { kos: 0, items: 0, secrets: 0 };
@@ -287,7 +289,8 @@ export class Game {
     if (this.slowT > 0) { this.slowT -= dtReal; if (this.slowT <= 0) this.slow = 1; }
     let dt = Math.min(dtReal, 1 / 30) * this.slow;
     this.time += dt; if (!this.result) this.playT += dt;
-    if (this.god) { this.timer = 99; for (const h of this.heroes) if (!h.out && h.state !== 'dead') { h.hp = h.maxHp; h.heat = 100; h.lives = Math.max(h.lives, 3); } }
+    if (this.god) { this.timer = 99; for (const h of this.heroes) if (!h.out && h.state !== 'dead') { h.hp = h.maxHp; h.lives = Math.max(h.lives, 3); } }
+    if (this.godHeat) for (const h of this.heroes) if (!h.out && h.state !== 'dead' && h.state !== 'super') h.heat = 100;
     if (this.fadeDir) { this.fade = clamp(this.fade + this.fadeDir * dtReal * 3.2, 0, 1); if (this.fade === 0 && this.fadeDir < 0) this.fadeDir = 0; }
     if (this.nextRoom) {
       // the hero walks in through the door, climbs out of sight or leaps through the skylight, then the screen fades
@@ -1058,7 +1061,8 @@ export class Game {
     if (e.invuln > 0 || e.state === 'dead') return;
     if (e instanceof Enemy && e.def.boss && from instanceof Hero && e.hp > 0 && this.readMove(e, from)) return;
     if (e instanceof Hero && e.combo) this.endCombo(e, true);
-    if (e instanceof Hero) { dmg = Math.max(1, Math.round(dmg * diffK().dmg)); if (!e.cpu) this.dmgTaken += dmg; }
+    if (e instanceof Hero) { dmg = Math.max(1, Math.round(dmg * diffK().dmg)); if (this.god) dmg = 0; if (!e.cpu) this.dmgTaken += dmg; }
+    if (e instanceof Enemy && this.godOneHit && from instanceof Hero && !e.dummy) dmg = Math.max(dmg, e.hp);
     const dir = from ? (Math.sign(e.x - from.x) || from.face) : 1;
     if (e instanceof Enemy) { if (e.hpTrail < e.hp) e.hpTrail = e.hp; e.trailWait = 0.4; }
     e.hp = Math.max(0, e.hp - dmg); e.shake = 0.18; e.flash = 0.09; e.flashN = -1; e.squash = 0.16; e.hitLow = low;
@@ -2036,6 +2040,9 @@ export class Game {
       const p = this.pending[i]; p.at -= dt;
       if (p.at <= 0) { this.pending.splice(i, 1); this.spawnEnemy(p.s.type, p.s.x, p.s.y, p.s.enter || 'here', p.wave, p.s.v || 0); }
     }
+    if (this.godWaves === 'off') { if (this.waveLive) { this.waveLive = false; this.lock = null; } return; }
+    // God mode 'only one type': every thug in a normal wave is swapped for the picked one (boss waves stay as they are)
+    const only = (s: any, w: any) => (this.godWaves !== 'normal' && !w.boss && !ENEMIES[s.type]?.boss ? { ...s, type: this.godWaves, v: 0 } : s);
     if (this.waveLive) {
       const cw = W[this.waveI];
       if (cw.boss && !this.pending.some((p) => p.wave === this.waveI && ENEMIES[p.s.type]?.boss) && !this.enemies.some((e) => e.def.boss && (e.hp > 0 || e.state === 'bossdie'))) {
@@ -2063,20 +2070,20 @@ export class Game {
           const cand = w.spawns.map((s, i) => ({ s, i })).filter(({ s }) => !ENEMIES[s.type]?.boss && (s.delay || 0) <= 1.5 && s.enter !== 'door').slice(0, 3);
           if (cand.length >= 2) cand.forEach(({ s, i }, k) => {
             const x = gx + (k - (cand.length - 1) / 2) * 75 + rnd(-12, 12); if (!this.walkable(x, s.y)) return;
-            const e = this.spawnEnemy(s.type, x, s.y, 'here', this.waveI, s.v || 0); e.set('loiter'); e.face = Math.sign(gx - x) || -1; pre.idx.add(i);
+            const o = only(s, w); const e = this.spawnEnemy(o.type, x, s.y, 'here', this.waveI, o.v || 0); e.set('loiter'); e.face = Math.sign(gx - x) || -1; pre.idx.add(i);
           });
         }
       }
       if (this.heroes.some((h) => !h.out && inR(w.trigger, h.x, h.y))) {
         this.waveLive = true; this.lock = w.cam ? { x: clamp(w.cam[0], 0, this.room.w - VW), y: w.cam[1] < 0 ? -1 : clamp(w.cam[1], 0, this.room.h - VH) } : null;
         const pre = this.pre && this.pre.room === this.room.id && this.pre.wave === this.waveI ? this.pre.idx : null;
-        w.spawns.forEach((s, i) => { if (!pre?.has(i)) this.pending.push({ at: s.delay || 0, s: { ...s, enter: this.entryMode(s, w) }, wave: this.waveI }); });
+        w.spawns.forEach((s, i) => { if (!pre?.has(i)) this.pending.push({ at: s.delay || 0, s: { ...only(s, w), enter: this.entryMode(s, w) }, wave: this.waveI }); });
         this.wakeGang(this.waveI);
         if (w.say) { this.banner = w.say; this.bannerT = 2; }
       }
     }
   }
-  exitOpen(ex: Exit) { return ex.always || this.waveI >= this.room.waves.length || (ex.afterWave !== undefined && this.waveI > ex.afterWave && !this.waveLive); }
+  exitOpen(ex: Exit) { return ex.always || this.godWaves === 'off' || this.waveI >= this.room.waves.length || (ex.afterWave !== undefined && this.waveI > ex.afterWave && !this.waveLive); }
   updateExits() {
     if (this.nextRoom || this.result) return;
     for (const ex of this.room.exits) {
@@ -2314,6 +2321,38 @@ export class Game {
   }
 
   // ---------- drawing ----------
+  // God mode hitboxes: blue = a fighter's body, yellow = a hero's swing, red = a thug's attack, thin band = the lane a hit can reach
+  drawGodBoxes(g: CanvasRenderingContext2D) {
+    const cx = Math.round(this.cam.x), cy = Math.round(this.cam.y);
+    g.save(); g.lineWidth = 2;
+    const body = (a: Actor, col: string) => {
+      const x = a.x - cx, y = a.y - cy - a.z;
+      g.strokeStyle = col; g.strokeRect(x - 30, y - a.height, 60, a.height);
+      g.fillStyle = col; g.fillRect(x - 3, a.y - cy - 3, 6, 6);
+      g.globalAlpha = 0.25; g.strokeRect(x - 36, a.y - cy - 42, 72, 84); g.globalAlpha = 1;
+    };
+    for (const e of this.enemies) {
+      if (e.gone || (e.hp <= 0 && e.state === 'dead')) continue;
+      body(e, '#5cc8ff');
+      if (e.atk && (e.state === 'wind' || e.state === 'strike')) {
+        const r = e.atk.reach || 80, x0 = e.x - cx, y = e.y - cy - e.z;
+        g.fillStyle = e.state === 'strike' ? 'rgba(255,60,60,0.35)' : 'rgba(255,60,60,0.12)'; g.strokeStyle = '#ff4040';
+        const xa = e.face > 0 ? x0 : x0 - r; g.fillRect(xa, y - e.height * 0.8, r, e.height * 0.6); g.strokeRect(xa, y - e.height * 0.8, r, e.height * 0.6);
+      }
+    }
+    for (const h of this.heroes) {
+      if (h.out) continue;
+      body(h, '#7cff8a');
+      const hit = h.state === 'attack' ? h.def.combo[h.step] : null;
+      if (hit) {
+        const x0 = h.x - cx, y = h.y - cy - h.z, r = hit.reach * 1.2 + 24, live = h.t >= hit.at && !h.landed;
+        const xa = h.face > 0 ? x0 - 36 : x0 - r; g.fillStyle = live ? 'rgba(255,225,74,0.45)' : 'rgba(255,225,74,0.15)'; g.strokeStyle = '#ffe14a';
+        g.fillRect(xa, y - h.height * 0.85, r + 36, h.height * 0.6); g.strokeRect(xa, y - h.height * 0.85, r + 36, h.height * 0.6);
+      }
+    }
+    for (const p of this.props) { if ((p as any).gone || p.hp <= 0) continue; g.strokeStyle = '#c08aff'; g.strokeRect(p.x - cx - 26, p.y - cy - p.height, 52, p.height); }
+    g.restore();
+  }
   draw(g: CanvasRenderingContext2D) {
     this.drawN++;
     const room = this.room; const bg = ART.bg[room.bg];

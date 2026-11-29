@@ -23,10 +23,10 @@ addEventListener('resize', resize); resize();
 skinButtons(); initTouch(document.getElementById('touch')!);
 
 const FONT = '"Press Start 2P", monospace';
-type Scene = 'loading' | 'title' | 'select' | 'game' | 'help' | 'ride' | 'comic' | 'options' | 'levelend' | 'scores';
+type Scene = 'loading' | 'godsetup' | 'title' | 'select' | 'game' | 'help' | 'ride' | 'comic' | 'options' | 'levelend' | 'scores';
 let scene: Scene = 'loading'; let loadF = 0; let t = 0;
 let game: Game | null = null; let paused = false; let pauseSel = 0;
-let menuSel = 0; const MENU = ['1 PLAYER', '1 PLAYER + CPU PARTNER', '2 PLAYERS', 'SKIP TO THE RIDE', 'TEST STAGE (GOD MODE)', 'OPTIONS', 'HIGH SCORES', 'CONTROLS']; const MY0 = VH - 222, MDY = 26;
+let menuSel = 0; const MENU = ['1 PLAYER', '1 PLAYER + CPU PARTNER', '2 PLAYERS', 'SKIP TO THE RIDE', 'GOD MODE', 'OPTIONS', 'HIGH SCORES', 'CONTROLS']; const MY0 = VH - 222, MDY = 26;
 let testStage = false;
 let rideOnly = false; let ride: Ride | null = null; let trans: { img: HTMLCanvasElement; t: number } | null = null;
 let mode = 0; let sel = { p1dev: '', p1: 0, p2dev: '', p2: 1, p1ok: false, p2ok: false, o1: 0, o2: 0 };
@@ -64,13 +64,15 @@ function anyPressed(devs: Device[], k: 'attackP' | 'startP' | 'jumpP') { return 
 // ---------------- scenes ----------------
 function updateTitle(devs: Device[]) {
   sfx.music('title');
-  if (tap) { const i = Math.round((tap.y - MY0) / MDY); tap = null; if (i >= 0 && i < MENU.length) { menuSel = i; if (i >= 5) { openMenu(i); return; } if (i === 2 && touch.active) { menuSel = 1; } rideOnly = menuSel === 3; testStage = menuSel === 4; mode = rideOnly || testStage ? (testStage ? 0 : 1) : menuSel; sel = { p1dev: touch.active ? 'touch' : 'kbA', p1: 0, p2dev: '', p2: 1, p1ok: false, p2ok: false, o1: 0, o2: 0 }; scene = 'select'; sfx.play('menuOk'); return; } }
+  if (tap) { const i = Math.round((tap.y - MY0) / MDY); tap = null; if (i >= 0 && i < MENU.length) { menuSel = i; if (i >= 5) { openMenu(i); return; } if (i === 4) { setDev = touch.active ? 'touch' : 'kbA'; setSel = SETUP_ROWS.length - 2; scene = 'godsetup'; sfx.play('menuOk'); return; } devRun = null; if (i === 2 && touch.active) { menuSel = 1; } rideOnly = menuSel === 3; testStage = menuSel === 4; mode = rideOnly || testStage ? (testStage ? 0 : 1) : menuSel; sel = { p1dev: touch.active ? 'touch' : 'kbA', p1: 0, p2dev: '', p2: 1, p1ok: false, p2ok: false, o1: 0, o2: 0 }; scene = 'select'; sfx.play('menuOk'); return; } }
   for (const d of devs) {
     if (d.pad.upP) { menuSel = (menuSel + MENU.length - 1) % MENU.length; sfx.play('menuMove'); }
     if (d.pad.downP) { menuSel = (menuSel + 1) % MENU.length; sfx.play('menuMove'); }
     if (d.pad.attackP || d.pad.startP || d.pad.jumpP) {
       sfx.play('menuOk');
       if (menuSel >= 5) { openMenu(menuSel); return; }
+      if (menuSel === 4) { setDev = d.id; setSel = SETUP_ROWS.length - 2; scene = 'godsetup'; return; }
+      devRun = null;
       rideOnly = menuSel === 3; testStage = menuSel === 4; mode = testStage ? 0 : rideOnly ? 1 : menuSel; sel = { p1dev: d.id, p1: 0, p2dev: '', p2: 1, p1ok: false, p2ok: false, o1: 0, o2: 0 }; scene = 'select'; return;
     }
   }
@@ -180,6 +182,7 @@ function startGame(given?: { hero: 'brick' | 'kat'; device: string; outfit?: num
     if (e === 'over') { sfx.music('over'); sfx.say('a_over', 3); }
   };
   sfx.music(stage === 2 ? 'night' : 'street'); setTimeout(() => { if (game) sfx.say(game.vo(game.heroes[0], 'start'), 2); }, 1200);
+  if (devRun) applyDev(devRun);
   (window as any).__hh.game = game;
 }
 
@@ -188,61 +191,150 @@ function startTest() {
   const gm = game!; gm.god = true; gm.enterRoom('test', null); gm.banner = 'TEST STAGE'; gm.bannerT = 2; gm.godSpawn('dummy');
   sfx.music('inside');
 }
-// ---- God mode panel (from the pause menu): rows, left/right changes a value, attack does it, jump goes back
+// ---- God mode: a full set-up screen from the title, and a smaller panel from the pause menu
 const GOD_ROOMS: [string, string][] = [['street', 'KESSLER AVENUE'], ['diner', "DOT'S DINER"], ['basement', 'PAWN SHOP BASEMENT'], ['alley', 'BACK ALLEY'], ['roof', 'ROOFTOPS'], ['cinema', 'THE ROXY'], ['test', 'TEST STAGE'], ['ride', 'THE RIDE'], ['quay', '2: THE QUAY'], ['warehouse', '2: WAREHOUSE 9'], ['coldstore', '2: COLD STORE'], ['stacks', '2: CONTAINER STACKS'], ['crane', '2: THE CRANE'], ['ship', '2: THE RUSTY MARY']];
+const STAGE2_ROOMS = ['quay', 'warehouse', 'coldstore', 'stacks', 'crane', 'ship'];
 const GOD_FOES = ['dummy', 'rivet', 'strobe', 'spoke', 'vixie', 'static', 'grease', 'mama', 'bulkhead', 'hook', 'kane'];
+const WAVE_FOES = GOD_FOES.filter((k) => k !== 'dummy' && !ENEMIES[k].boss);
+const SPEEDS = [1, 0.5, 0.25, 2];
+type Dev = { room: number; hero: number; cpu: boolean; waves: number; spawn: number; count: number; inv: boolean; oneHit: boolean; heat: boolean; freeze: boolean; speed: number; boxes: boolean; info: boolean };
+const DEV_OFF: Dev = { room: 0, hero: 1, cpu: false, waves: 0, spawn: 0, count: 1, inv: false, oneHit: false, heat: false, freeze: false, speed: 0, boxes: false, info: false };
+// the set-up screen remembers what you picked last time (this browser only)
+let DEV: Dev = { ...DEV_OFF, inv: true };
+try { const j = localStorage.getItem('hh_god'); if (j) DEV = { ...DEV, ...JSON.parse(j) }; } catch { /* storage blocked */ }
+const saveDev = () => { try { localStorage.setItem('hh_god', JSON.stringify(DEV)); } catch { /* storage blocked */ } };
+// the God mode settings for the run in progress; null = a normal game
+let devRun: Dev | null = null;
+const foeName = (k: string) => (k === 'dummy' ? 'TRAINING DUMMY' : ENEMIES[k].name);
+const wavesName = (i: number) => (i === 0 ? 'NORMAL' : i === 1 ? 'OFF' : 'ONLY ' + foeName(WAVE_FOES[i - 2]));
+const onOff = (b: boolean) => (b ? 'ON' : 'OFF');
+const cyc = (v: number, d: number, n: number) => (v + d + n) % n;
+function applyDev(D: Dev) {
+  if (game) { game.god = D.inv; game.godFreeze = D.freeze; game.godHeat = D.heat; game.godOneHit = D.oneHit; game.godWaves = D.waves === 0 ? 'normal' : D.waves === 1 ? 'off' : WAVE_FOES[D.waves - 2]; game.godSpeed = SPEEDS[D.speed]; game.godBoxes = D.boxes; game.godInfo = D.info; }
+  if (ride) ride.god = D.inv;
+}
+const runSpeed = () => (devRun ? SPEEDS[devRun.speed] : 1);
+type Row = { label: () => string; change?: (d: number) => void; act?: () => void; tog?: boolean };
+const tg = (name: string, k: 'inv' | 'oneHit' | 'heat' | 'freeze' | 'boxes' | 'info' | 'cpu', D: () => Dev, after?: () => void): Row => ({ label: () => name + ': ' + onOff(D()[k]), tog: true, change: () => { D()[k] = !D()[k]; after?.(); } });
+// rows shared by both screens
+function devRows(D: () => Dev, after: () => void): Row[] {
+  return [
+    tg('INVINCIBLE', 'inv', D, after), tg('ONE-HIT KOS', 'oneHit', D, after), tg('FULL HEAT METER', 'heat', D, after), tg('FREEZE ENEMIES', 'freeze', D, after),
+    { label: () => 'ENEMY WAVES: < ' + wavesName(D().waves) + ' >', change: (d) => { D().waves = cyc(D().waves, d, WAVE_FOES.length + 2); after(); } },
+    { label: () => 'GAME SPEED: < ' + SPEEDS[D().speed] + 'x >', change: (d) => { D().speed = cyc(D().speed, d, SPEEDS.length); after(); } },
+    tg('SHOW HITBOXES', 'boxes', D, after), tg('SHOW INFO', 'info', D, after),
+  ];
+}
+// the set-up screen (title > GOD MODE)
+let setSel = 0, setDev = 'kbA';
+const SETUP_ROWS: Row[] = [
+  { label: () => 'START IN: < ' + GOD_ROOMS[DEV.room][1] + ' >', change: (d) => { DEV.room = cyc(DEV.room, d, GOD_ROOMS.length); } },
+  { label: () => 'FIGHTER: < ' + HEROES[IDS[DEV.hero]].name + ' >', change: (d) => { DEV.hero = cyc(DEV.hero, d, 2); } },
+  tg('CPU PARTNER', 'cpu', () => DEV),
+  { label: () => 'SPAWN AT START: < ' + (DEV.spawn ? foeName(GOD_FOES[DEV.spawn - 1]) : 'NOTHING') + ' >', change: (d) => { DEV.spawn = cyc(DEV.spawn, d, GOD_FOES.length + 1); } },
+  { label: () => 'HOW MANY: < ' + DEV.count + ' >', change: (d) => { DEV.count = cyc(DEV.count - 1, d, 6) + 1; } },
+  ...devRows(() => DEV, () => {}),
+  { label: () => 'START', act: () => startGod() },
+  { label: () => 'BACK TO THE TITLE', act: () => { scene = 'title'; saveDev(); } },
+];
+function startGod() {
+  saveDev(); devRun = { ...DEV }; const D = devRun;
+  const hero = IDS[D.hero], players: { hero: 'brick' | 'kat'; device: string }[] = [{ hero, device: setDev }];
+  if (D.cpu) players.push({ hero: hero === 'kat' ? 'brick' : 'kat', device: 'cpu' });
+  const id = GOD_ROOMS[D.room][0]; run = newRun();
+  if (id === 'ride') { stagePlayers = players.map((p) => ({ ...p })); startRide(players.map((p) => ({ ...p, score: 0 })), null); applyDev(D); return; }
+  startGame(players, STAGE2_ROOMS.includes(id) ? 2 : 1);
+  const gm = game!; if (gm.room.id !== id) { gm.result = ''; gm.vs = null; gm.nextRoom = null; gm.enterRoom(id, null); }
+  if (id === 'test') gm.godSpawn('dummy');
+  gm.banner = 'GOD MODE'; gm.bannerT = 2;
+  if (D.spawn) {
+    const k = GOD_FOES[D.spawn - 1], n = ENEMIES[k]?.boss ? 1 : D.count;
+    for (let i = 0; i < n; i++) { const e = gm.godSpawn(k); const nx = e.x + (i % 3) * 70 * Math.sign(e.x - gm.heroes[0].x || 1), ny = e.y + (i % 2 ? 30 : -30) * Math.min(1, i); if (gm.walkable(nx, ny)) { e.x = nx; e.y = ny; } }
+  }
+}
+// the in-game panel (pause > GOD MODE): the same switches plus GO TO / SPAWN / CLEAR
 let godOpen = false, godSel = 0, godRoom = 0, godFoe = 0;
-const GOD_ROWS = 6, GY0 = 150, GDY = 50;
-function godLabel(i: number) {
-  const gm = game!;
-  if (i === 0) return 'INFINITE ENERGY: ' + (gm.god ? 'ON' : 'OFF');
-  if (i === 1) return 'GO TO: < ' + GOD_ROOMS[godRoom][1] + ' >';
-  if (i === 2) return 'SPAWN: < ' + (GOD_FOES[godFoe] === 'dummy' ? 'TRAINING DUMMY' : ENEMIES[GOD_FOES[godFoe]].name) + ' >';
-  if (i === 3) return 'FREEZE ENEMIES: ' + (gm.godFreeze ? 'ON' : 'OFF');
-  if (i === 4) return 'CLEAR ALL ENEMIES';
-  return 'BACK TO THE GAME';
+const curDev = () => devRun!;
+const GAME_ROWS: Row[] = [
+  ...devRows(curDev, () => applyDev(curDev())),
+  { label: () => 'GO TO: < ' + GOD_ROOMS[godRoom][1] + ' >', change: (d) => { godRoom = cyc(godRoom, d, GOD_ROOMS.length); }, act: () => godGo() },
+  { label: () => 'SPAWN: < ' + foeName(GOD_FOES[godFoe]) + ' >', change: (d) => { godFoe = cyc(godFoe, d, GOD_FOES.length); }, act: () => { if (game) game.godSpawn(GOD_FOES[godFoe]); godOpen = false; paused = false; } },
+  { label: () => 'CLEAR ALL ENEMIES', act: () => { const gm = game; if (gm) { gm.enemies = []; gm.pending = []; gm.vs = null; gm.hazards = []; } } },
+  { label: () => 'BACK TO THE GAME', act: () => { godOpen = false; paused = false; } },
+];
+const RIDE_ROWS: Row[] = [
+  tg('INVINCIBLE', 'inv', curDev, () => applyDev(curDev())),
+  { label: () => 'GAME SPEED: < ' + SPEEDS[curDev().speed] + 'x >', change: (d) => { curDev().speed = cyc(curDev().speed, d, SPEEDS.length); } },
+  tg('SHOW INFO', 'info', curDev),
+  { label: () => 'GO TO: < ' + GOD_ROOMS[godRoom][1] + ' >', change: (d) => { godRoom = cyc(godRoom, d, GOD_ROOMS.length); }, act: () => godGo() },
+  { label: () => 'BACK TO THE RIDE', act: () => { godOpen = false; paused = false; } },
+];
+function openGodPanel() {
+  if (!devRun) devRun = { ...DEV_OFF, hero: DEV.hero };
+  godOpen = true; godSel = 0; sfx.play('menuOk');
 }
-function godChange(i: number, d: number) {
-  if (i === 1) godRoom = (godRoom + d + GOD_ROOMS.length) % GOD_ROOMS.length;
-  else if (i === 2) godFoe = (godFoe + d + GOD_FOES.length) % GOD_FOES.length;
-  else { godDo(i); return; }
-  sfx.play('menuMove');
+function godGo() {
+  const id = GOD_ROOMS[godRoom][0]; godOpen = false; paused = false; const D = devRun!;
+  const heroes = game ? game.heroes.map((h) => ({ hero: h.def.id as 'brick' | 'kat', device: h.cpu ? 'cpu' : h.device, score: h.score }))
+    : ride!.heroes.map((h) => ({ hero: (h.atlas === 'bike_kat' ? 'kat' : 'brick') as 'brick' | 'kat', device: h.cpu ? 'cpu' : h.device, score: h.cash }));
+  if (id === 'ride') { if (scene === 'ride') return; startRide(heroes, null); applyDev(D); return; }
+  const stage = STAGE2_ROOMS.includes(id) ? 2 : 1;
+  if (!game) { sfx.engine(0); startGame(heroes, stage); }
+  const gm = game!; gm.result = ''; gm.vs = null; gm.nextRoom = null; gm.stage = stage; gm.enterRoom(id, null); if (id === 'test') gm.godSpawn('dummy');
 }
-function godDo(i: number) {
-  const gm = game!; sfx.play('menuOk');
-  if (i === 0) gm.god = !gm.god;
-  else if (i === 3) gm.godFreeze = !gm.godFreeze;
-  else if (i === 4) { gm.enemies = []; gm.pending = []; gm.vs = null; gm.hazards = []; }
-  else if (i === 5) { godOpen = false; paused = false; }
-  else if (i === 1) {
-    const id = GOD_ROOMS[godRoom][0]; godOpen = false; paused = false;
-    if (id === 'ride') { const riders = gm.heroes.map((h) => ({ hero: h.def.id as 'brick' | 'kat', device: h.cpu ? 'cpu' : h.device, score: h.score })); const god = gm.god; startRide(riders, null); if (ride) ride.god = god; return; }
-    gm.result = ''; gm.vs = null; gm.nextRoom = null; if (['quay', 'warehouse', 'coldstore', 'stacks', 'crane', 'ship'].includes(id)) gm.stage = 2; gm.enterRoom(id, null); if (id === 'test') gm.godSpawn('dummy');
-  } else if (i === 2) { gm.godSpawn(GOD_FOES[godFoe]); godOpen = false; paused = false; }
-}
-function updateGod(devs: Device[]) {
+// rows: up/down pick, left/right change, attack does it (or flips a switch), jump goes back; tap a row, tap its ends to change
+function rowsGeom(n: number) { const dy = Math.min(50, Math.floor(400 / n)); return { y0: 86 + Math.max(0, (400 - dy * n) / 2), dy, bh: Math.min(44, dy - 4) }; }
+function rowsInput(rows: Row[], sel: number, devs: Device[], back: () => void): number {
+  const G = rowsGeom(rows.length);
+  const fire = (r: Row, d: number) => { if (r.change && (d !== 0 || !r.act)) { r.change(d || 1); sfx.play(r.tog ? 'menuOk' : 'menuMove'); } else if (r.act) { sfx.play('menuOk'); r.act(); } };
   if (tap) {
     const p = tap; tap = null;
-    for (let i = 0; i < GOD_ROWS; i++) { const y = GY0 + i * GDY; if (Math.abs(p.x - VW / 2) < 300 && p.y > y - 30 && p.y < y + 16) { godSel = i; if ((i === 1 || i === 2) && Math.abs(p.x - VW / 2) > 170) godChange(i, p.x < VW / 2 ? -1 : 1); else godDo(i); return; } }
+    for (let i = 0; i < rows.length; i++) { const y = G.y0 + i * G.dy; if (Math.abs(p.x - VW / 2) < 300 && p.y > y - G.bh + 10 && p.y < y + 14) { const ends = !rows[i].tog && rows[i].change && Math.abs(p.x - VW / 2) > 170; fire(rows[i], ends ? (p.x < VW / 2 ? -1 : 1) : 0); return i; } }
+    return sel;
   }
   for (const d of devs) {
-    if (d.pad.upP) { godSel = (godSel + GOD_ROWS - 1) % GOD_ROWS; sfx.play('menuMove'); }
-    if (d.pad.downP) { godSel = (godSel + 1) % GOD_ROWS; sfx.play('menuMove'); }
-    if (d.pad.leftP || d.pad.rightP) godChange(godSel, d.pad.leftP ? -1 : 1);
-    if (d.pad.attackP) { godDo(godSel); return; }
-    if (d.pad.jumpP || d.pad.startP) { godOpen = false; sfx.play('menuMove'); return; }
+    if (d.pad.upP) { sel = (sel + rows.length - 1) % rows.length; sfx.play('menuMove'); }
+    if (d.pad.downP) { sel = (sel + 1) % rows.length; sfx.play('menuMove'); }
+    if ((d.pad.leftP || d.pad.rightP) && rows[sel].change) fire(rows[sel], d.pad.leftP ? -1 : 1);
+    if (d.pad.attackP) { fire(rows[sel], 0); return sel; }
+    if (d.pad.jumpP || d.pad.startP) { sfx.play('menuMove'); back(); return sel; }
   }
+  return sel;
 }
+function drawRows(title: string, sub: string, rows: Row[], sel: number) {
+  const G = rowsGeom(rows.length), fs = G.dy >= 40 ? 13 : 11;
+  text(title, VW / 2, 52, 24, '#ffe14a'); if (sub) text(sub, VW / 2, 74, 9, '#ff7a8a');
+  rows.forEach((r, i) => {
+    const y = G.y0 + i * G.dy, on = sel === i;
+    g.fillStyle = on ? 'rgba(255,225,74,0.2)' : 'rgba(255,255,255,0.07)'; g.fillRect(VW / 2 - 300, y - G.bh + 10, 600, G.bh);
+    g.strokeStyle = on ? '#ffe14a' : 'rgba(255,255,255,0.3)'; g.lineWidth = 2; g.strokeRect(VW / 2 - 300, y - G.bh + 10, 600, G.bh);
+    const s = r.label(), col = on ? '#ffe14a' : s.endsWith(': ON') ? '#7cff8a' : '#e8e0ff';
+    text(s, VW / 2, y + 10 - G.bh / 2 + fs / 2, fs, col);
+  });
+  text(touch.active ? 'TAP A ROW · TAP THE ENDS OF A < > ROW TO CHANGE IT' : 'UP/DOWN PICK · LEFT/RIGHT CHANGE · ATTACK DO IT · JUMP BACK', VW / 2, VH - 16, 9, '#a89cc8');
+}
+function updateGodSetup(devs: Device[]) { sfx.music('title'); setSel = rowsInput(SETUP_ROWS, setSel, devs, () => { scene = 'title'; saveDev(); }); }
+function drawGodSetup() {
+  g.drawImage(ART.keyart, 0, 0, VW, VH); g.fillStyle = 'rgba(10,4,25,0.88)'; g.fillRect(0, 0, VW, VH);
+  drawRows('GOD MODE', 'DEVELOPER OPTIONS · ALSO IN THE PAUSE MENU DURING PLAY', SETUP_ROWS, setSel);
+}
+function updateGod(devs: Device[]) { const rows = scene === 'ride' ? RIDE_ROWS : GAME_ROWS; godSel = Math.min(godSel, rows.length - 1); godSel = rowsInput(rows, godSel, devs, () => { godOpen = false; }); }
 function drawGod() {
-  g.fillStyle = 'rgba(10,4,25,0.85)'; g.fillRect(0, 0, VW, VH);
-  text('GOD MODE', VW / 2, 92, 26, '#ffe14a');
-  for (let i = 0; i < GOD_ROWS; i++) {
-    const y = GY0 + i * GDY, on = godSel === i;
-    g.fillStyle = on ? 'rgba(255,225,74,0.2)' : 'rgba(255,255,255,0.07)'; g.fillRect(VW / 2 - 300, y - 30, 600, 44);
-    g.strokeStyle = on ? '#ffe14a' : 'rgba(255,255,255,0.3)'; g.lineWidth = 2; g.strokeRect(VW / 2 - 300, y - 30, 600, 44);
-    text(godLabel(i), VW / 2, y, 13, on ? '#ffe14a' : '#e8e0ff');
-  }
-  text(touch.active ? 'TAP A ROW · TAP THE ENDS OF GO TO / SPAWN TO CHANGE' : 'UP/DOWN PICK · LEFT/RIGHT CHANGE · ATTACK DO IT · JUMP BACK', VW / 2, VH - 30, 9, '#a89cc8');
+  g.fillStyle = 'rgba(10,4,25,0.93)'; g.fillRect(0, 0, VW, VH);
+  drawRows('GOD MODE', '', scene === 'ride' ? RIDE_ROWS : GAME_ROWS, godSel);
+}
+// SHOW INFO: frame rate, where you are, how the waves stand
+let fpsS = 60;
+function drawInfo() {
+  fpsS += (1 / Math.max(1e-3, lastDt) - fpsS) * 0.05;
+  const L: string[] = ['FPS ' + Math.round(fpsS) + '  SPEED ' + runSpeed() + 'x'];
+  if (scene === 'game' && game) {
+    const gm = game, h = gm.heroes[0];
+    L.push('ROOM ' + gm.room.id + '  STAGE ' + gm.stage, 'WAVE ' + Math.min(gm.waveI + 1, gm.room.waves.length) + '/' + gm.room.waves.length + (gm.waveLive ? ' LIVE' : '') + '  WAVES ' + gm.godWaves.toUpperCase(),
+      'ENEMIES ' + gm.enemies.filter((e) => e.hp > 0 && !e.gone).length + '  COMING ' + gm.pending.length, 'P1 X ' + Math.round(h.x) + ' Y ' + Math.round(h.y) + '  ' + h.state.toUpperCase(), 'CAM ' + Math.round(gm.cam.x) + ',' + Math.round(gm.cam.y));
+  } else if (scene === 'ride' && ride) { const h = ride.heroes[0]; L.push('RIDE  Z ' + Math.round(h.z) + '  V ' + Math.round(h.speed)); }
+  g.fillStyle = 'rgba(10,4,25,0.7)'; g.fillRect(8, 130, 300, 10 + L.length * 15);
+  L.forEach((s, i) => text(s, 16, 146 + i * 15, 8, '#7cff8a', 'left'));
 }
 // pause menu: big tappable boxes (RESUME / GOD MODE / QUIT TO TITLE) for touch screens
 const PAUSE_ITEMS = ['RESUME', 'GOD MODE', 'QUIT TO TITLE'];
@@ -255,7 +347,7 @@ function drawPause() {
   g.fillStyle = 'rgba(10,4,25,0.75)'; g.fillRect(0, 0, VW, VH);
   text('PAUSED', VW / 2, 170, 30, '#ffe14a');
   PAUSE_ITEMS.forEach((s0, i) => {
-    const s = i === 1 && scene === 'ride' && ride ? 'GOD MODE: ' + (ride.god ? 'ON' : 'OFF') : s0;
+    const s = s0;
     const y = 240 + i * 64, on = pauseSel === i;
     g.fillStyle = on ? 'rgba(255,225,74,0.22)' : 'rgba(255,255,255,0.08)'; g.fillRect(VW / 2 - 190, y - 30, 380, 52);
     g.strokeStyle = on ? '#ffe14a' : 'rgba(255,255,255,0.35)'; g.lineWidth = 3; g.strokeRect(VW / 2 - 190, y - 30, 380, 52);
@@ -272,10 +364,10 @@ function updateGame(devs: Device[], dt: number) {
   if (godOpen && paused) { updateGod(devs); return; }
   if (owner && !gm.result) { paused = !paused; pauseSel = 0; sfx.play('menuMove'); }
   if (paused) {
-    const ti = pauseTap(); if (ti === 0) { paused = false; sfx.play('menuOk'); return; } if (ti === 1) { godOpen = true; godSel = 0; sfx.play('menuOk'); return; } if (ti === 2) { scene = 'title'; game = null; sfx.play('menuOk'); return; }
+    const ti = pauseTap(); if (ti === 0) { paused = false; sfx.play('menuOk'); return; } if (ti === 1) { openGodPanel(); return; } if (ti === 2) { scene = 'title'; game = null; sfx.play('menuOk'); return; }
     for (const d of devs) {
       if (d.pad.upP || d.pad.downP) { pauseSel = (pauseSel + (d.pad.downP ? 1 : PAUSE_ITEMS.length - 1)) % PAUSE_ITEMS.length; sfx.play('menuMove'); }
-      if (d.pad.attackP || d.pad.jumpP) { if (pauseSel === 0 || d.pad.jumpP) paused = false; else if (pauseSel === 1) { godOpen = true; godSel = 0; } else { scene = 'title'; game = null; } sfx.play('menuOk'); return; }
+      if (d.pad.attackP || d.pad.jumpP) { if (pauseSel === 0 || d.pad.jumpP) paused = false; else if (pauseSel === 1) { openGodPanel(); return; } else { scene = 'title'; game = null; } sfx.play('menuOk'); return; }
     }
     return;
   }
@@ -296,7 +388,7 @@ function updateGame(devs: Device[], dt: number) {
       sfx.play('menuOk');
     }
   }
-  gm.update(dt);
+  gm.update(dt * gm.godSpeed);
   if (gm.result === 'clear' && (gm.resultT > 8 || (gm.resultT > 3.5 && (tap || devs.some((d) => d.pad.attackP || d.pad.startP))))) {
     // story page, then on to the ride
     const riders = gm.heroes.filter((h) => h.lives > 0 || !h.out || !h.cpu).map((h) => ({ hero: h.def.id as 'brick' | 'kat', device: h.cpu ? 'cpu' : h.device, score: h.score }));
@@ -318,24 +410,25 @@ function startRide(players: { hero: 'brick' | 'kat'; device: string; score?: num
   if (snap) { trans = { img: snap, t: 0 }; ride.fade = 0; } else trans = null;
   ride.onDone = () => { sfx.play('menuOk'); sfx.music('clear'); };
   sfx.play('rev'); sfx.music('ride'); setTimeout(() => sfx.say('a_ride', 2), 600);
+  if (devRun) applyDev(devRun);
   (window as any).__hh.ride = ride;
 }
 function updateRide(devs: Device[], dt: number) {
   const r = ride!;
   const owner = devs.find((d) => d.pad.startP && r.heroes.some((h) => h.device === d.id));
   if (owner && r.state !== 'done') { paused = !paused; pauseSel = 0; sfx.play('menuMove'); }
+  if (godOpen && paused) { sfx.engine(0); updateGod(devs); return; }
   if (paused) {
     sfx.engine(0);
     for (const d of devs) {
       if (d.pad.upP || d.pad.downP) { pauseSel = (pauseSel + (d.pad.downP ? 1 : PAUSE_ITEMS.length - 1)) % PAUSE_ITEMS.length; sfx.play('menuMove'); }
-      if (d.pad.attackP || d.pad.jumpP) { if (pauseSel === 0 || d.pad.jumpP) paused = false; else if (pauseSel === 1) r.god = !r.god; else { scene = 'title'; ride = null; sfx.stopMusic(); sfx.engine(0); } sfx.play('menuOk'); return; }
+      if (d.pad.attackP || d.pad.jumpP) { if (pauseSel === 0 || d.pad.jumpP) paused = false; else if (pauseSel === 1) { openGodPanel(); return; } else { scene = 'title'; ride = null; sfx.stopMusic(); sfx.engine(0); } sfx.play('menuOk'); return; }
     }
-    // on the ride, God mode is just endless health
-    const ti = pauseTap(); if (ti === 0) { paused = false; sfx.play('menuOk'); } if (ti === 1) { r.god = !r.god; sfx.play('menuOk'); } if (ti === 2) { scene = 'title'; ride = null; sfx.stopMusic(); sfx.engine(0); sfx.play('menuOk'); }
+    const ti = pauseTap(); if (ti === 0) { paused = false; sfx.play('menuOk'); } if (ti === 1) { openGodPanel(); return; } if (ti === 2) { scene = 'title'; ride = null; sfx.stopMusic(); sfx.engine(0); sfx.play('menuOk'); }
     return;
   }
   const pads: Record<string, any> = {}; for (const d of devs) pads[d.id] = d.pad;
-  r.update(dt, pads); sfx.engine(r.engineLevel());
+  r.update(dt * runSpeed(), pads); sfx.engine(r.engineLevel());
   if (trans) { trans.t += dt; if (trans.t > 1.4) trans = null; }
   if (r.state === 'done' && r.resultT > r.dimAt + 3.5 && (tap || devs.some((d) => d.pad.attackP || d.pad.startP))) {
     const hu = r.heroes.filter((h) => !h.cpu); run.ride = hu.reduce((a, h) => a + h.cash, 0) - run.stage; run.place = Math.min(...hu.map((h) => h.place)); run.rideKos = hu.reduce((a, h) => a + h.kos, 0); run.secrets += r.secrets;
@@ -348,7 +441,8 @@ function updateRide(devs: Device[], dt: number) {
 function drawRide() {
   const r = ride!; r.draw(g);
   if (trans) { g.globalAlpha = Math.max(0, 1 - trans.t / 1.2); g.drawImage(trans.img, 0, 0, VW, VH); g.globalAlpha = 1; }
-  if (paused) drawPause();
+  if (devRun?.info && !paused) drawInfo();
+  if (paused) { if (godOpen) drawGod(); else drawPause(); }
 }
 // boss intro card: heroes on the left, the boss on the right, slammed in with a VS
 function drawVS(gm: Game) {
@@ -788,6 +882,7 @@ function btn(h: Hero, a: Action) {
   return padName(S.pad[a]).split(' / ')[0];
 }
 function updateHints(gm: Game, dt: number) {
+  if (devRun) { hint = null; hintQ = []; return; }
   if (hint) { hint.t -= dt; if (hint.t <= 0) hint = null; }
   if (!S.hints || S.hintsSeen || gm.result) return;
   const h = gm.heroes.find((x) => !x.cpu && !x.out); if (!h) return;
@@ -827,9 +922,9 @@ applyVolumes();
 }
 
 // ---------------- loop ----------------
-let last = performance.now();
+let last = performance.now(), lastDt = 1 / 60;
 function frame(now: number) {
-  const dt = Math.min(0.05, (now - last) / 1000); last = now; t += dt;
+  const dt = Math.min(0.05, (now - last) / 1000); last = now; t += dt; lastDt = dt;
   g.setTransform(K, 0, 0, K, 0, 0); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
   const devs = scene === 'loading' ? [] : pollInput();
   document.getElementById('touch')!.classList.toggle('inplay', (scene === 'game' || scene === 'ride') && !paused);
@@ -838,6 +933,7 @@ function frame(now: number) {
     g.fillStyle = '#120820'; g.fillRect(0, 0, VW, VH);
     text('HARLOW HEAT', VW / 2, VH / 2 - 20, 28, '#ff7a20'); bar(VW / 2 - 200, VH / 2 + 10, 400, 10, loadF, '#ffe14a', '#2a1840');
   } else if (scene === 'title') { updateTitle(devs); if (scene === 'title') drawTitle(); }
+  else if (scene === 'godsetup') { updateGodSetup(devs); if (scene === 'godsetup') drawGodSetup(); }
   else if (scene === 'help') { updateHelp(devs); drawHelp(); }
   else if (scene === 'comic') { updateComic(devs, dt); if (scene === 'comic') drawComic(); }
   else if (scene === 'options') { updateOptions(devs); if (scene === 'options') drawOptions(); }
@@ -846,7 +942,7 @@ function frame(now: number) {
   else if (scene === 'select') { updateSelect(devs); if (scene === 'select') drawSelect(); }
   else if (scene === 'game' && game) {
     updateGame(devs, dt);
-    if (game) { game.draw(g); drawHUD(game); }
+    if (game) { game.draw(g); if (game.godBoxes) game.drawGodBoxes(g); drawHUD(game); if (game.godInfo && !paused) drawInfo(); }
   }
   else if (scene === 'ride' && ride) { updateRide(devs, dt); if (ride) drawRide(); }
   if ((scene === 'game' && !game) || (scene === 'ride' && !ride)) scene = 'title';
