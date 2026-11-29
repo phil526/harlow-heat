@@ -7,7 +7,7 @@ const BOSS_CREW: Record<string, { flank: string[]; call: string; backup: string[
   torque: { flank: ['spoke', 'grease'], call: 'JACKALS! RIDE OUT!', backup: ['spoke', 'grease'], haz: 'drum', hazText: 'ROLL EM OUT!' },
   switch: { flank: ['rivet', 'static'], call: 'NEXT TRAIN, BOYS!', backup: ['rivet', 'spoke'], haz: 'chand', hazText: 'DROP THE LAMPS!' },
   ironside: { flank: ['rivet', 'grease'], call: 'SECURITY! FLOOR 40!', backup: ['grease', 'rivet'], haz: 'chand', hazText: 'CUT THE CABLES!' },
-  crane: { flank: ['grease', 'strobe'], call: 'GET ME THEIR HEADS!', backup: ['spoke', 'vixie'], haz: 'chand', hazText: 'BRING IT DOWN!' },
+  victor: { flank: ['grease', 'strobe'], call: 'GET ME THEIR HEADS!', backup: ['spoke', 'vixie'], haz: 'chand', hazText: 'BRING IT DOWN!' },
 };
 function walk4(h: { def: { id: string } }, k: number) { const a = h.def.id === 'kat' ? KAT_WALK : h.def.id === 'brick' ? BRICK_WALK : HX4.walk, n = a.length; return a[((Math.floor(k * n / 8) % n) + n) % n]; }
 import { Atlas, drawFrame, drawFrameX, silhouette, tinted, battered } from './sprites';

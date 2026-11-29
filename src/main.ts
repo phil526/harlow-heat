@@ -207,7 +207,7 @@ function startTest() {
 // ---- God mode: a full set-up screen from the title, and a smaller panel from the pause menu
 const GOD_ROOMS: [string, string][] = [['street', 'KESSLER AVENUE'], ['diner', "DOT'S DINER"], ['basement', 'PAWN SHOP BASEMENT'], ['alley', 'BACK ALLEY'], ['roof', 'ROOFTOPS'], ['cinema', 'THE ROXY'], ['test', 'TEST STAGE'], ['ride', 'THE RIDE'], ['quay', '2: THE QUAY'], ['warehouse', '2: WAREHOUSE 9'], ['coldstore', '2: COLD STORE'], ['stacks', '2: CONTAINER STACKS'], ['crane', '2: THE CRANE'], ['ship', '2: THE RUSTY MARY'], ['palace', '3: ROLLER PALACE'], ['lobby', '3: THE LOBBY'], ['rink', '3: THE RINK'], ['overpass', '4: ROUTE 9 OVERPASS'], ['clubhouse', '4: JACKALS CLUBHOUSE'], ['workshop', '4: THE WORKSHOP']];
 const STAGE_MUSIC: Record<number, string> = { 1: 'street', 2: 'night', 3: 'roxy', 4: 'street', 5: 'night', 6: 'roof', 7: 'roxy' };
-const GOD_FOES = ['dummy', 'rivet', 'strobe', 'spoke', 'vixie', 'static', 'grease', 'mama', 'bulkhead', 'hook', 'kane', 'halo', 'torque', 'switch', 'ironside', 'crane'];
+const GOD_FOES = ['dummy', 'rivet', 'strobe', 'spoke', 'vixie', 'static', 'grease', 'mama', 'bulkhead', 'hook', 'kane', 'halo', 'torque', 'switch', 'ironside', 'victor'];
 const WAVE_FOES = GOD_FOES.filter((k) => k !== 'dummy' && !ENEMIES[k].boss);
 const SPEEDS = [1, 0.5, 0.25, 2];
 type Dev = { room: number; hero: number; cpu: boolean; waves: number; spawn: number; count: number; inv: boolean; oneHit: boolean; heat: boolean; freeze: boolean; speed: number; boxes: boolean; info: boolean };
@@ -219,7 +219,7 @@ const saveDev = () => { try { localStorage.setItem('hh_god', JSON.stringify(DEV)
 // the God mode settings for the run in progress; null = a normal game
 let devRun: Dev | null = null;
 // bosses from later stages live in that stage's pack
-const FOE_PACK: Record<string, number> = { halo: 3, torque: 4, switch: 5, ironside: 6, crane: 7 };
+const FOE_PACK: Record<string, number> = { halo: 3, torque: 4, switch: 5, ironside: 6, victor: 7 };
 const foeReady = (k: string) => !FOE_PACK[k] || stageLoaded(FOE_PACK[k]);
 const foeName = (k: string) => (k === 'dummy' ? 'TRAINING DUMMY' : ENEMIES[k].name);
 const wavesName = (i: number) => (i === 0 ? 'NORMAL' : i === 1 ? 'OFF' : 'ONLY ' + foeName(WAVE_FOES[i - 2]));

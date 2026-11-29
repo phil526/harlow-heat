@@ -260,8 +260,8 @@ export const ENEMIES: Record<string, EnemyDef> = {
     ],
   },
   // VICTOR CRANE, THE LANDLORD (stage 7, final boss). Steel piston arm: long piston punches, ground pounds, charges.
-  crane: {
-    id: 'crane', name: 'VICTOR CRANE', gang: 'CRANE HOLDINGS', hp: 360, speed: 125, speedY: 80, score: 30000, height: 255, aggression: 0.88, boss: true, armour: 34, block: 0.4, voice: 'g',
+  victor: {
+    id: 'victor', name: 'VICTOR CRANE', gang: 'CRANE HOLDINGS', hp: 360, speed: 125, speedY: 80, score: 30000, height: 255, aggression: 0.88, boss: true, armour: 34, block: 0.4, voice: 'g',
     title: 'THE LANDLORD',
     fr: { idle: 0, walk: [1, 2], hurt: 6, down: 7 }, fall: [19, 20, 21, 22, 23],
     attacks: [
