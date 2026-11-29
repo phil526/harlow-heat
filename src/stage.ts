@@ -24,7 +24,7 @@ export function defineRooms(dims: Record<string, [number, number]>) {
 }
 
 
-// ---------------- KESSLER AVENUE (street, 2172x724 art at 1.25) ----------------
+// ---------------- KESSLER AVENUE (street, 3708x724 art at 1.25; the old 2172 px art starts at 1536) ----------------
 room({
   id: 'street', name: 'KESSLER AVENUE', bg: 'street', scale: 1.25, w: 2715, h: 905,
   floors: [R(0, 668, 2222, 898)], start: [150, 770],
@@ -43,6 +43,31 @@ room({
     { r: R(1085, 664, 1210, 705), to: 'diner', spawn: [150, 560], mode: 'up', arrow: 'up', mark: [1147, 585], label: "DOT'S DINER", face: 1, afterWave: 0 },
   ],
 });
+// The avenue was lengthened on the left (v53) so a couple of screens of plain street come before the shops:
+// everything above was laid out on the old art, so slide it right by the new stretch.
+export const STREET_DX = 1920;
+shiftRoom(STAGE.rooms.street, STREET_DX);
+{ // the new stretch: the corner liquor store, the fenced lot with its billboard and wrecked car, the barber's and the bus stop
+  const st = STAGE.rooms.street;
+  st.start = [150, 770]; st.floors[0].x0 = 0;
+  st.breaks!.push({ x0: 140, x1: 385, y0: 475, y1: 650, kind: 'metal' }, { x0: 455, x1: 985, y0: 470, y1: 650, kind: 'metal' }, { x0: 1158, x1: 1330, y0: 470, y1: 650, kind: 'metal' },
+    { x0: 1392, x1: 1528, y0: 494, y1: 585, kind: 'glass' }, { x0: 1652, x1: 1872, y0: 470, y1: 650, kind: 'glass' });
+  st.props.push({ type: 'drum', x: 480, y: 700, drop: 'soda' }, { type: 'crate', x: 1080, y: 850, drop: 'burger' }, { type: 'bin', x: 1600, y: 690, drop: 'cash' });
+  const add = st.waves.length;
+  st.waves.unshift(
+    { trigger: R(560, 0, 5000, 2000), cam: [330, 365], spawns: [{ type: 'rivet', x: 0, y: 760, enter: 'right' }, { type: 'rivet', x: 0, y: 850, enter: 'left', delay: 1.2, v: 1 }, { type: 'spoke', x: 0, y: 720, enter: 'right', delay: 3 }] },
+    { trigger: R(1380, 0, 5000, 2000), cam: [1140, 365], spawns: [{ type: 'strobe', x: 0, y: 740, enter: 'right' }, { type: 'rivet', x: 0, y: 860, enter: 'right', delay: 1, v: 2 }, { type: 'vixie', x: 0, y: 800, enter: 'left', delay: 2.8 }] },
+  );
+  st.exits.forEach((e) => { if (e.afterWave !== undefined) e.afterWave += st.waves.length - add; });
+}
+function shiftRoom(r: Room, dx: number) {
+  const rx = (q: Rect) => { q.x0 += dx; q.x1 += dx; if (q.sx) q.sx = [q.sx[0] + dx, q.sx[1] + dx]; };
+  r.w += dx; r.floors.forEach(rx); r.start = [r.start[0] + dx, r.start[1]];
+  (r.breaks || []).forEach((b) => { b.x0 += dx; b.x1 += dx; });
+  r.props.forEach((p) => { p.x += dx; });
+  r.waves.forEach((w) => { rx(w.trigger); if (w.cam) w.cam = [w.cam[0] + dx, w.cam[1]]; w.spawns.forEach((sp) => { if (sp.x) sp.x += dx; }); });
+  r.exits.forEach((e) => { rx(e.r); if (e.mark) e.mark = [e.mark[0] + dx, e.mark[1]]; });
+}
 
 // ---------------- DOT'S DINER (1774x887 art at 0.75) ----------------
 room({
@@ -55,7 +80,7 @@ room({
     { trigger: R(700, 0, 3000, 2000), cam: [370, 125], spawns: [{ type: 'grease', x: 1250, y: 470, enter: 'door', v: 2 }, { type: 'rivet', x: 1250, y: 470, enter: 'door', delay: 1.8, v: 3 }, { type: 'strobe', x: 0, y: 600, enter: 'left', delay: 3, v: 2 }, { type: 'spoke', x: 0, y: 540, enter: 'right', delay: 4.5 }] },
   ],
   exits: [
-    { r: R(0, 448, 120, 520), to: 'street', spawn: [1147, 715], mode: 'up', arrow: 'up', mark: [75, 330], label: 'STREET', always: true, face: 1 },
+    { r: R(0, 448, 120, 520), to: 'street', spawn: [1147 + STREET_DX, 715], mode: 'up', arrow: 'up', mark: [75, 330], label: 'STREET', always: true, face: 1 },
     { r: R(1180, 448, 1320, 510), to: 'alley', spawn: [1194, 1400], spawnDX: -70, mode: 'up', arrow: 'up', mark: [1256, 330], label: 'KITCHEN', face: -1 },
   ],
 });
@@ -70,7 +95,7 @@ room({
     { trigger: R(250, 470, 3000, 2000), cam: [150, 166], say: 'STOLEN GOODS!', spawns: [{ type: 'rivet', x: 0, y: 560, enter: 'right', v: 3 }, { type: 'spoke', x: 0, y: 640, enter: 'right', delay: 0.8, v: 3 }, { type: 'rivet', x: 0, y: 520, enter: 'right', delay: 2.4, v: 1 }] },
   ],
   exits: [
-    { r: R(60, 180, 225, 214), to: 'street', spawn: [527, 715], mode: 'up', arrow: 'up', mark: [150, 110], label: 'BACK UP', always: true, face: 1 },
+    { r: R(60, 180, 225, 214), to: 'street', spawn: [527 + STREET_DX, 715], mode: 'up', arrow: 'up', mark: [150, 110], label: 'BACK UP', always: true, face: 1 },
   ],
 });
 
@@ -102,7 +127,7 @@ room({
     { trigger: R(0, 522, 1293, 565), cam: [240, 178], spawns: [{ type: 'vixie', x: 569, y: 545, enter: 'drop', v: 2 }, { type: 'spoke', x: 909, y: 545, enter: 'drop', delay: 1, v: 3 }, { type: 'rivet', x: 469, y: 548, enter: 'drop', delay: 2.8, v: 1 }] },
   ],
   exits: [
-    { r: R(0, 1388, 30, 1530), to: 'street', spawn: [822, 715], mode: 'walk', arrow: 'left', mark: [60, 1330], label: 'STREET', always: true, face: 1 },
+    { r: R(0, 1388, 30, 1530), to: 'street', spawn: [822 + STREET_DX, 715], mode: 'walk', arrow: 'left', mark: [60, 1330], label: 'STREET', always: true, face: 1 },
     { r: R(1129, 1355, 1259, 1386), to: 'diner', spawn: [1250, 520], mode: 'up', arrow: 'up', mark: [1194, 1160], label: 'KITCHEN', always: true, face: -1, sound: 'door' },
     { r: R(1074, 160, 1149, 205), to: 'roof', spawn: [300, 700], mode: 'up', arrow: 'up', mark: [1112, 120], label: 'ROOF', sound: 'climb' },
   ],

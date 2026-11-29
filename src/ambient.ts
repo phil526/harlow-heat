@@ -4,6 +4,7 @@ import type { Game, Enemy } from './game';
 import * as sfx from './audio';
 import { ART } from './assets';
 import { drawFrameX } from './sprites';
+import { STREET_DX } from './stage';
 
 type Glow = { x: number; y: number; r: number; c: string; f?: 'neon' | 'fire' | 'lamp' | 'tv' | 'juke'; w?: number; h?: number };
 interface Cfg { rain?: boolean; glows: Glow[]; steam?: [number, number, number][]; birds?: [number, number][]; projector?: boolean; motes?: boolean; windows?: number[][]; trash?: number; cat?: boolean; cars?: boolean; train?: boolean; phone?: boolean; dot?: boolean; film?: boolean; crowd?: boolean }
@@ -73,6 +74,13 @@ const CFG: Record<string, Cfg> = {
   ship: { glows: [{ x: 503, y: 217, r: 140, c: '255,200,120', f: 'lamp' }, { x: 1252, y: 355, r: 130, c: '255,200,120', f: 'lamp' }, { x: 1637, y: 355, r: 130, c: '255,200,120', f: 'lamp' }] },
   coldstore: { glows: [{ x: 75, y: 168, r: 130, c: '255,180,90', f: 'lamp' }, { x: 1020, y: 207, r: 130, c: '255,180,90', f: 'lamp' }, { x: 651, y: 30, r: 160, c: '140,220,255', f: 'lamp', w: 230 }, { x: 1312, y: 30, r: 160, c: '140,220,255', f: 'lamp', w: 230 }] },
 };
+// the street art grew on the left (stage.ts STREET_DX): its lights and windows were placed on the old art
+{ const c = CFG.street, d = STREET_DX; c.glows.forEach((g) => { g.x += d; }); c.steam!.forEach((q) => { q[0] += d; }); c.windows!.forEach((w) => { w[0] += d; w[2] += d; }); c.birds!.forEach((b) => { b[0] += d; });
+  // and what the new stretch adds: the liquor store's bottle sign, the billboard's spotlights, the barber's sign and the bus shelter
+  c.glows.push({ x: 337, y: 525, r: 120, c: '255,50,60', f: 'neon', w: 50, h: 90 }, { x: 587, y: 236, r: 120, c: '255,200,120', f: 'lamp' }, { x: 694, y: 236, r: 120, c: '255,200,120', f: 'lamp' },
+    { x: 794, y: 236, r: 120, c: '255,200,120', f: 'lamp' }, { x: 1487, y: 375, r: 200, c: '255,80,200', f: 'neon', w: 225, h: 60 }, { x: 1762, y: 462, r: 150, c: '255,210,120', f: 'lamp' });
+  c.steam!.push([1000, 735, 0.8]); c.windows!.push([1392, 494, 1528, 580]); c.birds!.push([880, 690], [940, 694]);
+}
 
 interface Puff { x: number; y: number; vx: number; vy: number; t: number; life: number; s: number }
 interface Bird { x: number; y: number; hx: number; hy: number; vx: number; vy: number; fly: number; flap: number; back: number }
@@ -234,8 +242,8 @@ export class Ambient {
     if (cfg.cars) { this.carT -= dt; if (this.carT <= 0) { this.carT = 3 + Math.random() * 6; const d = Math.random() < 0.5 ? 1 : -1; this.cars.push([d > 0 ? game.cam.x - 400 : game.cam.x + 1360, d, 700 + Math.random() * 400]); } for (const c of this.cars) c[0] += c[1] * c[2] * dt; this.cars = this.cars.filter((c) => c[0] > game.cam.x - 600 && c[0] < game.cam.x + 1600); }
     // the el train rumbles past every so often
     if (cfg.train) {
-      if (this.trainX < 0) { this.trainT -= dt; if (this.trainT <= 0) { this.trainX = 0; if (game.cam.x > 1300) { sfx.play('thunder'); } } }
-      else { this.trainX += dt / 3.2; if (game.cam.x > 1300) game.quake = Math.max(game.quake, 1.6); if (Math.random() < dt * 14) { const q = 1 - this.trainX * 1.6; if (q > 0) this.sparks.push([2200 + 515 * q, 345, (Math.random() - 0.5) * 140, Math.random() * 60, 0]); } if (this.trainX >= 0.7) { this.trainX = -1; this.trainT = 18 + Math.random() * 14; } }
+      if (this.trainX < 0) { this.trainT -= dt; if (this.trainT <= 0) { this.trainX = 0; if (game.cam.x > 1300 + STREET_DX) { sfx.play('thunder'); } } }
+      else { this.trainX += dt / 3.2; if (game.cam.x > 1300 + STREET_DX) game.quake = Math.max(game.quake, 1.6); if (Math.random() < dt * 14) { const q = 1 - this.trainX * 1.6; if (q > 0) this.sparks.push([2200 + STREET_DX + 515 * q, 345, (Math.random() - 0.5) * 140, Math.random() * 60, 0]); } if (this.trainX >= 0.7) { this.trainX = -1; this.trainT = 18 + Math.random() * 14; } }
     }
     for (const sp of this.sparks) { sp[4] += dt * 1.6; sp[0] += sp[2] * dt; sp[1] += sp[3] * dt; sp[3] += 600 * dt; }
     this.sparks = this.sparks.filter((sp) => sp[4] < 1);
@@ -298,17 +306,17 @@ export class Ambient {
       g.save(); g.globalCompositeOperation = 'lighter';
       for (let k = 0; k < 14; k++) {
         const q = 1 - this.trainX * 1.6 + k * 0.04; if (q < 0 || q > 1) continue;
-        const x = 2200 + 515 * q - cx; g.fillStyle = `rgba(255,230,150,${(0.22 - k * 0.012) * (0.6 + 0.4 * Math.random())})`;
+        const x = 2200 + STREET_DX + 515 * q - cx; g.fillStyle = `rgba(255,230,150,${(0.22 - k * 0.012) * (0.6 + 0.4 * Math.random())})`;
         g.beginPath(); g.moveTo(x - 16, 330 - cy); g.lineTo(x + 16, 330 - cy); g.lineTo(x + 50, 640 - cy); g.lineTo(x + 10, 640 - cy); g.closePath(); g.fill();
       }
       g.restore();
     }
     // the phone box: its lamp blinks and the strip light inside stutters
     if (cfg.phone) {
-      const x = 258 - cx; if (x > -100 && x < 1060) {
+      const x = 258 + STREET_DX - cx; if (x > -100 && x < 1060) {
         g.save(); g.globalCompositeOperation = 'lighter';
         if (Math.floor(this.t * 1.6) % 2) { g.fillStyle = 'rgba(255,90,60,0.55)'; g.beginPath(); g.arc(x, 446 - cy, 7, 0, 7); g.fill(); g.fillStyle = 'rgba(255,90,60,0.12)'; g.beginPath(); g.arc(x, 446 - cy, 22, 0, 7); g.fill(); }
-        const fl = Math.sin(this.t * 3) > 0.92 ? (Math.random() < 0.5 ? 0 : 0.14) : 0.09; g.fillStyle = `rgba(170,220,255,${fl})`; g.fillRect(216 - cx, 470 - cy, 82, 170);
+        const fl = Math.sin(this.t * 3) > 0.92 ? (Math.random() < 0.5 ? 0 : 0.14) : 0.09; g.fillStyle = `rgba(170,220,255,${fl})`; g.fillRect(216 + STREET_DX - cx, 470 - cy, 82, 170);
         g.restore();
       }
     }
