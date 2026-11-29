@@ -7,7 +7,7 @@ const webp = {
   name: 'webp', setup(b) {
     b.onLoad({ filter: /\.(png|jpg)$/ }, (a) => {
       const st = fs.statSync(a.path); fs.mkdirSync('.cache', { recursive: true });
-      const q = a.path.includes('/bg/') || a.path.endsWith('.jpg') ? 80 : 90;
+      const q = a.path.includes('/bg/') || a.path.endsWith('.jpg') ? 72 : 86;
       const out = path.join('.cache', path.basename(a.path) + '.' + Math.round(st.mtimeMs) + '.q' + q + '.webp');
       if (!fs.existsSync(out)) execFileSync('python3', ['tools/towebp.py', a.path, out, String(q)]);
       return { contents: 'export default "data:image/webp;base64,' + fs.readFileSync(out).toString('base64') + '";', loader: 'js' };
