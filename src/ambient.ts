@@ -10,6 +10,7 @@ import { StreetFx } from './streetfx';
 type Glow = { x: number; y: number; r: number; c: string; f?: 'neon' | 'fire' | 'lamp' | 'tv' | 'juke'; w?: number; h?: number };
 interface Cfg { rain?: boolean; glows: Glow[]; steam?: [number, number, number][]; birds?: [number, number][]; projector?: boolean; motes?: boolean; windows?: number[][]; trash?: number; cat?: boolean; cars?: boolean; train?: boolean; phone?: boolean; dot?: boolean; film?: boolean; crowd?: boolean }
 
+const NO_PEEPS = true;
 const CFG: Record<string, Cfg> = {
   street: {
     rain: true,
@@ -115,7 +116,7 @@ function dotSprite(throwing: boolean) {
 export class Ambient {
   room = ''; t = 0; puffs: Puff[] = []; birds: Bird[] = []; drops: number[][] = []; splash: number[][] = []; steamT = 0; flick: Record<number, number> = {};
   // living streets: people at the windows, passing cars, the el train, a dying neon sign, rubbish blowing about, a stray cat
-  peeps: Peep[] = []; kos = 0; trash: number[][] = []; cat: { x: number; dir: number; run: boolean; t: number; next: number } = { x: 0, dir: 1, run: false, t: 0, next: 4 };
+  peeps: Peep[] = []; kos = 0; trash: number[][] = []; cat: { x: number; y: number; dir: number; run: boolean; t: number; next: number; mode: 'walk' | 'stop' | 'sit' | 'groom'; modeT: number; gait: number; ty: number } = { x: 0, y: 690, dir: 1, run: false, t: 0, next: 4, mode: 'walk', modeT: 2, gait: 0, ty: 690 };
   cars: number[][] = []; carT = 3; trainT = 14; trainX = -1; dead: Record<number, number> = {}; joltT = 0; sparks: number[][] = [];
   dot = { pose: 'stand', t: 0, next: 2, thrown: false }; food: Food[] = []; crowd: Peep[] = [];
   street = new StreetFx();
@@ -240,10 +241,23 @@ export class Ambient {
     // a stray cat wanders along the pavement and bolts when a fighter comes near
     if (cfg.cat) {
       const c = this.cat; c.t += dt;
-      if (c.x < -900) { c.next -= dt; if (c.next <= 0) { c.dir = Math.random() < 0.5 ? 1 : -1; c.x = c.dir > 0 ? game.cam.x - 40 : game.cam.x + 1000; c.run = false; } }
+      if (c.x < -900) { c.next -= dt; if (c.next <= 0) { c.dir = Math.random() < 0.5 ? 1 : -1; c.x = c.dir > 0 ? game.cam.x - 40 : game.cam.x + 1000; c.run = false; c.mode = 'walk'; c.modeT = 1 + Math.random() * 2; c.y = c.ty = 682 + Math.random() * 16; } }
       else {
-        if (!c.run && [...game.heroes, ...game.enemies].some((a) => Math.abs(a.x - c.x) < 200 && a.y < 760)) { c.run = true; c.dir = Math.sign(c.x - game.heroes[0].x) || 1; sfx.play('swing'); }
-        c.x += c.dir * (c.run ? 420 : 55) * dt;
+        if (!c.run && [...game.heroes, ...game.enemies].some((a) => Math.abs(a.x - c.x) < 200 && a.y < 760)) { c.run = true; c.mode = 'walk'; c.dir = Math.sign(c.x - game.heroes[0].x) || 1; sfx.play('swing'); }
+        if (c.run) c.x += c.dir * 420 * dt;
+        else {
+          // a wandering cat: little steps in fits and starts, stops to look about, sits, licks a paw, wanders back the other way
+          c.modeT -= dt;
+          if (c.modeT <= 0) {
+            const r = Math.random();
+            if (c.mode !== 'walk') { c.mode = 'walk'; c.modeT = 0.6 + Math.random() * 2.2; if (Math.random() < 0.3) c.dir = -c.dir; c.ty = 682 + Math.random() * 16; }
+            else if (r < 0.45) { c.mode = 'stop'; c.modeT = 0.4 + Math.random() * 1.4; }
+            else if (r < 0.7) { c.mode = 'sit'; c.modeT = 1.5 + Math.random() * 3; }
+            else if (r < 0.85) { c.mode = 'groom'; c.modeT = 1.2 + Math.random() * 2; }
+            else { c.modeT = 0.5 + Math.random() * 1.5; c.dir = -c.dir; }
+          }
+          if (c.mode === 'walk') { c.gait += dt * 5.5; const step = Math.max(0, Math.sin(c.gait * Math.PI)); c.x += c.dir * 110 * step * dt; c.y += (c.ty - c.y) * Math.min(1, dt * 2); }
+        }
         if (c.x < game.cam.x - 120 || c.x > game.cam.x + 1080) { c.x = -999; c.next = 12 + Math.random() * 14; }
       }
     }
@@ -286,7 +300,7 @@ export class Ambient {
   drawLife(g: CanvasRenderingContext2D, game: Game, cx: number, cy: number, cfg: Cfg) {
     // people at the windows: lean in to watch, duck when it gets heavy, throw their arms up at a knockout
     for (const pp of this.peeps) {
-      if (pp.up <= 0.01) continue;
+      if (NO_PEEPS || pp.up <= 0.01) continue;   // Philip v61: no black figures in the windows
       const [x0, y0, x1, y1] = pp.r, w = x1 - x0, h = y1 - y0, x = x0 + w * (0.3 + 0.4 * ((pp.kind * 0.37) % 1)) - cx, base = y1 - cy, s = 1.15;
       if (x < -80 || x > 1040 || game.broken.has(game.room.id + (this.peeps.indexOf(pp) + 1))) continue;
       g.save(); g.beginPath(); g.rect(x0 - cx, y0 - cy, w, h); g.clip();
@@ -340,14 +354,30 @@ export class Ambient {
     }
     // the stray cat
     if (cfg.cat && this.cat.x > -900) {
-      const c = this.cat, x = c.x - cx, y = 690 - cy, f = Math.floor(c.t * (c.run ? 16 : 6)) % 2;
-      g.save(); g.translate(x, y); g.scale(c.dir, 1); g.fillStyle = '#1e1824';
-      g.beginPath(); g.ellipse(0, -14, 18, 8, 0, 0, 7); g.fill();
-      g.beginPath(); g.arc(17, -22, 7, 0, 7); g.fill();
-      g.beginPath(); g.moveTo(12, -27); g.lineTo(14, -34); g.lineTo(17, -28); g.moveTo(18, -28); g.lineTo(22, -34); g.lineTo(23, -26); g.fill();
-      g.fillRect(f ? -14 : -10, -8, 4, 8); g.fillRect(f ? 9 : 5, -8, 4, 8);
-      g.strokeStyle = '#1e1824'; g.lineWidth = 4; g.lineCap = 'round'; g.beginPath(); g.moveTo(-16, -16); g.quadraticCurveTo(-28, c.run ? -18 : -30, -24, c.run ? -20 : -38); g.stroke();
-      g.fillStyle = '#9dff7a'; g.fillRect(19, -24, 2, 2);
+      const c = this.cat, x = c.x - cx, y = c.y - cy, f = c.run ? Math.floor(c.t * 16) % 2 : Math.floor(c.gait) % 2;
+      const sway = Math.sin(this.t * 2.3 + c.x * 0.01) * 5;   // the tail never quite keeps still
+      g.save(); g.translate(x, y); g.scale(c.dir, 1); g.fillStyle = '#1e1824'; g.strokeStyle = '#1e1824'; g.lineWidth = 4; g.lineCap = 'round';
+      if (c.mode === 'sit' || c.mode === 'groom') {
+        // sitting up: haunches down, chest up, tail curled round the feet; grooming dips the head to a raised paw
+        const lick = c.mode === 'groom' ? Math.sin(this.t * 9) : 0, hy = c.mode === 'groom' ? -24 + lick * 2 : -32, hx = c.mode === 'groom' ? 10 : 8;
+        g.beginPath(); g.ellipse(-4, -9, 13, 9, 0, 0, 7); g.fill();
+        g.beginPath(); g.ellipse(3, -20, 7, 12, -0.25, 0, 7); g.fill();
+        g.beginPath(); g.arc(hx, hy, 7, 0, 7); g.fill();
+        g.beginPath(); g.moveTo(hx - 5, hy - 5); g.lineTo(hx - 3, hy - 12); g.lineTo(hx, hy - 6); g.moveTo(hx + 1, hy - 6); g.lineTo(hx + 5, hy - 12); g.lineTo(hx + 6, hy - 4); g.fill();
+        g.fillRect(6, -10, 4, 10);
+        if (c.mode === 'groom') { g.beginPath(); g.moveTo(9, -10); g.lineTo(13, hy + 6); g.stroke(); }
+        g.beginPath(); g.moveTo(-15, -4); g.quadraticCurveTo(-8, 2 + sway * 0.3, 8, 0); g.stroke();
+        if (c.mode === 'sit' && Math.sin(this.t * 0.9 + c.x) > -0.85) { g.fillStyle = '#9dff7a'; g.fillRect(hx + 2, hy - 2, 2, 2); }
+      } else {
+        const bob = c.mode === 'walk' && !c.run ? Math.abs(Math.sin(c.gait * Math.PI)) * 1.5 : 0, look = c.mode === 'stop' ? Math.sin(this.t * 1.7 + c.x) * 3 : 0;
+        g.beginPath(); g.ellipse(0, -14 - bob, 18, 8, 0, 0, 7); g.fill();
+        g.beginPath(); g.arc(17 - Math.abs(look) * 0.3, -22 - bob + look * 0.4, 7, 0, 7); g.fill();
+        g.beginPath(); g.moveTo(12, -27 - bob); g.lineTo(14, -34 - bob); g.lineTo(17, -28 - bob); g.moveTo(18, -28 - bob); g.lineTo(22, -34 - bob); g.lineTo(23, -26 - bob); g.fill();
+        const st = c.mode === 'stop' ? 0 : f;
+        g.fillRect(st ? -14 : -10, -8, 4, 8); g.fillRect(st ? 9 : 5, -8, 4, 8);
+        g.beginPath(); g.moveTo(-16, -16 - bob); g.quadraticCurveTo(-28, c.run ? -18 : -30, -24 + (c.run ? 0 : sway * 0.6), c.run ? -20 : -38); g.stroke();
+        g.fillStyle = '#9dff7a'; g.fillRect(19, -24 - bob, 2, 2);
+      }
       g.restore();
     }
     // the Roxy's old film still flickers on the torn screen
