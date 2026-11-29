@@ -1,5 +1,7 @@
 import { S, diffK } from './settings';
-import { HEROES, ENEMIES, HeroDef, EnemyDef, Hit, EnemyAttack, HX, EX, HX2, HX3, HX4, HX6, TX, WEAPONS, HAND } from './defs';
+import { HEROES, ENEMIES, HeroDef, EnemyDef, Hit, EnemyAttack, HX, EX, HX2, HX3, HX4, HX6, TX, WEAPONS, HAND, KAT_WALK } from './defs';
+// side-on walk frame for a walk counter k measured in eighths of a stride (Kat's cycle is six frames, Brick's eight)
+function walk4(h: { def: { id: string } }, k: number) { const a = h.def.id === 'kat' ? KAT_WALK : HX4.walk, n = a.length; return a[((Math.floor(k * n / 8) % n) + n) % n]; }
 import { Atlas, drawFrame, drawFrameX, silhouette, tinted, battered } from './sprites';
 import { Ambient } from './ambient';
 import { Foreground } from './foreground';
@@ -75,7 +77,7 @@ export class Hero extends Actor {
   combo = 0; comboT = 0; comboBest = 0; comboPop = 0; comboMsg = ''; comboMsgT = 0;
   // leaving and entering rooms: how they arrive, and where the skylight is
   arrive = ''; exitX = 0;
-  dashCool = 0; gbT = 0; spBuf = 0; dvx = 0; dvy = 0; grabbedBy: Enemy | null = null; escape = 0; team: { mate: Hero; kind: 'launch' | 'drop' } | null = null;
+  dashCool = 0; dashCharges = 2; dashRe = 0; gbT = 0; spBuf = 0; dvx = 0; dvy = 0; grabbedBy: Enemy | null = null; escape = 0; team: { mate: Hero; kind: 'launch' | 'drop' } | null = null;
   // combat extras: weapon swing pattern, held-attack charge, taunt cooldown, giant swing angle, stomp target
   wstep = 0; chargeT = 0; charged = false; noCharge = false; chargeFull = false; tauntCool = 0; spinA = 0; spinSnd = 0; stompOn: Enemy | null = null;
   constructor(def: HeroDef, slot: number, device: string, outfit = 0) {
@@ -400,7 +402,7 @@ export class Game {
   stepFrame(h: Hero, k: number, run = false) {
     const stride = (h.def.id === 'kat' ? 210 : 176) * k;
     // the new side-on walk and sprint (the old walk frames when carrying a weapon: their grips are measured)
-    if (h.h4 && !h.weapon) return (run ? HX4.run : HX4.walk)[Math.floor(h.walkD / stride * 8) & 7];
+    if (h.h4 && !h.weapon) return (run ? HX4.run[Math.floor(h.walkD / stride * 8) & 7] : walk4(h, h.walkD / stride * 8));
     return h.hw ? HX.walk[Math.floor(h.walkD / stride * 8) & 7] : h.def.fr.walk[Math.floor(h.walkD / stride * 4) & 3];
   }
   // a ladder from behind, per rung: reach up with one hand (and the opposite knee) while holding, then pull up hands
@@ -437,7 +439,7 @@ export class Game {
   // ---------- heroes ----------
   updateHero(h: Hero, dt: number) {
     const d = h.def; const p = h.cpu ? this.cpuPad(h, dt) : h.pad;
-    h.t += dt; if (h.invuln > 0) h.invuln -= dt; if (h.dashCool > 0) h.dashCool -= dt; if (h.gbT > 0) h.gbT -= dt; if (h.state !== 'idle' && h.state !== 'walk' && h.state !== 'climb') h.spBuf = 0; if (h.shake > 0) h.shake -= dt; if (h.foeT > 0) h.foeT -= dt;
+    h.t += dt; if (h.invuln > 0) h.invuln -= dt; if (h.dashCool > 0) h.dashCool -= dt; if (h.dashCharges < 2) { h.dashRe += dt; if (h.dashRe >= 5) { h.dashRe = 0; h.dashCharges++; } } else h.dashRe = 0; if (h.gbT > 0) h.gbT -= dt; if (h.state !== 'idle' && h.state !== 'walk' && h.state !== 'climb') h.spBuf = 0; if (h.shake > 0) h.shake -= dt; if (h.foeT > 0) h.foeT -= dt;
     if (h.chainT > 0) h.chainT -= dt;
     if (h.comboPop > 0) h.comboPop -= dt; if (h.comboMsgT > 0) h.comboMsgT -= dt;
     if (h.combo > 0) { h.comboT -= dt; if (h.comboT <= 0) this.endCombo(h); }
@@ -463,8 +465,8 @@ export class Game {
     // walking out of a doorway, or stepping off the top of a ladder, out of the dark
     if (st === 'arrive') {
       h.fadeOut = Math.max(0, 1 - h.t / 0.35);
-      if (h.arrive === 'door') { h.y += 50 * dt; h.frame = h.h4 ? HX4.walk[Math.floor(h.t * 14) % 8] : h.hw ? HX.walk[Math.floor(h.t * 14) % 8] : d.fr.walk[Math.floor(h.t * 9) % 4]; }
-      else if (h.arrive === 'walk') { this.tryMove(h, h.face * 200 * dt, 0); h.frame = h.h4 ? HX4.walk[Math.floor(h.t * 14) % 8] : h.hw ? HX.walk[Math.floor(h.t * 14) % 8] : d.fr.walk[Math.floor(h.t * 9) % 4]; }
+      if (h.arrive === 'door') { h.y += 50 * dt; h.frame = h.h4 ? walk4(h, h.t * 14) : h.hw ? HX.walk[Math.floor(h.t * 14) % 8] : d.fr.walk[Math.floor(h.t * 9) % 4]; }
+      else if (h.arrive === 'walk') { this.tryMove(h, h.face * 200 * dt, 0); h.frame = h.h4 ? walk4(h, h.t * 14) : h.hw ? HX.walk[Math.floor(h.t * 14) % 8] : d.fr.walk[Math.floor(h.t * 9) % 4]; }
       else h.frame = h.t < 0.2 && h.hx ? HX.crouch : d.fr.idle;
       if (h.t > 0.44) { h.fadeOut = 0; h.set('idle'); }
       return;
@@ -520,7 +522,7 @@ export class Game {
       } else if (h.state === 'climb') {
         const sr = this.rectsAt(h.x, h.y).find((r) => r.sx && r.step);
         // measured treads: four frames per tread, so each footfall lands as the body steps up (see the draw)
-        if (sr && sr.step && h.h4 && !h.weapon) { const q = (sr.step[1] - h.y) / sr.step[0]; h.frame = HX4.walk[(Math.floor(q * 4 + 2) % 8 + 8) % 8]; }
+        if (sr && sr.step && h.h4 && !h.weapon) { const q = (sr.step[1] - h.y) / sr.step[0]; h.frame = walk4(h, q * 4 + 2); }
         else h.frame = this.stepFrame(h, 62 / (h.def.id === 'kat' ? 210 : 176));   // one footfall per step
       }
       else if (h.state === 'walk') h.frame = this.stepFrame(h, 1);
@@ -558,7 +560,7 @@ export class Game {
       if (!skid) { const k = 1 - h.t / T, sp = d.speed * 4.2 * (0.15 + 0.85 * k * k); this.tryMove(h, h.dvx * sp * dt, h.dvy * sp * 0.7 * dt); }
       else this.tryMove(h, h.dvx * d.speed * 0.5 * Math.max(0, 1 - (h.t - T) / 0.1) * dt, 0);
       h.dustT -= dt; if (h.dustT <= 0) { h.dustT = skid ? 0.03 : 0.05; this.puff(h.x - h.face * (skid ? -14 : 18), h.y, skid ? 0.9 : 0.7); }
-      if (p.dashP && h.t > 0.02 && !h.weapon) { this.startDashMove(h); return; }
+      if (p.dashP && h.t > 0.02 && !h.weapon && h.dashCharges > 0) { h.dashCharges--; this.startDashMove(h); return; }
       if (p.attackP && h.t > 0.04) { if (h.weapon) { this.weaponAttack(h); return; } h.set('dashatk'); h.hitIds.clear(); sfx.say(this.vo(h, 'atk3')); return; }
       if (p.jumpP) { this.heroJump(h, h.face * d.jumpVX * 1.5); return; }
       if (skid && p.specialP) { this.startSpecial(h); return; }
@@ -999,7 +1001,7 @@ export class Game {
   // ---- heat: supers and team-ups ----
   addHeat(h: Hero, n: number) {
     if (h.state === 'super' || h.state === 'team') return;
-    const was = h.heat; h.heat = Math.min(100, h.heat + n);
+    const was = h.heat; h.heat = Math.min(100, h.heat + n / 1.5);
     if (was < 100 && h.heat >= 100) { sfx.play('confirm'); this.fx.push({ kind: 'text', x: h.x, y: h.y, z: h.height + 30, vx: 0, vy: 0, vz: 50, t: 0, life: 1.4, s: 1, text: 'HEAT MAX!', c: '#ff7a20' }); }
   }
   teamMate(h: Hero) {
@@ -2262,7 +2264,7 @@ export class Game {
     for (const h of this.heroes) {
       if (h.out || h.state === 'dead') continue;
       const d = h.def; h.state = 'exit'; h.t = t;
-      const walkF = h.h4 ? HX4.walk[Math.floor(t * 14) % 8] : h.hw ? HX.walk[Math.floor(t * 14) % 8] : d.fr.walk[Math.floor(t * 9) % 4];
+      const walkF = h.h4 ? walk4(h, t * 14) : h.hw ? HX.walk[Math.floor(t * 14) % 8] : d.fr.walk[Math.floor(t * 9) % 4];
       if (nr.kind === 'door') {
         // walk into the doorway with your back to us and fade into the dark inside
         h.frame = h.h3 ? HX3.back[Math.floor(t * 9) % 4] : walkF;

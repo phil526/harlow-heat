@@ -196,6 +196,8 @@ export const HX2 = { victory: 38, dash: 39, dashAtk: 40, back: 41, wall: 42, arm
 export const HX3 = { back: [46, 47, 48, 49], climb: [50, 51], drop: 52, landing: 53, count: 54 };
 // Fourth hero sheet (54-65): a side-on 8-frame walk, then a ladder climb from behind (reach up with one hand and the
 // opposite knee, pulled up with hands together; the reach is mirrored for the other side), then an 8-frame sprint (66-73).
+// Kat's v66 walk: six frames, the near leg then the far leg each take a full step (54..61 hold the sheet in drawn order)
+export const KAT_WALK = [57, 59, 60, 58, 55, 56];
 export const HX4 = { walk: [54, 55, 56, 57, 58, 59, 60, 61], reach: 62, pulled: 63, run: [66, 67, 68, 69, 70, 71, 72, 73], count: 74 };
 // Second thug extras sheet (16-18): block, taunt, hold a hero from behind.
 export const TX = { block: 16, taunt: 17, hold: 18, count: 19 };

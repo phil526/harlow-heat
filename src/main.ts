@@ -552,6 +552,12 @@ function drawHUD(gm: Game) {
     g.fillStyle = full ? (Math.floor(t * 8) % 2 ? '#ffffff' : '#ff3ad0') : hf >= 0.5 ? '#ff8a3a' : '#c04a20'; g.fillRect(tx, 51, 262 * Math.min(1, hf), 6);
     g.fillStyle = '#fff'; g.fillRect(tx + 130, 50, 2, 8);
     if (full) text('SUPER!', tx + 262, 48, 8, '#ff9af0', 'right');
+    // dash meter: two charges for the dash follow-up (slide / lariat), each refills in 5 s
+    if (!h.out) for (let i = 0; i < 2; i++) {
+      const px = tx + i * 26, f = i < h.dashCharges ? 1 : i === h.dashCharges ? h.dashRe / 5 : 0;
+      g.fillStyle = '#1a0c2a'; g.fillRect(px, 61, 22, 5);
+      g.fillStyle = f >= 1 ? '#5ae0ff' : '#2a6a8a'; g.fillRect(px, 61, Math.round(22 * f), 5);
+    }
     text('×' + h.lives, tx + 262, 72, 11, '#ffe14a', 'right');
     if (h.weapon && !h.out) text(WEAPONS[h.weapon].label + ' ' + '|'.repeat(Math.max(0, h.wuses)), tx, 96, 9, '#ffd27a', 'left');
     // combo counter: always on screen under the player's bar

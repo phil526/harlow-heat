@@ -370,11 +370,19 @@ export class Ambient {
         if (c.mode === 'sit' && Math.sin(this.t * 0.9 + c.x) > -0.85) { g.fillStyle = '#9dff7a'; g.fillRect(hx + 2, hy - 2, 2, 2); }
       } else {
         const bob = c.mode === 'walk' && !c.run ? Math.abs(Math.sin(c.gait * Math.PI)) * 1.5 : 0, look = c.mode === 'stop' ? Math.sin(this.t * 1.7 + c.x) * 3 : 0;
+        // four legs in a proper cat walk: diagonal pairs move together (near front with far back), each foot lifting as it swings forward
+        const ph = c.run ? c.t * 16 : c.gait * Math.PI, amp = c.mode === 'stop' ? 0 : c.run ? 0.75 : 0.45;
+        const leg = (bx: number, off: number, col: string) => {
+          const a = Math.sin(ph + off) * amp, lift = Math.max(0, Math.cos(ph + off)) * (c.run ? 4 : 2) * (amp ? 1 : 0);
+          const kx = bx + Math.sin(a) * 4, ky = -5 - bob * 0.5, fx = bx + Math.sin(a) * 9, fy = -lift;
+          g.strokeStyle = col; g.lineWidth = 3.5; g.beginPath(); g.moveTo(bx, -11 - bob); g.lineTo(kx, ky); g.lineTo(fx, fy); g.stroke();
+        };
+        leg(10, Math.PI, '#120d17'); leg(-11, 0, '#120d17');            // far side, a shade darker, behind the body
         g.beginPath(); g.ellipse(0, -14 - bob, 18, 8, 0, 0, 7); g.fill();
         g.beginPath(); g.arc(17 - Math.abs(look) * 0.3, -22 - bob + look * 0.4, 7, 0, 7); g.fill();
         g.beginPath(); g.moveTo(12, -27 - bob); g.lineTo(14, -34 - bob); g.lineTo(17, -28 - bob); g.moveTo(18, -28 - bob); g.lineTo(22, -34 - bob); g.lineTo(23, -26 - bob); g.fill();
-        const st = c.mode === 'stop' ? 0 : f;
-        g.fillRect(st ? -14 : -10, -8, 4, 8); g.fillRect(st ? 9 : 5, -8, 4, 8);
+        leg(7, 0, '#1e1824'); leg(-14, Math.PI, '#1e1824');            // near side
+        g.strokeStyle = '#1e1824'; g.lineWidth = 4;
         g.beginPath(); g.moveTo(-16, -16 - bob); g.quadraticCurveTo(-28, c.run ? -18 : -30, -24 + (c.run ? 0 : sway * 0.6), c.run ? -20 : -38); g.stroke();
         g.fillStyle = '#9dff7a'; g.fillRect(19, -24 - bob, 2, 2);
       }
