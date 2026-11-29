@@ -50,8 +50,13 @@ import bgCold from '../assets/ext/bg/coldstore.jpg';
 import bgPalace from '../assets/ext/bg/palace.jpg';
 import bgLobby from '../assets/ext/bg/lobby.jpg';
 import bgRink from '../assets/ext/bg/rink.jpg';
+import bgOverpass from '../assets/ext/bg/overpass.jpg';
+import bgClubhouse from '../assets/ext/bg/clubhouse.jpg';
+import bgWorkshop from '../assets/ext/bg/workshop.jpg';
 // stage 3
 import haloPng from '../assets/ext/sprites/halo.png';
+import torquePng from '../assets/ext/sprites/torque.png';
+import torqueJ from '../assets/ext/sprites/torque.json';
 import haloJ from '../assets/ext/sprites/halo.json';
 
 export const ART = {
@@ -109,6 +114,7 @@ type Pack = { bgs: [string, string][]; sheets: [string, [string, any][], string[
 export const PACKS: Record<number, Pack> = {
   2: { bgs: [['quay', bgQuay], ['warehouse', bgWarehouse], ['stacks', bgStacks], ['crane', bgCrane], ['ship', bgShip], ['coldstore', bgCold]], sheets: [] },
   3: { bgs: [['palace', bgPalace], ['lobby', bgLobby], ['rink', bgRink]], sheets: [['halo', [[haloPng, haloJ]], ['halo']]] },
+  4: { bgs: [['overpass', bgOverpass], ['clubhouse', bgClubhouse], ['workshop', bgWorkshop]], sheets: [['torque', [[torquePng, torqueJ]], ['torque']]] },
 };
 const packP: Record<number, Promise<void> | undefined> = {}, packDone: Record<number, boolean> = {};
 export const stageLoaded = (n: number) => !PACKS[n] || !!packDone[n];

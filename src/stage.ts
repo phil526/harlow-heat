@@ -15,7 +15,7 @@ const R = (x0: number, y0: number, x1: number, y1: number, ladder = false): Rect
 // step = [rise between treads, the y of one tread] when the art's steps are known, so feet land on each tread
 const ST = (xb: number, yb: number, xt: number, yt: number, step?: [number, number]): Rect => ({ x0: Math.min(xb, xt) - 26, y0: yt, x1: Math.max(xb, xt) + 26, y1: yb, ladder: true, sx: [xb, xt], step });
 
-export const STAGE: { start: string; start2: string; starts: Record<number, string>; rooms: Record<string, Room> } = { start: 'street', start2: 'quay', starts: { 1: 'street', 2: 'quay', 3: 'palace' }, rooms: {} };
+export const STAGE: { start: string; start2: string; starts: Record<number, string>; rooms: Record<string, Room> } = { start: 'street', start2: 'quay', starts: { 1: 'street', 2: 'quay', 3: 'palace', 4: 'overpass' }, rooms: {} };
 // which stage a room belongs to (rooms default to stage 1)
 export const stageOf = (id: string) => STAGE.rooms[id]?.stage || 1;
 export const LAST_STAGE = () => Math.max(...Object.keys(STAGE.starts).map(Number));
@@ -352,6 +352,50 @@ room({
   waves: [
     { trigger: R(300, 0, 3000, 2000), cam: [0, 525], say: 'SKATE OR DIE!', spawns: [{ type: 'strobe', x: 0, y: 855, enter: 'right', v: 1 }, { type: 'vixie', x: 0, y: 974, enter: 'right', delay: 0.6, v: 0 }, { type: 'static', x: 0, y: 912, enter: 'left', delay: 1.6, v: 3 }, { type: 'strobe', x: 0, y: 1021, enter: 'right', delay: 3, v: 2 }, { type: 'vixie', x: 0, y: 836, enter: 'left', delay: 4.4, v: 1 }, { type: 'static', x: 0, y: 950, enter: 'right', delay: 6, v: 0 }] },
     { trigger: R(700, 0, 3000, 2000), cam: [1037, 525], boss: true, spawns: [{ type: 'halo', x: 1668, y: 820, enter: 'door' }, { type: 'vixie', x: 0, y: 902, enter: 'left', delay: 12, v: 2 }, { type: 'static', x: 0, y: 997, enter: 'right', delay: 20, v: 1 }, { type: 'strobe', x: 0, y: 855, enter: 'left', delay: 28, v: 3 }, { type: 'vixie', x: 0, y: 974, enter: 'right', delay: 36, v: 0 }] },
+  ],
+  exits: [],
+});
+
+// ================= STAGE 4: ROUTE 9 OVERPASS (Chrome Jackals turf, boss Torque) =================
+// ---------------- THE OVERPASS (2592x1024 art at 1.15, middle stretch repeated): wet highway, crash barrier, EXIT 9 ramp on the right ----------------
+room({
+  id: 'overpass', stage: 4, name: 'ROUTE 9 OVERPASS', bg: 'overpass', scale: 1.15, w: 2981, h: 1178,
+  floors: [R(0, 744, 2981, 975)], start: [150, 870],
+  props: [{ type: 'drum', x: 420, y: 770, drop: 'soda' }, { type: 'car', x: 1150, y: 960, drop: 'burger' }, { type: 'crate', x: 1700, y: 790, drop: 'pipe' }, { type: 'drum', x: 2300, y: 955, drop: 'chicken' }, { type: 'car', x: 2560, y: 800, drop: 'cash' }],
+  waves: [
+    { trigger: R(320, 0, 4000, 2000), cam: [60, 420], say: 'JACKALS ON THE ROAD!', spawns: [{ type: 'spoke', x: 0, y: 800, enter: 'right', v: 0 }, { type: 'grease', x: 0, y: 950, enter: 'right', delay: 0.8, v: 1 }, { type: 'spoke', x: 0, y: 880, enter: 'left', delay: 2.2, v: 2 }, { type: 'rivet', x: 0, y: 960, enter: 'right', delay: 3.6, v: 1 }, { type: 'grease', x: 0, y: 830, enter: 'right', delay: 5.2, v: 3 }] },
+    { trigger: R(1250, 0, 4000, 2000), cam: [1080, 420], spawns: [{ type: 'spoke', x: 0, y: 820, enter: 'right', v: 3 }, { type: 'grease', x: 0, y: 960, enter: 'left', delay: 0.8, v: 2 }, { type: 'static', x: 0, y: 900, enter: 'right', delay: 2, v: 1 }, { type: 'spoke', x: 0, y: 960, enter: 'right', delay: 3.4, v: 1 }, { type: 'grease', x: 0, y: 780, enter: 'left', delay: 5, v: 0 }, { type: 'vixie', x: 0, y: 940, enter: 'right', delay: 6.6, v: 3 }] },
+    { trigger: R(2250, 0, 4000, 2000), cam: [2021, 420], say: 'NO WAY OFF THIS ROAD!', spawns: [{ type: 'grease', x: 2700, y: 760, enter: 'door', v: 1 }, { type: 'spoke', x: 0, y: 900, enter: 'right', delay: 0.8, v: 0 }, { type: 'rivet', x: 0, y: 955, enter: 'left', delay: 2, v: 3 }, { type: 'spoke', x: 2700, y: 760, enter: 'door', delay: 3.4, v: 2 }, { type: 'grease', x: 0, y: 840, enter: 'right', delay: 5, v: 3 }] },
+  ],
+  exits: [
+    { r: R(2600, 738, 2920, 784), to: 'clubhouse', spawn: [140, 860], mode: 'up', arrow: 'up', mark: [2760, 590], label: 'EXIT 9', face: 1, sound: 'door' },
+  ],
+});
+
+// ---------------- JACKALS CLUBHOUSE (1536x1024 art at 1.15): bar, pool table, jukebox, garage door to the workshop on the right ----------------
+room({
+  id: 'clubhouse', stage: 4, name: 'JACKALS CLUBHOUSE', bg: 'clubhouse', scale: 1.15, w: 1766, h: 1178,
+  floors: [R(0, 664, 1766, 960)], start: [140, 860],
+  breaks: [{ x0: 0, x1: 483, y0: 300, y1: 560, kind: 'glass' }, { x0: 489, x1: 822, y0: 529, y1: 667, kind: 'wood' }, { x0: 868, x1: 1012, y0: 520, y1: 650, kind: 'metal' }, { x0: 1035, x1: 1196, y0: 397, y1: 656, kind: 'glass' }],
+  props: [{ type: 'drum', x: 1300, y: 690, drop: 'chicken' }, { type: 'crate', x: 600, y: 930, drop: 'bat' }, { type: 'bin', x: 260, y: 700, drop: 'soda' }],
+  waves: [
+    { trigger: R(300, 0, 3000, 2000), cam: [40, 420], say: 'MEMBERS ONLY!', spawns: [{ type: 'grease', x: 0, y: 720, enter: 'right', v: 2 }, { type: 'spoke', x: 0, y: 900, enter: 'right', delay: 0.6, v: 1 }, { type: 'grease', x: 0, y: 800, enter: 'left', delay: 1.8, v: 3 }, { type: 'spoke', x: 1560, y: 680, enter: 'door', delay: 3, v: 3 }, { type: 'rivet', x: 0, y: 940, enter: 'right', delay: 4.4, v: 2 }] },
+    { trigger: R(900, 0, 3000, 2000), cam: [806, 420], say: 'LAST ORDERS!', spawns: [{ type: 'spoke', x: 1560, y: 680, enter: 'door', v: 0 }, { type: 'grease', x: 0, y: 880, enter: 'right', delay: 0.8, v: 1 }, { type: 'strobe', x: 0, y: 760, enter: 'left', delay: 2, v: 2 }, { type: 'grease', x: 1560, y: 680, enter: 'door', delay: 3.4, v: 3 }, { type: 'spoke', x: 0, y: 940, enter: 'right', delay: 5, v: 2 }, { type: 'grease', x: 0, y: 820, enter: 'left', delay: 6.6, v: 0 }] },
+  ],
+  exits: [
+    { r: R(1400, 658, 1730, 702), to: 'workshop', spawn: [160, 880], mode: 'up', arrow: 'up', mark: [1565, 520], label: 'WORKSHOP', face: 1, sound: 'door' },
+  ],
+});
+
+// ---------------- THE WORKSHOP (1536x1024 art at 1.2): choppers on lifts, tyre racks, Torque's ROAD CAPTAIN office up the stairs on the right ----------------
+room({
+  id: 'workshop', stage: 4, name: 'THE WORKSHOP', bg: 'workshop', scale: 1.2, w: 1843, h: 1229,
+  floors: [R(0, 728, 1843, 1030)], start: [160, 880],
+  breaks: [{ x0: 414, x1: 750, y0: 468, y1: 728, kind: 'metal' }, { x0: 798, x1: 912, y0: 576, y1: 728, kind: 'metal' }, { x0: 966, x1: 1290, y0: 468, y1: 728, kind: 'metal' }],
+  props: [{ type: 'drum', x: 300, y: 760, drop: 'burger' }, { type: 'crate', x: 1200, y: 1000, drop: 'pipe' }],
+  waves: [
+    { trigger: R(300, 0, 3000, 2000), cam: [0, 490], say: 'FRESH PARTS!', spawns: [{ type: 'grease', x: 0, y: 800, enter: 'right', v: 3 }, { type: 'spoke', x: 0, y: 960, enter: 'right', delay: 0.8, v: 2 }, { type: 'grease', x: 0, y: 880, enter: 'left', delay: 2.2, v: 1 }, { type: 'spoke', x: 0, y: 1000, enter: 'right', delay: 3.6, v: 0 }, { type: 'rivet', x: 0, y: 840, enter: 'left', delay: 5.2, v: 3 }] },
+    { trigger: R(650, 0, 3000, 2000), cam: [883, 490], boss: true, spawns: [{ type: 'torque', x: 1700, y: 740, enter: 'door' }, { type: 'spoke', x: 0, y: 900, enter: 'left', delay: 12, v: 2 }, { type: 'grease', x: 0, y: 1000, enter: 'right', delay: 20, v: 1 }, { type: 'spoke', x: 0, y: 820, enter: 'left', delay: 28, v: 3 }, { type: 'grease', x: 0, y: 960, enter: 'right', delay: 36, v: 0 }] },
   ],
   exits: [],
 });

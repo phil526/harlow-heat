@@ -4,6 +4,10 @@ import { HEROES, ENEMIES, HeroDef, EnemyDef, Hit, EnemyAttack, HX, EX, HX2, HX3,
 // stage 3+ bosses: who runs in beside them, what they shout for backup, and their arena hazard
 const BOSS_CREW: Record<string, { flank: string[]; call: string; backup: string[]; haz: 'drum' | 'chand'; hazText: string }> = {
   halo: { flank: ['strobe', 'vixie'], call: 'SAINTS! HIT THE FLOOR!', backup: ['strobe', 'static'], haz: 'chand', hazText: 'DROP THE LIGHTS!' },
+  torque: { flank: ['spoke', 'grease'], call: 'JACKALS! RIDE OUT!', backup: ['spoke', 'grease'], haz: 'drum', hazText: 'ROLL EM OUT!' },
+  switch: { flank: ['rivet', 'static'], call: 'NEXT TRAIN, BOYS!', backup: ['rivet', 'spoke'], haz: 'chand', hazText: 'DROP THE LAMPS!' },
+  ironside: { flank: ['rivet', 'grease'], call: 'SECURITY! FLOOR 40!', backup: ['grease', 'rivet'], haz: 'chand', hazText: 'CUT THE CABLES!' },
+  crane: { flank: ['grease', 'strobe'], call: 'GET ME THEIR HEADS!', backup: ['spoke', 'vixie'], haz: 'chand', hazText: 'BRING IT DOWN!' },
 };
 function walk4(h: { def: { id: string } }, k: number) { const a = h.def.id === 'kat' ? KAT_WALK : h.def.id === 'brick' ? BRICK_WALK : HX4.walk, n = a.length; return a[((Math.floor(k * n / 8) % n) + n) % n]; }
 import { Atlas, drawFrame, drawFrameX, silhouette, tinted, battered } from './sprites';
@@ -128,7 +132,7 @@ export class Item extends Actor {
   constructor(type: string) { super(); this.type = type; }
 }
 
-interface Shot { kind: 'knife' | 'molotov' | 'wheel' | 'wave'; x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; rot: number; by: Hero | Enemy; gone: boolean }
+interface Shot { kind: 'knife' | 'molotov' | 'wheel' | 'wave' | 'spark'; x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; rot: number; by: Hero | Enemy; gone: boolean }
 interface Fx { kind: 'cash' | 'spark' | 'dust' | 'shard' | 'text' | 'ring' | 'whoosh' | 'flame' | 'burst' | 'lines' | 'glow' | 'smear' | 'drop' | 'hat' | 'crack' | 'glint'; x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; life: number; s: number; c?: string; text?: string; rot?: number; f?: number; w?: string; h?: number; hx?: number; hy?: number }
 
 export const ITEM_INFO: Record<string, { heal: number; score: number; label: string }> = {
@@ -2208,7 +2212,7 @@ export class Game {
   toss(e: Enemy) {
     const tgt = this.pickTarget(e); if (!tgt) return;
     // DJ Halo's boombox blast: a wall of neon equaliser bars that runs along the floor; jump it
-    if (e.atk?.proj === 'wave') { this.shots.push({ kind: 'wave', x: e.x + e.face * 70, y: e.y, z: 0, vx: e.face * 430, vy: 0, vz: 0, t: 0, rot: 0, by: e, gone: false }); sfx.play('boss'); this.quake = Math.max(this.quake, 3); return; }
+    if (e.atk?.proj === 'wave' || e.atk?.proj === 'spark') { this.shots.push({ kind: e.atk.proj, x: e.x + e.face * 70, y: e.y, z: 0, vx: e.face * 430, vy: 0, vz: 0, t: 0, rot: 0, by: e, gone: false }); sfx.play('boss'); this.quake = Math.max(this.quake, 3); return; }
     if (e.atk?.proj === 'wheel') { this.shots.push({ kind: 'wheel', x: e.x + e.face * 60, y: e.y, z: 40, vx: e.face * 540, vy: 0, vz: 120, t: 0, rot: 0, by: e, gone: false }); sfx.play('swing'); return; }
     const T = 0.8, z = e.height * 0.8;
     this.shots.push({ kind: 'molotov', x: e.x + e.face * 30, y: e.y, z, vx: (tgt.x - e.x - e.face * 30) / T, vy: (tgt.y - e.y) / T, vz: -z / T + 0.5 * GRAV * T, t: 0, rot: 0, by: e, gone: false });
@@ -2222,7 +2226,7 @@ export class Game {
         if (Math.random() < 0.5) this.fx.push({ kind: 'flame', x: s.x, y: s.y, z: s.z + 10, vx: 0, vy: 0, vz: 40, t: 0, life: 0.25, s: 6 });
         if (s.z <= 0) { s.gone = true; this.fires.push({ x: s.x, y: s.y, t: 0, life: 1.9 }); sfx.play('glass'); this.quake = Math.max(this.quake, 3);
           for (let i = 0; i < 8; i++) this.fx.push({ kind: 'shard', x: s.x, y: s.y, z: 6, vx: rnd(-200, 200), vy: rnd(-30, 30), vz: rnd(100, 300), t: 0, life: 0.6, s: rnd(3, 6), c: '#8adf9a', rot: rnd(0, 6) }); }
-      } else if (s.kind === 'wave') {
+      } else if (s.kind === 'wave' || s.kind === 'spark') {
         const en = s.by as Enemy;
         for (const h of this.heroes) {
           if (h.out || h.invuln > 0 || h.z > 40 || ['fall', 'bounce', 'down', 'getup', 'dead', 'respawn', 'dropin', 'landing', 'arrive', 'special', 'super', 'team'].includes(h.state)) continue;
@@ -2654,7 +2658,7 @@ export class Game {
     for (const sh of this.shots) {
       const x = sh.x - cx, y = sh.y - sh.z - cy;
       g.fillStyle = 'rgba(10,5,25,0.35)'; g.beginPath(); g.ellipse(sh.x - cx, sh.y - cy, 12, 4, 0, 0, Math.PI * 2); g.fill();
-      if (sh.kind === 'wave') this.drawWave(g, x, y, sh.t, Math.sign(sh.vx)); else if (sh.kind === 'wheel') this.drawWheel(g, x, y - 40, sh.rot, 40); else if (sh.kind === 'molotov') this.drawWeapon(g, 'molotov', x, y, sh.rot, 1, 0.5); else this.drawWeapon(g, 'knife', x - Math.sign(sh.vx) * 20, y, 0, Math.sign(sh.vx), 0);
+      if (sh.kind === 'wave') this.drawWave(g, x, y, sh.t, Math.sign(sh.vx)); else if (sh.kind === 'spark') this.drawSpark(g, x, y, sh.t, Math.sign(sh.vx)); else if (sh.kind === 'wheel') this.drawWheel(g, x, y - 40, sh.rot, 40); else if (sh.kind === 'molotov') this.drawWeapon(g, 'molotov', x, y, sh.rot, 1, 0.5); else this.drawWeapon(g, 'knife', x - Math.sign(sh.vx) * 20, y, 0, Math.sign(sh.vx), 0);
     }
     for (const f of this.fx) this.drawFx(g, f, cx, cy);
     if (this.intro) this.drawIntroWorld(g, cx, cy);
@@ -2952,6 +2956,19 @@ export class Game {
       const cx = x - dir * col * 16, n = 5 + Math.floor((Math.sin(t * 30 + col * 1.7) + 1) * 3), a = 0.85 - col * 0.18;
       for (let i = 0; i < n; i++) { g.fillStyle = i > 6 ? `rgba(255,80,200,${a})` : `rgba(80,230,255,${a})`; g.fillRect(cx - 6, y - 10 - i * 12, 12, 8); }
     }
+    g.restore();
+  }
+  // Switch's rail spark: a crackling cyan bolt running low along the floor (jagged lines, no glow circles)
+  drawSpark(g: CanvasRenderingContext2D, x: number, y: number, t: number, dir: number) {
+    g.save(); g.globalCompositeOperation = 'lighter'; g.lineCap = 'round';
+    const seed = Math.floor(t * 24);
+    for (let k = 0; k < 3; k++) {
+      g.strokeStyle = k === 0 ? 'rgba(240,255,255,0.95)' : k === 1 ? 'rgba(90,220,255,0.8)' : 'rgba(150,120,255,0.55)'; g.lineWidth = k === 0 ? 2 : 4 - k;
+      g.beginPath(); let px = x + dir * 30, py = y - 8; g.moveTo(px, py);
+      for (let i = 1; i <= 8; i++) { const r = Math.sin((seed + i * 7 + k * 13) * 12.9898) * 43758.5453; const f = r - Math.floor(r); px = x + dir * (30 - i * 12); py = y - 8 - f * (26 + k * 8) - (i % 2) * 6; g.lineTo(px, py); }
+      g.stroke();
+    }
+    g.fillStyle = 'rgba(200,250,255,0.9)'; for (let i = 0; i < 4; i++) { const r = Math.sin((seed + i * 31) * 78.233) * 9631.7; const f = r - Math.floor(r); g.fillRect(x - dir * f * 90, y - 4 - f * 30, 3, 3); }
     g.restore();
   }
   // a motorbike wheel: black tyre, chrome rim, spokes turning

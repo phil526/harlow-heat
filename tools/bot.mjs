@@ -12,7 +12,7 @@ await p.waitForFunction(() => window.__hh && window.__hh.scene !== 'loading', nu
 for (let r = 0; r < +runs; r++) {
   const res = await p.evaluate(async ({ hero, base, partner, stage2, stageN }) => {
     const g = window.__hh.start(partner ? [{ hero, device: 'bot' }, { hero: hero === 'kat' ? 'brick' : 'kat', device: 'cpu' }] : [{ hero, device: 'bot' }]); window.__hh.scene = 'bot';   // main loop idles; we step the game ourselves
-    const route = { street: base ? 'basement' : 'alley', basement: 'street', alley: 'roof', roof: 'cinema', quay: 'warehouse', warehouse: base ? 'coldstore' : 'stacks', coldstore: 'warehouse', stacks: 'crane', crane: 'ship', palace: 'lobby', lobby: 'rink' };
+    const route = { street: base ? 'basement' : 'alley', basement: 'street', alley: 'roof', roof: 'cinema', quay: 'warehouse', warehouse: base ? 'coldstore' : 'stacks', coldstore: 'warehouse', stacks: 'crane', crane: 'ship', palace: 'lobby', lobby: 'rink', overpass: 'clubhouse', clubhouse: 'workshop' };
     if (stage2) stageN = 2;
     if (stageN > 1) { await window.__hh.needStage(stageN); g.stage = stageN; g.visited.clear(); g.enterRoom(window.__hh.starts[stageN], null); }
     const seen = new Set(); const log = []; let roomT = 0, roomHp = 0, last = g.room.id, stuck = 0, lx = 0, ly = 0;

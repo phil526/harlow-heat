@@ -46,7 +46,7 @@ export const HEROES: Record<'brick' | 'kat', HeroDef> = {
   },
 };
 
-export interface EnemyAttack { kind: 'melee' | 'lunge' | 'dash' | 'smash' | 'toss' | 'quake' | 'spin' | 'grab' | 'super'; low?: boolean; wind: number; strike: number; recover: number; reach: number; dmg: number; kd?: boolean; frWind: number; frStrike: number; dashSpeed?: number; weight: number; chain?: 'hook' | 'chain'; pull?: boolean; proj?: 'wheel' | 'wave' }
+export interface EnemyAttack { kind: 'melee' | 'lunge' | 'dash' | 'smash' | 'toss' | 'quake' | 'spin' | 'grab' | 'super'; low?: boolean; wind: number; strike: number; recover: number; reach: number; dmg: number; kd?: boolean; frWind: number; frStrike: number; dashSpeed?: number; weight: number; chain?: 'hook' | 'chain'; pull?: boolean; proj?: 'wheel' | 'wave' | 'spark' }
 export interface EnemyDef {
   id: string; name: string; gang: string; hp: number; speed: number; speedY: number; score: number; height: number;
   fr: { idle: number; walk: number[]; hurt: number; down: number };
@@ -199,6 +199,84 @@ export const ENEMIES: Record<string, EnemyDef> = {
       { kind: 'melee', chain: 'chain', wind: 0.36, strike: 0.4, recover: 0.4, reach: 340, dmg: 12, kd: true, frWind: 3, frStrike: 4, weight: 2 },
       { kind: 'quake', wind: 0.7, strike: 0.35, recover: 0.9, reach: 320, dmg: 14, kd: true, frWind: 3, frStrike: 5, weight: 1 },
       { kind: 'super', wind: 1.0, strike: 0.3, recover: 1.2, reach: 340, dmg: 24, kd: true, frWind: 3, frStrike: 5, weight: 1 },
+    ],
+  },
+  // TORQUE: road captain of the Chrome Jackals (stage 4). A giant tyre iron; rolls tyres at you, ploughs in shoulder-first.
+  torque: {
+    id: 'torque', name: 'TORQUE', gang: 'CHROME JACKALS', hp: 260, speed: 118, speedY: 76, score: 8000, height: 250, aggression: 0.82, boss: true, armour: 30, block: 0.32, voice: 'g',
+    title: 'ROAD CAPTAIN OF THE CHROME JACKALS',
+    fr: { idle: 0, walk: [1, 2], hurt: 6, down: 7 }, fall: [19, 20, 21, 22, 23],
+    attacks: [
+      { kind: 'melee', wind: 0.5, strike: 0.28, recover: 0.6, reach: 200, dmg: 15, kd: true, frWind: 3, frStrike: 4, weight: 3 },
+      { kind: 'smash', wind: 0.65, strike: 0.3, recover: 0.75, reach: 180, dmg: 17, kd: true, frWind: 3, frStrike: 5, weight: 2 },
+      { kind: 'toss', proj: 'wheel', wind: 0.6, strike: 0.3, recover: 0.8, reach: 720, dmg: 13, kd: true, frWind: 3, frStrike: 4, weight: 2 },
+      { kind: 'dash', wind: 0.6, strike: 0.9, recover: 0.9, reach: 620, dmg: 15, kd: true, frWind: 0, frStrike: 4, dashSpeed: 640, weight: 2 },
+      { kind: 'grab', wind: 0.34, strike: 0.25, recover: 0.7, reach: 125, dmg: 20, kd: true, frWind: 3, frStrike: 4, weight: 1 },
+    ],
+    rage: [
+      { kind: 'spin', wind: 0.4, strike: 1.6, recover: 0.7, reach: 210, dmg: 13, kd: true, frWind: 17, frStrike: 18, weight: 2 },
+      { kind: 'toss', proj: 'wheel', wind: 0.45, strike: 0.3, recover: 0.6, reach: 720, dmg: 14, kd: true, frWind: 3, frStrike: 4, weight: 2 },
+      { kind: 'dash', wind: 0.45, strike: 0.9, recover: 0.7, reach: 680, dmg: 15, kd: true, frWind: 0, frStrike: 4, dashSpeed: 780, weight: 2 },
+      { kind: 'quake', wind: 0.7, strike: 0.35, recover: 0.9, reach: 320, dmg: 15, kd: true, frWind: 3, frStrike: 5, weight: 1 },
+      { kind: 'super', wind: 1.0, strike: 0.3, recover: 1.2, reach: 340, dmg: 25, kd: true, frWind: 3, frStrike: 5, weight: 1 },
+    ],
+  },
+  // SWITCH: Crane's tunnel enforcer on the Grey Line (stage 5). A live rail spike: sparks along the floor, quick lunges.
+  switch: {
+    id: 'switch', name: 'SWITCH', gang: 'CRANE HOLDINGS', hp: 250, speed: 150, speedY: 90, score: 9000, height: 240, aggression: 0.86, boss: true, armour: 26, block: 0.36, voice: 's',
+    title: "CRANE'S TUNNEL ENFORCER",
+    fr: { idle: 0, walk: [1, 2], hurt: 6, down: 7 }, fall: [19, 20, 21, 22, 23],
+    attacks: [
+      { kind: 'melee', wind: 0.42, strike: 0.24, recover: 0.5, reach: 210, dmg: 14, kd: true, frWind: 3, frStrike: 4, weight: 3 },
+      { kind: 'toss', proj: 'spark', wind: 0.55, strike: 0.3, recover: 0.65, reach: 760, dmg: 13, kd: true, frWind: 3, frStrike: 5, weight: 3 },
+      { kind: 'dash', wind: 0.5, strike: 0.8, recover: 0.8, reach: 640, dmg: 14, kd: true, frWind: 0, frStrike: 4, dashSpeed: 720, weight: 2 },
+      { kind: 'smash', wind: 0.6, strike: 0.3, recover: 0.7, reach: 180, dmg: 16, kd: true, frWind: 3, frStrike: 5, weight: 1 },
+      { kind: 'grab', wind: 0.3, strike: 0.25, recover: 0.6, reach: 125, dmg: 18, kd: true, frWind: 3, frStrike: 4, weight: 1 },
+    ],
+    rage: [
+      { kind: 'toss', proj: 'spark', wind: 0.4, strike: 0.3, recover: 0.5, reach: 760, dmg: 14, kd: true, frWind: 3, frStrike: 5, weight: 3 },
+      { kind: 'spin', wind: 0.4, strike: 1.5, recover: 0.7, reach: 210, dmg: 13, kd: true, frWind: 17, frStrike: 18, weight: 2 },
+      { kind: 'dash', wind: 0.4, strike: 0.8, recover: 0.6, reach: 700, dmg: 15, kd: true, frWind: 0, frStrike: 4, dashSpeed: 840, weight: 2 },
+      { kind: 'super', wind: 1.0, strike: 0.3, recover: 1.2, reach: 340, dmg: 25, kd: true, frWind: 3, frStrike: 5, weight: 1 },
+    ],
+  },
+  // IRONSIDE: Victor Crane's bodyguard at Crane Tower (stage 6). Huge and slow; bear hugs, stomps, a charge that flattens you.
+  ironside: {
+    id: 'ironside', name: 'IRONSIDE', gang: 'CRANE HOLDINGS', hp: 300, speed: 100, speedY: 66, score: 10000, height: 265, aggression: 0.78, boss: true, armour: 36, block: 0.34, voice: 'g',
+    title: "VICTOR CRANE'S BODYGUARD",
+    fr: { idle: 0, walk: [1, 2], hurt: 6, down: 7 }, fall: [19, 20, 21, 22, 23],
+    attacks: [
+      { kind: 'melee', wind: 0.55, strike: 0.3, recover: 0.6, reach: 200, dmg: 17, kd: true, frWind: 3, frStrike: 4, weight: 3 },
+      { kind: 'grab', wind: 0.36, strike: 0.25, recover: 0.7, reach: 135, dmg: 22, kd: true, frWind: 3, frStrike: 4, weight: 2 },
+      { kind: 'smash', wind: 0.7, strike: 0.3, recover: 0.8, reach: 190, dmg: 19, kd: true, frWind: 3, frStrike: 5, weight: 2 },
+      { kind: 'dash', wind: 0.7, strike: 1.0, recover: 1.0, reach: 640, dmg: 17, kd: true, frWind: 0, frStrike: 4, dashSpeed: 620, weight: 2 },
+    ],
+    rage: [
+      { kind: 'quake', wind: 0.6, strike: 0.35, recover: 0.8, reach: 340, dmg: 16, kd: true, frWind: 3, frStrike: 5, weight: 2 },
+      { kind: 'dash', wind: 0.5, strike: 1.0, recover: 0.8, reach: 700, dmg: 18, kd: true, frWind: 0, frStrike: 4, dashSpeed: 760, weight: 2 },
+      { kind: 'grab', wind: 0.3, strike: 0.25, recover: 0.6, reach: 140, dmg: 24, kd: true, frWind: 3, frStrike: 4, weight: 2 },
+      { kind: 'spin', wind: 0.45, strike: 1.4, recover: 0.8, reach: 210, dmg: 14, kd: true, frWind: 17, frStrike: 18, weight: 1 },
+      { kind: 'super', wind: 1.0, strike: 0.3, recover: 1.2, reach: 340, dmg: 27, kd: true, frWind: 3, frStrike: 5, weight: 1 },
+    ],
+  },
+  // VICTOR CRANE, THE LANDLORD (stage 7, final boss). Steel piston arm: long piston punches, ground pounds, charges.
+  crane: {
+    id: 'crane', name: 'VICTOR CRANE', gang: 'CRANE HOLDINGS', hp: 360, speed: 125, speedY: 80, score: 30000, height: 255, aggression: 0.88, boss: true, armour: 34, block: 0.4, voice: 'g',
+    title: 'THE LANDLORD',
+    fr: { idle: 0, walk: [1, 2], hurt: 6, down: 7 }, fall: [19, 20, 21, 22, 23],
+    attacks: [
+      { kind: 'melee', wind: 0.5, strike: 0.3, recover: 0.55, reach: 260, dmg: 17, kd: true, frWind: 3, frStrike: 4, weight: 3 },
+      { kind: 'smash', wind: 0.6, strike: 0.3, recover: 0.7, reach: 190, dmg: 19, kd: true, frWind: 3, frStrike: 5, weight: 2 },
+      { kind: 'dash', wind: 0.55, strike: 0.9, recover: 0.8, reach: 660, dmg: 17, kd: true, frWind: 0, frStrike: 4, dashSpeed: 720, weight: 2 },
+      { kind: 'toss', proj: 'spark', wind: 0.6, strike: 0.3, recover: 0.7, reach: 760, dmg: 14, kd: true, frWind: 3, frStrike: 5, weight: 1 },
+      { kind: 'grab', wind: 0.32, strike: 0.25, recover: 0.6, reach: 130, dmg: 22, kd: true, frWind: 3, frStrike: 4, weight: 1 },
+    ],
+    rage: [
+      { kind: 'quake', wind: 0.55, strike: 0.35, recover: 0.7, reach: 360, dmg: 17, kd: true, frWind: 3, frStrike: 5, weight: 2 },
+      { kind: 'melee', wind: 0.38, strike: 0.28, recover: 0.4, reach: 280, dmg: 18, kd: true, frWind: 3, frStrike: 4, weight: 2 },
+      { kind: 'dash', wind: 0.42, strike: 0.9, recover: 0.6, reach: 720, dmg: 18, kd: true, frWind: 0, frStrike: 4, dashSpeed: 860, weight: 2 },
+      { kind: 'spin', wind: 0.4, strike: 1.5, recover: 0.7, reach: 220, dmg: 15, kd: true, frWind: 17, frStrike: 18, weight: 1 },
+      { kind: 'super', wind: 0.9, strike: 0.3, recover: 1.1, reach: 360, dmg: 28, kd: true, frWind: 3, frStrike: 5, weight: 2 },
     ],
   },
 };
