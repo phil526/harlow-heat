@@ -13,6 +13,8 @@ import kat_runP from '../assets/sprites/kat_run.png';
 import kat_runJ from '../assets/sprites/kat_run.json';
 import kat_salP from '../assets/sprites/kat_sal.png';
 import kat_salJ from '../assets/sprites/kat_sal.json';
+import kat_slP from '../assets/sprites/kat_sl.png';
+import kat_slJ from '../assets/sprites/kat_sl.json';
 import brick_walkP from '../assets/sprites/brick_walk.png';
 import brick_walkJ from '../assets/sprites/brick_walk.json';
 import brick_actP from '../assets/sprites/brick_act.png';
@@ -79,7 +81,7 @@ import comicJ from '../assets/ui/comic.jpg';
 import comic2J from '../assets/ui/comic2.jpg';
 import comic3J from '../assets/ui/comic3.jpg';
 export const EXTRAS: Record<string, [string, any][]> = {
-  kat: [[kat_walkP, kat_walkJ], [kat_actP, kat_actJ], [kat_x2P, kat_x2J], [kat_x3P, kat_x3J], [kat_x4P, kat_x4J], [kat_runP, kat_runJ], [kat_salP, kat_salJ]],
+  kat: [[kat_walkP, kat_walkJ], [kat_actP, kat_actJ], [kat_x2P, kat_x2J], [kat_x3P, kat_x3J], [kat_x4P, kat_x4J], [kat_runP, kat_runJ], [kat_salP, kat_salJ], [kat_slP, kat_slJ]],
   brick: [[brick_walkP, brick_walkJ], [brick_actP, brick_actJ], [brick_x2P, brick_x2J], [brick_x3P, brick_x3J], [brick_x4P, brick_x4J], [brick_runP, brick_runJ], [brick_salP, brick_salJ]],
   rivet: [[rivet_xP, rivet_xJ], [rivet_tP, rivet_tJ]],
   strobe: [[strobe_xP, strobe_xJ], [strobe_tP, strobe_tJ]],

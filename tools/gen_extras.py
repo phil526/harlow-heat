@@ -2,7 +2,7 @@
 """Write src/extras.ts: extra animation sheets (if cut) appended to each character's atlas, in order."""
 import os
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-ORDER = {'kat': ['kat_walk', 'kat_act', 'kat_x2', 'kat_x3', 'kat_x4', 'kat_run', 'kat_sal'], 'brick': ['brick_walk', 'brick_act', 'brick_x2', 'brick_x3', 'brick_x4', 'brick_run', 'brick_sal'], 'rivet': ['rivet_x', 'rivet_t'], 'strobe': ['strobe_x', 'strobe_t'], 'spoke': ['spoke_x', 'spoke_t'], 'bulkhead': ['bulkhead_x', 'bulkhead_f'],
+ORDER = {'kat': ['kat_walk', 'kat_act', 'kat_x2', 'kat_x3', 'kat_x4', 'kat_run', 'kat_sal', 'kat_sl'], 'brick': ['brick_walk', 'brick_act', 'brick_x2', 'brick_x3', 'brick_x4', 'brick_run', 'brick_sal'], 'rivet': ['rivet_x', 'rivet_t'], 'strobe': ['strobe_x', 'strobe_t'], 'spoke': ['spoke_x', 'spoke_t'], 'bulkhead': ['bulkhead_x', 'bulkhead_f'],
          # new characters: the first sheet is the base sheet
          'vixie': ['vixie', 'vixie_x'], 'static': ['static', 'static_x'], 'grease': ['grease', 'grease_x'], 'mama': ['mama', 'mama_x', 'mama_f'], 'weapons': ['weapons'], 'dot': ['dot'], 'heli': ['heli'], 'hazards': ['hazards'], 'sky': ['sky'], 'hook': ['hook'], 'kane': ['kane']}
 imp, rows = [], []

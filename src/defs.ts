@@ -228,3 +228,5 @@ export const HAND: Record<string, Record<number, [number, number]>> = {
 
 // Fifth hero sheet (74-76): standing facing the camera, a salute, a salute with a grin.
 export const HX5 = { front: 74, salute: 75, salute2: 76, count: 77 };
+// Sixth hero sheet (Kat only, 77-81): the slide kick: drop, slide start, full slide, slowing, back up
+export const HX6 = { slide: [77, 78, 79, 80, 81], count: 82 };

@@ -96,7 +96,7 @@ function drawHelp() {
     ...(['attack', 'jump', 'special', 'dash', 'taunt', 'start'] as Action[]).map((a): [string, string, string, string] => [a === 'start' ? 'PAUSE' : a.toUpperCase(), keyName(S.kb.kbA[a]), keyName(S.kb.kbB[a]), padName(S.pad[a])]),
   ];
   rows.forEach((r, i) => r.forEach((c, j) => text(c, 150 + j * 220, 104 + i * 28, i === 0 ? 11 : 12, i === 0 ? '#ff7a8a' : j === 0 ? '#ffe14a' : '#fff')));
-  const tips = ['Hit ATTACK repeatedly for a combo. DASH to zip in; ATTACK while dashing. DASH twice = slide kick (Kat) / clothesline (Brick).', 'UP + ATTACK = launcher, then hit them in the air. DOWN + ATTACK = sweep, or stomp a thug on the floor.', 'HOLD ATTACK till you glow = POWER PUNCH. ATTACK + SPECIAL = GUARD BREAK (stuns, beats blocks).', 'GRAB: walk into a thug. ATTACK = knee, + direction = throw, JUMP = suplex / scissors, Brick SPECIAL = giant swing.', 'JUMP + ATTACK = back attack. HEAT: SPECIAL at half = team-up, full = SUPER. TAUNT fills it but riles them up.', 'Look for doors, stairs and ladders: press UP at an arrow to go through. Smash crates for food.'];
+  const tips = ['Hit ATTACK repeatedly for a combo. DASH to zip in; ATTACK while dashing. DASH twice = slide kick (Kat) / clothesline (Brick).', 'UP + ATTACK = launcher, then hit them in the air. DOWN + ATTACK = sweep, or stomp a thug on the floor.', 'HOLD ATTACK till you glow = POWER PUNCH. ATTACK + SPECIAL (pad RB) = GUARD BREAK.', 'GRAB: walk into a thug. ATTACK = knee, + direction = throw, JUMP = suplex / scissors, Brick SPECIAL = giant swing.', 'JUMP + ATTACK = back attack. HEAT: SPECIAL at half = team-up, full = SUPER. TAUNT fills it but riles them up.', 'Look for doors, stairs and ladders: press UP at an arrow to go through. Smash crates for food.'];
   tips.forEach((s, i) => text(s, VW / 2, 352 + i * 25, 9, '#d8d0f0'));
   text('PRESS ANY BUTTON', VW / 2, VH - 16, 11, Math.floor(t * 3) % 2 ? '#ffe14a' : '#8a7aa8');
 }
@@ -569,8 +569,9 @@ function drawHUD(gm: Game) {
       face(fo.def.id, tx, 58, 34);
       text((fo.elite ? 'ELITE ' : '') + fo.def.name, fx0, 68, 10, fo.elite ? '#ffd23a' : '#ffd0d8', 'left');
       g.fillStyle = '#1a0d2a'; g.fillRect(fx0 - 3, fy - 3, fw + 6, fh + 6); g.fillStyle = '#401020'; g.fillRect(fx0, fy, fw, fh);
-      g.fillStyle = '#ff2a3a'; g.fillRect(fx0, fy, fw * Math.max(0, Math.max(fo.hp, fo.hpTrail) / fo.maxHp), fh);
-      g.fillStyle = '#ff9a3a'; g.fillRect(fx0, fy, fw * Math.max(0, fo.hp / fo.maxHp), fh);
+      // elites get a gold bar
+      g.fillStyle = fo.elite ? '#b07a10' : '#ff2a3a'; g.fillRect(fx0, fy, fw * Math.max(0, Math.max(fo.hp, fo.hpTrail) / fo.maxHp), fh);
+      g.fillStyle = fo.elite ? '#ffd23a' : '#ff9a3a'; g.fillRect(fx0, fy, fw * Math.max(0, fo.hp / fo.maxHp), fh);
       g.fillStyle = 'rgba(255,255,255,0.35)'; g.fillRect(fx0, fy, fw * Math.max(0, fo.hp / fo.maxHp), 3);
     }
   }
@@ -876,6 +877,13 @@ function drawContinue(gm: Game) {
 
 // ---------------- first-play hints ----------------
 let hintQ: string[] = []; let hint: { s: string; t: number } | null = null;
+// the guard break: its own button on a controller (RB) and keyboards (I / NUM 5), or ATTACK + SPECIAL together anywhere
+function gbBtn(h: Hero) {
+  if (h.device === 'touch') return 'HIT + SPECIAL';
+  if (h.device === 'kbA') return 'I (OR ' + btn(h, 'attack') + ' + ' + btn(h, 'special') + ')';
+  if (h.device === 'kbB') return 'NUM 5 (OR ' + btn(h, 'attack') + ' + ' + btn(h, 'special') + ')';
+  return 'RB (OR ' + btn(h, 'attack') + ' + ' + btn(h, 'special') + ')';
+}
 function btn(h: Hero, a: Action) {
   if (h.device === 'touch') return ({ attack: 'HIT', jump: 'JUMP', special: 'SPECIAL', dash: 'DASH', taunt: 'TAUNT', start: 'II' } as Record<Action, string>)[a];
   if (h.device === 'kbA' || h.device === 'kbB') return keyName(S.kb[h.device][a]);
@@ -895,8 +903,8 @@ function updateHints(gm: Game, dt: number) {
   if (h.state === 'grab' && gm.hintsShown.has('grab')) once('grab2', `WHILE HOLDING: ${btn(h, 'jump')} = ${h.def.id === 'brick' ? 'BACK SUPLEX, ' + btn(h, 'special') + ' = GIANT SWING' : 'SCISSOR TAKEDOWN'}`);
   if (gm.hintsShown.has('back') && gm.waveLive && gm.playT > 50) once('launch', `UP + ${btn(h, 'attack')} = LAUNCHER, KEEP HITTING THEM IN THE AIR. DOWN + ${btn(h, 'attack')} = SWEEP / STOMP`);
   if (gm.hintsShown.has('launch') && gm.waveLive && gm.playT > 95) once('charge', `HOLD ${btn(h, 'attack')} TILL YOU GLOW, LET GO = POWER PUNCH. ${btn(h, 'taunt')} = TAUNT FOR HEAT`);
-  if (gm.enemies.some((e) => e.elite && e.hp > 0)) once('elite', `ELITES (GOLD EDGE) BLOCK NEARLY EVERYTHING. ${btn(h, 'attack')} + ${btn(h, 'special')} TOGETHER = GUARD BREAK`);
-  if (h.state === 'dash') once('dash2', `${btn(h, 'dash')} TWICE = ${h.def.id === 'kat' ? 'SLIDE KICK' : 'CLOTHESLINE'}. ${btn(h, 'attack')} + ${btn(h, 'special')} = GUARD BREAK`);
+  if (gm.enemies.some((e) => e.elite && e.hp > 0)) once('elite', `ELITES (GOLD HEALTH BAR) BLOCK NEARLY EVERYTHING. ${gbBtn(h)} = GUARD BREAK`);
+  if (h.state === 'dash') once('dash2', `${btn(h, 'dash')} TWICE = ${h.def.id === 'kat' ? 'SLIDE KICK' : 'CLOTHESLINE'}. ${gbBtn(h)} = GUARD BREAK`);
   if (gm.enemies.some((e) => e.state === 'dizzy')) once('dizzy', 'DIZZY! WALK INTO THEM FOR A FREE GRAB');
   if (gm.enemies.some((e) => e.weapon && e.state === 'walk')) once('armed', 'THUGS PICK UP DROPPED PIPES AND BATS. GET THERE FIRST!');
   if (h.heat >= 50) once('heat', `HEAT BAR HALF FULL: ${btn(h, 'special')} = SPECIAL. FILL IT FOR A SUPER MOVE`);

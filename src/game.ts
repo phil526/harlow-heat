@@ -1,5 +1,5 @@
 import { S, diffK } from './settings';
-import { HEROES, ENEMIES, HeroDef, EnemyDef, Hit, EnemyAttack, HX, EX, HX2, HX3, HX4, TX, WEAPONS, HAND } from './defs';
+import { HEROES, ENEMIES, HeroDef, EnemyDef, Hit, EnemyAttack, HX, EX, HX2, HX3, HX4, HX6, TX, WEAPONS, HAND } from './defs';
 import { Atlas, drawFrame, drawFrameX, silhouette, battered } from './sprites';
 import { Ambient } from './ambient';
 import { Pad, blankPad, rumble } from './input';
@@ -76,7 +76,7 @@ export class Hero extends Actor {
   arrive = ''; exitX = 0;
   dashCool = 0; gbT = 0; spBuf = 0; dvx = 0; dvy = 0; grabbedBy: Enemy | null = null; escape = 0; team: { mate: Hero; kind: 'launch' | 'drop' } | null = null;
   // combat extras: weapon swing pattern, held-attack charge, taunt cooldown, giant swing angle, stomp target
-  wstep = 0; chargeT = 0; charged = false; chargeFull = false; tauntCool = 0; spinA = 0; spinSnd = 0; stompOn: Enemy | null = null;
+  wstep = 0; chargeT = 0; charged = false; noCharge = false; chargeFull = false; tauntCool = 0; spinA = 0; spinSnd = 0; stompOn: Enemy | null = null;
   constructor(def: HeroDef, slot: number, device: string, outfit = 0) {
     super(); this.def = def; this.slot = slot; this.device = device; this.cpu = device === 'cpu'; this.outfit = outfit;
     this.hp = this.maxHp = 100; this.atlas = ART.heroAtlas(def.id, outfit); this.height = def.height;
@@ -88,7 +88,7 @@ export class Enemy extends Actor {
   hitIds = new Set<number>(); hurtCount = 0; hurtWindow = 0; armourDmg = 0; holder: Hero | null = null; heldT = 0; dropped = false;
   hover = rnd(-1, 1); entering = false; wave = -1; thrownBy: Hero | null = null; lastHitBy: Hero | null = null; variant = 0; seed = Math.random();
   flank = 0; holdHero: Hero | null = null; taunt = false; rage = false; hatGone = false;
-  // elites (Stage 2 on): bigger, a darker outfit with a gold edge, tougher, and they guard almost everything until a guard break
+  // elites (Stage 2 on): a bit bigger, a darker outfit, a gold health bar, tougher, and they guard almost everything until a guard break
   elite = false; guardOff = 0; guardN = 0;
   // head snaps alternate on each blow; the health bar's red chunk drains a moment after the hit
   hurtAlt = false; hpTrail = -1; trailWait = 0;
@@ -131,7 +131,7 @@ export const LINES: Record<string, string> = {
 };
 const DASH_HIT: Record<string, Hit> = { brick: { f: 0, dur: 0.46, at: 0, reach: 84, dmg: 14, kd: true, push: 80, lift: 260 }, kat: { f: 0, dur: 0.46, at: 0, reach: 92, dmg: 12, kd: true, push: 70, lift: 320 } };
 // DASH twice: Kat slides in feet first and pops them up; Brick runs through them with a clothesline
-const SLIDE_HIT: Hit = { f: 0, dur: 0.5, at: 0, reach: 96, dmg: 10, kd: true, low: true, push: 40, lift: 560 };
+const SLIDE_HIT: Hit = { f: 0, dur: 0.56, at: 0, reach: 104, dmg: 11, kd: true, low: true, push: 90, lift: 300 };
 const LARIAT_HIT: Hit = { f: 0, dur: 0.56, at: 0, reach: 92, dmg: 16, kd: true, push: 170, lift: 340 };
 // ATTACK + SPECIAL together: a slow, flashing wind-up, then a blow that can't be blocked and leaves them seeing stars
 const GB_WIND = 0.42, GB_T = 0.78, GB_REACH = 118;
@@ -423,7 +423,9 @@ export class Game {
     if (h.tauntCool > 0) h.tauntCool -= dt;
     // charged blow: hold ATTACK (through a jab, or walking), let go when it glows
     h.charged = !p.attack && h.chargeT >= CHARGE_T;
-    if (!p.attack || h.weapon) h.chargeT = 0;
+    // after a guard break ATTACK is still held from the button pair: no charging until it's let go
+    if (!p.attack) h.noCharge = false;
+    if (!p.attack || h.weapon || h.noCharge) h.chargeT = 0;
     else if (['idle', 'walk', 'attack', 'land'].includes(h.state)) { const was = h.chargeT; h.chargeT += dt; if (was < CHARGE_T && h.chargeT >= CHARGE_T) { sfx.play('confirm'); h.flash = 0.08; this.fx.push({ kind: 'ring', x: h.x, y: h.y, z: h.height * 0.5, vx: 0, vy: 0, vz: 0, t: 0, life: 0.25, s: 90, c: h.def.colour }); } }
     const st = h.state;
     // crashing in through the skylight: glass rains down with you, then a heavy three-point landing
@@ -451,7 +453,7 @@ export class Game {
     if (st === 'victory') { h.frame = h.h2 ? HX2.victory : d.fr.special; h.z = 0; if (!this.result && h.t > 2.2) h.set('idle'); return; }
     if (st === 'idle' || st === 'walk' || st === 'climb') {
       if (p.dashP && h.dashCool <= 0 && !this.onLadder(h)) { this.startDash(h, p); return; }
-      if (((p.specialP && p.attack) || (p.attackP && (p.special || h.spBuf > 0))) && !this.onLadder(h)) { this.startGuardBreak(h); return; }
+      if ((p.guardP || (p.specialP && p.attack) || (p.attackP && (p.special || h.spBuf > 0))) && !this.onLadder(h)) { this.startGuardBreak(h); return; }
       // SPECIAL waits a few frames in case ATTACK comes with it (that's the guard break)
       if (p.specialP) h.spBuf = 0.07;
       if (h.spBuf > 0) { h.spBuf -= dt; if (h.spBuf <= 0) { this.startSpecial(h); return; } }
@@ -504,7 +506,7 @@ export class Game {
       return;
     }
     if (st === 'attack') {
-      if (p.specialP && h.step === 0 && h.t < 0.12 && !h.weapon) { this.startGuardBreak(h); return; }
+      if ((p.specialP && h.step === 0 && h.t < 0.12 && !h.weapon) || p.guardP) { this.startGuardBreak(h); return; }
       const hit = d.combo[h.step];
       // wind-up -> strike -> follow-through
       const recAt = hit.at + (hit.dur - hit.at) * 0.55;
@@ -560,13 +562,18 @@ export class Game {
     }
     if (st === 'scoop') { h.frame = h.t < 0.14 ? HX.crouch : HX.rise; if (h.t > 0.24) h.set('idle'); return; }
     if (st === 'slide') {
-      // feet first along the floor, under their swings; anyone in the way is popped up for a juggle
-      const T = SLIDE_HIT.dur, k = Math.max(0, 1 - h.t / T); h.z = 0;
-      h.frame = h.t < 0.05 ? HX.crouch : h.h2 ? HX2.air : d.fr.jumpAtk; h.mirror = h.t >= 0.05 && h.h2;
-      this.tryMove(h, h.face * d.speed * 3.3 * (0.25 + 0.75 * k) * dt, 0);
-      h.dustT -= dt; if (h.dustT <= 0) { h.dustT = 0.025; this.puff(h.x + h.face * 20, h.y, 0.9); }
-      if (h.t > 0.05 && h.t < T - 0.08) { const n = this.heroStrike(h, SLIDE_HIT, false); if (n) { sfx.play('hitHeavy'); this.callout(h, 'SLIDE KICK!'); } }
-      if (h.t > T) { h.mirror = false; h.set('scoop'); }
+      // like a fighting-game slide: a quick drop, then a low feet-first slide under their swings that trips anyone
+      // in the way, easing to a stop, then a short get-up where she's open
+      const DROP = 0.07, END = 0.4, T = 0.56, own = h.atlas.frames.length > HX6.slide[4];
+      h.z = 0; h.mirror = false;
+      if (own) h.frame = HX6.slide[h.t < DROP ? 0 : h.t < 0.16 ? 1 : h.t < 0.33 ? 2 : h.t < END ? 3 : 4];
+      else { h.frame = h.t < DROP ? HX.crouch : h.t < END ? (h.h2 ? HX2.air : d.fr.jumpAtk) : HX.rise; h.mirror = h.t >= DROP && h.t < END && h.h2; }
+      const u = Math.min(1, Math.max(0, (h.t - DROP) / (END - DROP)));
+      const sp = h.t < DROP ? d.speed * 1.2 : h.t < END ? d.speed * 3.3 * (1 - u * u) : 0;
+      this.tryMove(h, h.face * sp * dt, 0);
+      if (h.t >= DROP && h.t < END) { h.dustT -= dt; if (h.dustT <= 0) { h.dustT = 0.03; this.puff(h.x + h.face * 34, h.y, 0.9); } }
+      if (h.t >= DROP && h.t < END - 0.04) { const n = this.heroStrike(h, SLIDE_HIT, false); if (n) { sfx.play('hitHeavy'); this.callout(h, 'SLIDE KICK!'); } }
+      if (h.t > T) h.set('idle');
       return;
     }
     if (st === 'lariat') {
@@ -790,11 +797,11 @@ export class Game {
   }
   startDashMove(h: Hero) {
     h.hitIds.clear(); h.landed = false; h.dustT = 0; sfx.play('dash'); sfx.say(this.vo(h, 'atk3'));
-    if (h.def.id === 'kat') { h.set('slide'); h.invuln = Math.max(h.invuln, 0.3); sfx.play('skid'); } else h.set('lariat');
+    if (h.def.id === 'kat') { h.set('slide'); h.invuln = Math.max(h.invuln, 0.36); sfx.play('skid'); } else h.set('lariat');
   }
   startGuardBreak(h: Hero) {
     if (h.gbT > 0) return;
-    h.set('gbreak'); h.landed = false; h.hitIds.clear(); h.spBuf = 0; h.gbT = 1.1; h.chargeT = 0; h.charged = false;
+    h.set('gbreak'); h.landed = false; h.hitIds.clear(); h.spBuf = 0; h.gbT = 1.1; h.chargeT = 0; h.charged = false; h.noCharge = true;
   }
   guardBreak(e: Enemy, h: Hero) {
     this.gbHit = true; const was = e.state;
@@ -1239,7 +1246,7 @@ export class Game {
 
   // ---------- CPU partner ----------
   cpuPad(h: Hero, dt: number): Pad {
-    const p = h.pad; p.attackP = p.jumpP = p.specialP = p.startP = p.upP = p.dashP = p.tauntP = false; p.x = p.y = 0;
+    const p = h.pad; p.attackP = p.jumpP = p.specialP = p.startP = p.upP = p.dashP = p.tauntP = p.guardP = false; p.guard = p.special = p.attack = false; p.x = p.y = 0;
     h.cpuT -= dt;
     // openers: a jump kick or a dash attack straight out of sizing them up
     if (h.state === 'jump' && h.cpuOpen === 'jump' && h.vz < 120 && h.z > 30) { p.attackP = true; h.cpuOpen = ''; return p; }
@@ -1337,7 +1344,7 @@ export class Game {
           h.face = -side;
           const crowd = foes.filter((e) => Math.abs(e.x - h.x) < 140 && Math.abs(e.y - h.y) < 40).length;
           if ((crowd >= 3 || (foe.def.boss && foe.state !== 'down')) && h.hp > h.maxHp * 0.5 && Math.random() < 0.012) p.specialP = true;
-          else if ((foe.elite || foe.state === 'block') && h.gbT <= 0 && Math.random() < 0.05) { p.attackP = true; p.special = true; }
+          else if ((foe.elite || foe.state === 'block') && h.gbT <= 0 && Math.random() < 0.05) { p.guardP = true; }
           else if (Math.random() < 0.25) p.attackP = true;
           return p;
         }
@@ -2682,16 +2689,7 @@ export class Game {
     if (en && en.atk?.chain && st === 'strike') this.drawChain(g, en, x, y, sx);
     if (stairUp) this.drawOnStairs(g, a, x, y, sx, sy, rot, alpha, piv, stairUp);
     else {
-      // elites: a thin gold edge round the darker outfit
-      if (en?.elite && alpha > 0.5) { const gold = silhouette(a.atlas, '#ffc83a'); for (const [ox, oy] of [[-3, 0], [3, 0], [0, -3], [0, 2], [-2, -2], [2, -2]]) drawFrameX(g, gold, a.frame, x + ox, y + oy, fl, sx, sy, rot, alpha, piv); }
       drawFrameX(g, en && en.scar ? battered(a.atlas, en.scar) : a.atlas, a.frame, x, y, fl, sx, sy, rot, alpha, piv);
-      // elites: shaded darker, with a gold double chevron over their head
-      if (en?.elite) {
-        drawFrameX(g, silhouette(a.atlas, '#14061f'), a.frame, x, y, fl, sx, sy, rot, alpha * 0.4, piv);
-        if (st !== 'dizzy' && st !== 'down' && st !== 'fall' && a.hp > 0) { const cy2 = y - a.height * sy * 0.98 - 14 + Math.sin(this.time * 4) * 2; g.save(); g.lineJoin = 'round';
-          for (const [lw, col] of [[7, '#1a0d2a'], [3.5, '#ffd23a']] as [number, string][]) { g.strokeStyle = col; g.lineWidth = lw; g.beginPath(); for (const dy of [0, 9]) { g.moveTo(x - 10, cy2 + dy - 5); g.lineTo(x, cy2 + dy + 3); g.lineTo(x + 10, cy2 + dy - 5); } g.stroke(); }
-          g.restore(); }
-      }
     }
     // the guard break's tell: the hero flashes gold and orange, brighter as the blow gets closer
     if (hh && st === 'gbreak' && a.t < GB_WIND) { const on = Math.floor(this.time * 16) % 2; drawFrameX(g, silhouette(a.atlas, on ? '#ffe14a' : '#ff7a20'), a.frame, x, y, fl, sx, sy, rot, 0.3 + 0.45 * (a.t / GB_WIND), piv); }
