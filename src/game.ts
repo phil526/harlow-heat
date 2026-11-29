@@ -624,8 +624,8 @@ export class Game {
       const bat = h.weapon === 'bat', side = !bat && h.wstep % 2 === 1;
       const fin = d.combo[d.combo.length - 1].f;
       if (bat) {
-        // the bat: cocked back behind the shoulder, then swung flat through the opponent with a step into it
-        h.frame = !h.hx ? fin : h.t < w.at - 0.035 ? HX.lift : h.t < w.at + 0.16 ? d.combo[0].f : HX.rec.fin;
+        // the bat: raised high overhead, then chopped down onto the opponent with a step into it
+        h.frame = !h.hx ? fin : h.t < w.at - 0.03 ? HX.lift : h.t < w.at + 0.18 ? HX.release : HX.rec.fin;
         if (h.t < w.at - 0.05) this.tryMove(h, -h.face * 50 * dt, 0); else if (h.t < w.at + 0.05) this.tryMove(h, h.face * 220 * dt, 0);
       } else {
         h.frame = !h.hx ? fin : side ? (h.t < w.at ? d.fr.idle : d.combo[0].f) : (h.t < w.at ? HX.lift : HX.release);
@@ -633,7 +633,7 @@ export class Game {
       }
       if (!h.landed && h.t >= w.at) {
         h.landed = true; if (!bat) this.smear(h, 'w_' + h.weapon, w.reach);
-        const n = this.heroStrike(h, { f: 0, dur: w.dur, at: w.at, reach: w.reach * (side ? 1.08 : 1), dmg: w.dmg, low: side, kd: h.wuses % 3 === 1 || bat || (side && h.wstep % 4 === 3), push: bat ? 150 : side ? 90 : 60, lift: bat ? 260 : side ? 220 : 300 }, false);
+        const n = this.heroStrike(h, { f: 0, dur: w.dur, at: w.at, reach: w.reach * (side ? 1.08 : 1), dmg: w.dmg, low: side, kd: h.wuses % 3 === 1 || bat || (side && h.wstep % 4 === 3), push: bat ? 120 : side ? 90 : 60, lift: bat ? 200 : side ? 220 : 300 }, false);
         if (n && bat) {
           // WHACK: a wooden crack on top of the hit, a longer freeze, the screen jolts
           sfx.play('wood'); sfx.play('hitHeavy'); this.hitstop = Math.max(this.hitstop, 0.12); this.quake = Math.max(this.quake, 7);
@@ -2806,13 +2806,14 @@ export class Game {
       else if (st === 'pickup') { if (t < 0.12) ang = 0; else ang = carry - (1 - ease((t - 0.12) / 0.16)) * Math.PI * 2; }
       else if (st === 'wthrow') ang = t < 0.12 ? -2.6 + t * 2 : -0.6;
       else if (st === 'wswing' && type === 'bat') {
-        // cocked right back over the shoulder, whipped round flat into the opponent, follow through, back to the shoulder
+        // the classic arcade overhead chop: raised high over the head, brought straight down onto the opponent's head
+        // and shoulders, follow through low in front, then back up onto the shoulder
         const at = w.at;
-        // the whip lands exactly on the hit frame, so the hit-stop freezes the bat buried in the opponent
-        if (t < at - 0.05) ang = -2.1 - 0.85 * ease(t / (at - 0.05));
-        else if (t < at) ang = -2.95 + 2.95 * ease((t - at + 0.05) / 0.05);
-        else if (t < at + 0.16) ang = 0.45 * ease((t - at) / 0.16);
-        else ang = 0.45 - 2.55 * ease((t - at - 0.16) / (w.dur - at - 0.16));
+        // the bat meets them exactly on the hit frame, so the hit-stop freezes it on top of their head
+        if (t < at - 0.06) ang = -2.1 - 0.75 * ease(t / (at - 0.06));
+        else if (t < at) ang = -2.85 + 2.45 * ease((t - at + 0.06) / 0.06);
+        else if (t < at + 0.16) ang = -0.4 + 1.2 * ease((t - at) / 0.16);
+        else ang = 0.8 - 2.9 * ease((t - at - 0.16) / (w.dur - at - 0.16));
       } else if (st === 'wswing') {
         if (a.wstep % 2 === 1) ang = t < w.at ? -2.3 - 0.7 * ease(t / w.at) : t < w.dur * 0.7 ? -1.2 + 1.3 * ease((t - w.at) / 0.06) : 0.1 - 0.4 * ease((t - w.dur * 0.7) / (w.dur * 0.3));
         else ang = t < w.at ? -2.0 - 0.95 * ease(t / w.at) : t < w.dur * 0.7 ? -1.35 + 1.95 * ease((t - w.at) / 0.06) : 0.6 - 0.3 * ease((t - w.dur * 0.7) / (w.dur * 0.3));
@@ -2827,6 +2828,11 @@ export class Game {
     }
     if (a instanceof Enemy && (st === 'hurt' || st === 'held' || st === 'dizzy')) { const hp = this.handPos(a, a.def.fr.idle); return { hx: hp[0] - 34, hy: hp[1] + 6, ang }; }
     const hp = this.handPos(a, a.frame);
+    // the bat chop: hands high above the head on the wind-up, coming down to shoulder height as it lands
+    if (a instanceof Hero && st === 'wswing' && type === 'bat') {
+      const at = w.at, H = a.height, up = t < at - 0.06 ? ease(t / (at - 0.06)) : t < at + 0.16 ? 1 - 0.55 * ease((t - at + 0.06) / 0.22) : 0.45 * (1 - ease((t - at - 0.16) / 0.12));
+      return { hx: hp[0] + (t < at - 0.06 ? -6 : 14) * up, hy: hp[1] + (-H * 0.95 - hp[1]) * up, ang };
+    }
     return { hx: hp[0], hy: hp[1], ang };
   }
   drawHeld(g: CanvasRenderingContext2D, a: Hero | Enemy, x: number, y: number, sx = 1, sy = 1) {
