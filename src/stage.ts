@@ -1,6 +1,6 @@
 // Stage 1 layout: Kessler Avenue. Coordinates are world pixels (background image pixels × room.scale).
 // sk: a floor that slopes up to the left (y0/y1 hold at x1 and shift by sk per pixel to the left), e.g. a curved balcony seen at an angle
-export interface Rect { x0: number; y0: number; x1: number; y1: number; ladder?: boolean; sx?: [number, number]; sk?: number }
+export interface Rect { x0: number; y0: number; x1: number; y1: number; ladder?: boolean; sx?: [number, number]; sk?: number; step?: [number, number] }
 export interface Spawn { type: string; x: number; y: number; delay?: number; enter?: 'left' | 'right' | 'drop' | 'door' | 'here'; v?: number }
 export interface Wave { trigger: Rect; cam?: [number, number]; spawns: Spawn[]; say?: string; boss?: boolean }
 export interface Exit { r: Rect; to: string; spawn: [number, number]; spawnDX?: number; mode: 'walk' | 'up' | 'down'; label?: string; arrow?: 'up' | 'down' | 'left' | 'right'; mark?: [number, number]; always?: boolean; afterWave?: number; hidden?: boolean; face?: number; sound?: string; fall?: boolean }
@@ -12,7 +12,8 @@ export interface Room { id: string; name: string; bg: string; fg?: string; scale
 
 const R = (x0: number, y0: number, x1: number, y1: number, ladder = false): Rect => ({ x0, y0, x1, y1, ladder });
 // stairs from (xb, yb) at the bottom to (xt, yt) at the top
-const ST = (xb: number, yb: number, xt: number, yt: number): Rect => ({ x0: Math.min(xb, xt) - 26, y0: yt, x1: Math.max(xb, xt) + 26, y1: yb, ladder: true, sx: [xb, xt] });
+// step = [rise between treads, the y of one tread] when the art's steps are known, so feet land on each tread
+const ST = (xb: number, yb: number, xt: number, yt: number, step?: [number, number]): Rect => ({ x0: Math.min(xb, xt) - 26, y0: yt, x1: Math.max(xb, xt) + 26, y1: yb, ladder: true, sx: [xb, xt], step });
 
 export const STAGE: { start: string; start2: string; rooms: Record<string, Room> } = { start: 'street', start2: 'quay', rooms: {} };
 
@@ -107,24 +108,24 @@ room({
   breaks: [{ x0: 682, x1: 915, y0: 1210, y1: 1345, kind: 'metal' }, { x0: 945, x1: 1060, y0: 1220, y1: 1345, kind: 'metal' }, { x0: 470, x1: 670, y0: 1170, y1: 1340, kind: 'brick' }, { x0: 30, x1: 250, y0: 1080, y1: 1340, kind: 'brick' }],
   floors: [
     R(0, 1360, 1293, 1530),            // wet alley floor
-    ST(330, 1366, 604, 904),           // lower stairs (foot on the pavement)
+    ST(227, 1366, 587, 904, [31.1, 1211]),   // lower stairs (foot on the pavement), through the middle of the treads
     R(379, 888, 1224, 920),            // second-floor landing
-    ST(834, 906, 1159, 546),           // upper stairs
+    ST(810, 906, 1139, 546, [30, 870]),    // upper stairs
     R(379, 530, 1224, 560),            // third-floor landing
     R(1087, 172, 1137, 552, true),     // ladder to the roof
   ],
   guide: [
     { y0: 150, y1: 530, ladder: true, x: 1112, y: 180, text: 'KEEP CLIMBING TO THE ROOF' },
-    { y0: 560, y1: 900, ladder: true, x: 1159, y: 548, text: 'KEEP GOING UP THE STAIRS', stair: [834, 906, 1159, 546] },
-    { y0: 900, y1: 1370, ladder: true, x: 604, y: 904, text: 'KEEP GOING UP THE STAIRS', stair: [330, 1366, 604, 904] },
+    { y0: 560, y1: 900, ladder: true, x: 1139, y: 548, text: 'KEEP GOING UP THE STAIRS', stair: [810, 906, 1139, 546] },
+    { y0: 900, y1: 1370, ladder: true, x: 587, y: 904, text: 'KEEP GOING UP THE STAIRS', stair: [227, 1366, 587, 904] },
     { y0: 515, y1: 575, x: 1112, y: 550, text: 'LADDER TO THE ROOF: STAND ON IT, PRESS UP' },
-    { y0: 870, y1: 930, x: 849, y: 904, text: 'NEXT STAIRS ON THE RIGHT: WALK ONTO THEM', stair: [834, 906, 1159, 546] },
-    { y0: 1340, y1: 1540, x: 342, y: 1368, text: 'FIRE ESCAPE ON THE LEFT: WALK UP THE STAIRS', stair: [330, 1366, 604, 904] },
+    { y0: 870, y1: 930, x: 825, y: 904, text: 'NEXT STAIRS ON THE RIGHT: WALK ONTO THEM', stair: [810, 906, 1139, 546] },
+    { y0: 1340, y1: 1540, x: 240, y: 1368, text: 'FIRE ESCAPE ON THE LEFT: WALK UP THE STAIRS', stair: [227, 1366, 587, 904] },
   ],
   start: [180, 1440],
   props: [{ type: 'bin', x: 609, y: 1395, drop: 'soda' }, { type: 'crate', x: 969, y: 1420, drop: 'pipe' }, { type: 'crate', x: 519, y: 904, drop: 'chicken' }, { type: 'drum', x: 689, y: 545, drop: 'cash' }],
   waves: [
-    { trigger: R(240, 1340, 1400, 1600), cam: [166, 996], spawns: [{ type: 'rivet', x: 889, y: 1430, enter: 'drop' }, { type: 'strobe', x: 0, y: 1470, enter: 'right', delay: 1.2, v: 1 }, { type: 'rivet', x: 0, y: 1400, enter: 'left', delay: 2.6, v: 2 }] },
+    { trigger: R(200, 1340, 1400, 1600), cam: [166, 996], spawns: [{ type: 'rivet', x: 889, y: 1430, enter: 'drop' }, { type: 'strobe', x: 0, y: 1470, enter: 'right', delay: 1.2, v: 1 }, { type: 'rivet', x: 0, y: 1400, enter: 'left', delay: 2.6, v: 2 }] },
     { trigger: R(0, 880, 1293, 925), cam: [240, 538], say: 'WATCH YOUR STEP!', spawns: [{ type: 'spoke', x: 989, y: 904, enter: 'drop', v: 1 }, { type: 'rivet', x: 739, y: 900, enter: 'drop', delay: 1.4, v: 3 }, { type: 'rivet', x: 1119, y: 908, enter: 'drop', delay: 3 }] },
     { trigger: R(0, 522, 1293, 565), cam: [240, 178], spawns: [{ type: 'vixie', x: 569, y: 545, enter: 'drop', v: 2 }, { type: 'spoke', x: 909, y: 545, enter: 'drop', delay: 1, v: 3 }, { type: 'rivet', x: 469, y: 548, enter: 'drop', delay: 2.8, v: 1 }] },
   ],

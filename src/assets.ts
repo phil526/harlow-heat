@@ -1,5 +1,5 @@
 import { Atlas, loadImage, tintAtlas, mergeAtlas } from './sprites';
-import { EXTRAS, COMIC, PAGES } from './extras';
+import { EXTRAS, COMIC, PAGES, SHEETS } from './extras';
 import { OUTFITS } from './defs';
 import brickPng from '../assets/sprites/brick.png';
 import brickJ from '../assets/sprites/brick.json';
@@ -52,6 +52,8 @@ export const ART = {
   faces: null as unknown as HTMLImageElement, faceRects: {} as Record<string, number[]>,
   keyart: null as unknown as HTMLImageElement,
   propFrame: {} as Record<string, number>,
+  // where each extra sheet's frames start in a character's merged atlas, e.g. ART.at.kat.kat_ix
+  at: {} as Record<string, Record<string, number>>,
   variants: {} as Record<string, Atlas>,
   comic: null as HTMLImageElement | null, pages: {} as Record<string, HTMLImageElement>,
   heroAtlas(id: string, outfit: number): Atlas {
@@ -84,6 +86,7 @@ export async function loadAll(progress: (f: number) => void) {
   ]);
   for (const [k, list] of Object.entries(EXTRAS)) {
     const sheets = list.map((e) => ({ img: (e as any).img, frames: e[1].frames }));
+    { let n = ART.atlas[k] ? ART.atlas[k].frames.length : 0; const m: Record<string, number> = {}; (SHEETS[k] || []).forEach((nm, i) => { m[nm] = n; n += sheets[i].frames.length; }); ART.at[k] = m; }
     ART.atlas[k] = ART.atlas[k] ? mergeAtlas(ART.atlas[k], sheets) : sheets.length > 1 ? mergeAtlas(sheets[0], sheets.slice(1)) : sheets[0];
   }
   if (COMIC) ART.comic = await loadImage(COMIC);

@@ -1,6 +1,6 @@
 import { S, diffK } from './settings';
 import { HEROES, ENEMIES, HeroDef, EnemyDef, Hit, EnemyAttack, HX, EX, HX2, HX3, HX4, HX6, TX, WEAPONS, HAND } from './defs';
-import { Atlas, drawFrame, drawFrameX, silhouette, battered } from './sprites';
+import { Atlas, drawFrame, drawFrameX, silhouette, tinted, battered } from './sprites';
 import { Ambient } from './ambient';
 import { Foreground } from './foreground';
 import { Pad, blankPad, rumble } from './input';
@@ -85,6 +85,8 @@ export class Hero extends Actor {
 }
 
 export class Enemy extends Actor {
+  // the block/taunt/hold sheet, counted without the v58 taunt-loop sheet that may follow it
+  get tx() { const k = this.def.id, tb = ART.at[k]?.[k + '_tt']; return (tb ?? this.atlas.frames.length) >= TX.count; }
   kind: Kind = 'enemy'; def: EnemyDef; atk: EnemyAttack | null = null; cool = rnd(0.6, 1.6); token: Hero | null = null;
   hitIds = new Set<number>(); hurtCount = 0; hurtWindow = 0; armourDmg = 0; holder: Hero | null = null; heldT = 0; dropped = false;
   hover = rnd(-1, 1); entering = false; wave = -1; thrownBy: Hero | null = null; lastHitBy: Hero | null = null; variant = 0; seed = Math.random();
@@ -370,10 +372,27 @@ export class Game {
       }
     }
     // special-move afterimages
-    if (a.state === 'special' || a.state === 'super' || a.state === 'dash' || a.state === 'slide' || a.state === 'lariat' || a.state === 'dashatk' || a.state === 'airdash' || (a.state === 'team' && a.z > 20)) { a.trailT -= dt; if (a.trailT <= 0) { a.trailT = 0.035; a.trail.push([a.x, a.y, a.z, a.frame, a.mirror ? -a.face : a.face]); if (a.trail.length > 6) a.trail.shift(); } }
+    if (a.state === 'special' || a.state === 'super' || a.state === 'dash' || a.state === 'slide' || a.state === 'lariat' || a.state === 'dashatk' || a.state === 'airdash' || (a.state === 'team' && a.z > 20)) { a.trailT -= dt; if (a.trailT <= 0) { a.trailT = 0.03; a.trail.push([a.x, a.y, a.z, a.frame, a.mirror ? -a.face : a.face]); if (a.trail.length > 6) a.trail.shift(); } }
     else if (a.trail.length) { a.trailT -= dt; if (a.trailT <= 0) { a.trailT = 0.03; a.trail.shift(); } }
   }
   // walk cycle frames driven by distance covered, so the feet keep pace with the ground (stride = px per full 8-frame cycle)
+  // v58 sheets: idle breathing + cheer (NAME_ix), salute + idle gestures (NAME_sx); -1 when the sheet isn't there
+  heroSheet(h: Hero, which: 'ix' | 'sx', i: number) { const b = ART.at[h.def.id]?.[h.def.id + '_' + which]; return b !== undefined && h.atlas.frames.length > b + i ? b + i : -1; }
+  static IDLE: Record<string, number[]> = { brick: [1, 2, 3, 2], kat: [0, 3] };
+  static CHEER: Record<string, number[]> = { brick: [4, 5, 6, 5], kat: [4, 5, 4, 6] };
+  static GESTURE: Record<string, number[]> = { brick: [4, 5, 7], kat: [4, 5, 7] };
+  // standing still: breathing in the fighting stance; every few seconds a gesture (neck roll, knuckles, nose wipe...);
+  // panting, bent over, when nearly out of energy
+  idleFrame(h: Hero): number {
+    const id = h.def.id, L = Game.IDLE[id]; if (!L || h.weapon || this.heroSheet(h, 'ix', 0) < 0) return h.def.fr.idle;
+    if (h.hp > 0 && h.hp < h.maxHp * 0.25) { const p = this.heroSheet(h, 'sx', 6); if (p >= 0) return p; }
+    if (h.idleT > 3.5 && !h.cpu) { const u = (h.idleT - 3.5) % 6; if (u < 1.5) { const G = Game.GESTURE[id], f = this.heroSheet(h, 'sx', G[Math.floor((h.idleT - 3.5) / 6) % G.length]); if (f >= 0) return f; } }
+    return this.heroSheet(h, 'ix', L[Math.floor(this.time * (id === 'kat' ? 3.2 : 2.4) + h.seedA * 4) % L.length]);
+  }
+  cheerFrame(h: Hero, t: number): number {
+    const C = Game.CHEER[h.def.id], f = C && !h.weapon ? this.heroSheet(h, 'ix', C[Math.floor(t / 0.17) % C.length]) : -1;
+    return f >= 0 ? f : h.h2 ? HX2.victory : h.def.fr.special;
+  }
   stepFrame(h: Hero, k: number, run = false) {
     const stride = (h.def.id === 'kat' ? 210 : 176) * k;
     // the new side-on walk and sprint (the old walk frames when carrying a weapon: their grips are measured)
@@ -451,7 +470,7 @@ export class Game {
       if (h.z <= 0) { h.z = 0; h.vz = 0; h.set('idle'); h.invuln = 2; this.dust(h.x, h.y, 6); }
       return;
     }
-    if (st === 'victory') { h.frame = h.h2 ? HX2.victory : d.fr.special; h.z = 0; if (!this.result && h.t > 2.2) h.set('idle'); return; }
+    if (st === 'victory') { h.frame = this.cheerFrame(h, h.t); h.z = 0; if (!this.result && h.t > 2.2) h.set('idle'); return; }
     if (st === 'idle' || st === 'walk' || st === 'climb') {
       if (p.dashP && h.dashCool <= 0 && !this.onLadder(h)) { this.startDash(h, p); return; }
       if ((p.guardP || (p.specialP && p.attack) || (p.attackP && (p.special || h.spBuf > 0))) && !this.onLadder(h)) { this.startGuardBreak(h); return; }
@@ -494,9 +513,14 @@ export class Game {
         if (h.h4) this.ladderFrame(h, -h.y / 26);
         else if (h.h3) { const pull = Math.floor(h.y / 26) & 1; h.frame = HX3.climb[pull]; h.face = pull ? -1 : 1; }
         else h.frame = h.h2 ? (Math.floor(h.y / 26) & 1 ? HX.lift : HX2.victory) : d.fr.jump;
-      } else if (h.state === 'climb') h.frame = this.stepFrame(h, 62 / (h.def.id === 'kat' ? 210 : 176));   // one footfall per step
+      } else if (h.state === 'climb') {
+        const sr = this.rectsAt(h.x, h.y).find((r) => r.sx && r.step);
+        // measured treads: four frames per tread, so each footfall lands as the body steps up (see the draw)
+        if (sr && sr.step && h.h4 && !h.weapon) { const q = (sr.step[1] - h.y) / sr.step[0]; h.frame = HX4.walk[(Math.floor(q * 4 + 2) % 8 + 8) % 8]; }
+        else h.frame = this.stepFrame(h, 62 / (h.def.id === 'kat' ? 210 : 176));   // one footfall per step
+      }
       else if (h.state === 'walk') h.frame = this.stepFrame(h, 1);
-      else h.frame = d.fr.idle;
+      else h.frame = this.idleFrame(h);
       // grab: walk into a standing enemy
       if (h.state === 'walk' && p.x) {
         const e = this.enemies.find((e) => this.grabbable(e, h) && Math.abs(e.y - h.y) < 26 && Math.abs(e.x - h.x) < 78 && Math.sign(e.x - h.x) === h.face);
@@ -732,7 +756,7 @@ export class Game {
       if (h.t >= T) { h.z = 0; h.vx = 0; h.set('land'); this.puff(h.x - 10, h.y, 0.6); this.puff(h.x + 10, h.y, 0.6); }
       return;
     }
-    if (st === 'taunt') { h.frame = h.h2 ? HX2.victory : d.fr.special; if (h.t > 0.75) h.set('idle'); return; }
+    if (st === 'taunt') { h.frame = this.cheerFrame(h, h.t); if (h.t > 0.85) h.set('idle'); return; }
     if (st === 'pickup') { h.frame = h.t < 0.12 ? HX.knee : h.t < 0.24 ? HX.rise : d.fr.idle; if (h.t > 0.3) { h.set('idle'); this.fx.push({ kind: 'glint', x: h.x + h.face * 40, y: h.y, z: h.height * 0.9, vx: 0, vy: 0, vz: 0, t: 0, life: 0.25, s: 1, f: h.face }); } return; }
     if (st === 'throw') { h.frame = !h.hx ? d.fr.throw : h.t < 0.1 ? HX.lift : h.t < 0.3 ? HX.release : d.fr.throw; if (h.t > 0.42) h.set('idle'); return; }
     if (st === 'hurt') { h.frame = h.hx ? (h.hitLow ? HX.hurtLow : HX.hurtHigh) : d.fr.hurt; this.slide(h, dt, 9); if (h.t > 0.32) h.set('idle'); return; }
@@ -981,7 +1005,6 @@ export class Game {
     h.heat = 0; h.set('super'); h.landed = false; h.hitIds.clear(); h.invuln = 2.2; h.superX = h.x; h.step = 0;
     this.freezeT = 0.6; this.superBy = h; sfx.play('special'); this.cutin = { a: h, t: 0, life: 0.75, name: h.def.id === 'kat' ? 'TIGER STORM!' : 'WRECKING BALL!' };
     this.speak(h, this.vo(h, 'super'), 3);
-    this.fx.push({ kind: 'ring', x: h.x, y: h.y, z: 60, vx: 0, vy: 0, vz: 0, t: 0, life: 0.6, s: 220, c: h.def.colour });
     this.onEvent('super', h);
   }
   updateSuper(h: Hero, dt: number) {
@@ -1063,7 +1086,7 @@ export class Game {
     const c = h.def.special;
     h.set('special'); h.landed = false; h.buffered = false; h.hitIds.clear();
     h.hp = Math.max(1, h.hp - c.cost);
-    sfx.play('special'); this.speak(h, this.vo(h, 'special'), 2); this.fx.push({ kind: 'ring', x: h.x, y: h.y, z: 60, vx: 0, vy: 0, vz: 0, t: 0, life: 0.4, s: c.radius, c: h.def.colour });
+    sfx.play('special'); this.speak(h, this.vo(h, 'special'), 2);   // (no ring round the hero: Philip, 29 Nov)
     this.onEvent('special', h);
   }
   specialHit(h: Hero) {
@@ -1222,7 +1245,7 @@ export class Game {
       if (o === ko || o.hp <= 0 || o.gone || o.def.boss || o.dummy || o.entering || (o.state !== 'idle' && o.state !== 'walk') || Math.abs(o.x - ko.x) > 460 || Math.abs(o.y - ko.y) > 160) continue;
       if (n >= 2 || Math.random() < 0.3) continue; n++;
       o.atk = null; o.face = Math.sign(ko.x - o.x) || o.face;
-      if (o.tx && Math.random() < 0.4) { o.set('taunt'); this.bubbles = this.bubbles.filter((b) => b.a !== o); this.bubbles.push({ a: o, text: ['HA! LOSER!', 'HE WAS SOFT ANYWAY.', 'GET UP, CHUMP!'][Math.floor(Math.random() * 3)], t: 0, life: 1.1 }); }
+      if ((o.tx || ART.at[o.def.id]?.[o.def.id + '_tt'] !== undefined) && Math.random() < 0.4) { o.set('taunt'); this.bubbles = this.bubbles.filter((b) => b.a !== o); this.bubbles.push({ a: o, text: ['HA! LOSER!', 'HE WAS SOFT ANYWAY.', 'GET UP, CHUMP!'][Math.floor(Math.random() * 3)], t: 0, life: 1.1 }); }
       else { o.set('flinch'); o.vx = -o.face * rnd(140, 220); }
       o.cool = rnd(0.15, 0.4);
     }
@@ -1645,7 +1668,7 @@ export class Game {
     if (st === 'hurt') { e.frame = (e.hitLow || e.hurtAlt) && e.ex ? EX.hurtLow : d.fr.hurt; this.slide(e, dt, 9); if (e.t > (d.boss ? 0.25 : 0.38)) e.set('idle'); return; }
     if (st === 'block') { e.frame = e.tx && !d.boss ? TX.block : d.fr.idle; this.slide(e, dt, 10); if (e.t > 0.5) { e.set('idle'); e.cool = Math.min(e.cool, 0.15); } return; }
     if (st === 'flinch') { e.frame = d.fr.hurt; this.slide(e, dt, 7); if (e.t > 0.32) { e.set('idle'); e.cool = Math.min(e.cool, 0.3); } return; }
-    if (st === 'taunt') { e.frame = e.tx ? TX.taunt : d.fr.idle; this.faceTarget(e, this.pickTarget(e)); if (e.t > 1.0) { e.set('idle'); e.cool = rnd(0.2, 0.6); } return; }
+    if (st === 'taunt') { const tb = ART.at[d.id]?.[d.id + '_tt']; e.frame = tb !== undefined && e.atlas.frames.length >= tb + 4 ? tb + (Math.floor(e.t / 0.22 + e.seedA * 4) % 4) : e.tx ? TX.taunt : d.fr.idle; this.faceTarget(e, this.pickTarget(e)); if (e.t > 1.0) { e.set('idle'); e.cool = rnd(0.2, 0.6); } return; }
     if (st === 'hold') {
       const h = e.holdHero; e.frame = e.tx ? TX.hold : d.fr.idle;
       if (!h || h.state !== 'grabbed') { e.holdHero = null; e.set('idle'); e.cool = 0.8; return; }
@@ -2706,12 +2729,12 @@ export class Game {
     // characters face right in the sheets (mirror = drawn the other way round, e.g. Kat's slide reuses a dive frame feet first)
     const fl = (a.face < 0) !== a.mirror;
     const st = a.state;
-    let sx = 1, sy = 1, rot = a.lean, piv = 0, stairUp = 0;
+    let sx = 1, sy = 1, rot = a.lean, piv = 0, stairUp = 0, stairRise = 19;
     const hero = a.kind === 'hero' ? a as Hero : null, low = !!hero && hero.hp > 0 && hero.hp < hero.maxHp * 0.25;
-    if (st === 'idle' && low) { const b = Math.sin(this.time * 2.2 + a.seedA * 6); sy = 1 + 0.034 * b; sx = 1 - 0.014 * b; rot += a.face * 0.05; }   // hunched over, heaving for breath
+    if (st === 'idle' && low) { const b = Math.sin(this.time * 2.2 + a.seedA * 6); sy = 1 + 0.034 * b; sx = 1 - 0.014 * b; if (this.heroSheet(hero!, 'sx', 6) < 0) rot += a.face * 0.05; }   // hunched over, heaving for breath
     else if (st === 'idle' || st === 'loiter') { const b = Math.sin(this.time * 3.3 + a.seedA * 6); sy = 1 + 0.016 * b; sx = 1 - 0.008 * b; }
     // idle personality after a few seconds standing about: Kat bounces on her toes, Brick rolls his shoulders
-    if (st === 'idle' && hero && !low && a.idleT > 3) { const u = (a.idleT - 3) % 4.5; if (u < 1.3) { const w = Math.sin(u / 1.3 * Math.PI);
+    if (st === 'idle' && hero && !low && a.idleT > 3 && this.heroSheet(hero, 'ix', 0) < 0) { const u = (a.idleT - 3) % 4.5; if (u < 1.3) { const w = Math.sin(u / 1.3 * Math.PI);
       if (hero.def.id === 'kat') y -= Math.abs(Math.sin(u * Math.PI * 3.1)) * 6 * w;
       else { const r = Math.sin(u * Math.PI * 3); sx *= 1 + 0.035 * r * w; sy *= 1 - 0.02 * r * w; rot += 0.045 * r * w; } } }
     if (st === 'jump' && a.t < 0.14) { const k = 1 - a.t / 0.14; sx *= 1 - 0.1 * k; sy *= 1 + 0.12 * k; }   // stretch on take-off
@@ -2733,7 +2756,16 @@ export class Game {
         // hand over hand: hold on a rung, then a quick pull up to the next one, swaying to the side of the hand that's reaching
         const q = -a.y / 26, k = Math.floor(q), f = q - k, e = f < 0.3 ? 0 : (f - 0.3) / 0.7, ez = e * e * (3 - 2 * e);
         y -= (ez - f) * 26; x += (k & 1 ? 3 : -3) * (1 - Math.abs(ez - 0.5) * 2);
-      } else { const ph = ((a.y % 19.5) + 19.5) % 19.5 / 19.5; y -= Math.abs(Math.sin(ph * Math.PI)) * 3; stairUp = Math.sign((this.rectsAt(a.x, a.y).find((r) => r.sx)?.sx || [0, 1]).reduce((p, q) => q - p)) || 1; }   // a lift onto each step (the steps are ~19.5px apart)
+      } else {
+        const sr = this.rectsAt(a.x, a.y).find((r) => r.sx);
+        stairUp = Math.sign((sr?.sx || [0, 1]).reduce((p, q) => q - p)) || 1;
+        if (sr && sr.step && sr.sx) {
+          // the alley's fire escapes: the feet stand on a tread, then the body steps up onto the next one (art-measured treads)
+          const [rise, ty] = sr.step, q = (ty - a.y) / rise, k = Math.floor(q), f = q - k, e = f < 0.45 ? 0 : (f - 0.45) / 0.55, ez = e * e * (3 - 2 * e);
+          const dy = (a.y - (ty - (k + ez) * rise)); y -= dy; x += dy * (sr.sx[1] - sr.sx[0]) / (sr.y1 - sr.y0);
+          stairRise = rise;
+        } else { const ph = ((a.y % 19.5) + 19.5) % 19.5 / 19.5; y -= Math.abs(Math.sin(ph * Math.PI)) * 3; }   // a lift onto each step (the cinema's steps are ~19.5px apart)
+      }
     }
     if (st === 'run' && a.kind === 'hero') { const h4 = (a as Hero).h4 && !(a as Hero).weapon; if (!h4) { rot += a.face * 0.1; piv = 0; } y -= Math.abs(Math.sin(a.walkD / ((a as Hero).def.id === 'kat' ? 357 : 282) * 8 * Math.PI / 2)) * (h4 ? 2 : 5); }
     if (st === 'walk' && a.kind === 'hero') y -= Math.abs(Math.sin(a.walkD / ((a as Hero).def.id === 'kat' ? 210 : 176) * 8 * Math.PI / 2)) * 2.5;
@@ -2746,8 +2778,9 @@ export class Game {
     if (st === 'gbreak' && a.t < GB_WIND) x += Math.sin(a.t * 80) * 2;   // straining
     // special: afterimages + wind arcs
     if (a.kind === 'hero' && a.trail.length) {
-      const ghost = silhouette(a.atlas, (a as Hero).def.colour);
-      a.trail.forEach((t, i) => drawFrameX(g, ghost, t[3], t[0] - cx, t[1] - t[2] - cy, t[4] < 0, 1, 1, 0, 0.1 + 0.07 * i));
+      // a mirage, not a mist (Philip, 29 Nov): the last three copies of the real sprite, lightly tinted, close behind him
+      const ghost = tinted(a.atlas, (a as Hero).def.colour, 0.35), n = a.trail.length;
+      a.trail.forEach((t, i) => { const back = n - 1 - i; if (back > 2) return; drawFrameX(g, ghost, t[3], t[0] - cx, t[1] - t[2] - cy, t[4] < 0, 1, 1, 0, 0.5 - 0.14 * back); });
     }
     if (st === 'special' && a.kind === 'hero') this.drawWind(g, a as Hero, x, y);
     const hh = a.kind === 'hero' ? a as Hero : null;
@@ -2758,7 +2791,7 @@ export class Game {
     if (hh && hh.chargeT > 0.18) { const k = Math.min(1, (hh.chargeT - 0.18) / (CHARGE_T - 0.18)); const full = hh.chargeT >= CHARGE_T; g.save(); g.globalCompositeOperation = 'lighter'; drawFrameX(g, silhouette(a.atlas, full ? '#ffe070' : hh.def.colour), a.frame, x + rnd(-1, 1) * k * 2, y, fl, sx * (1 + 0.04 * k), sy * (1 + 0.03 * k), rot, (full ? 0.35 + 0.25 * Math.sin(this.time * 30) : 0.3 * k), piv); g.restore(); if (Math.random() < 0.3 * k) this.fx.push({ kind: 'spark', x: a.x + rnd(-30, 30), y: a.y, z: a.z + rnd(20, a.height), vx: 0, vy: 0, vz: 0, t: 0, life: 0.1, s: 0.4, rot: rnd(0, 6) }); }
     const en = a.kind === 'enemy' ? a as Enemy : null;
     if (en && en.atk?.chain && st === 'strike') this.drawChain(g, en, x, y, sx);
-    if (stairUp) this.drawOnStairs(g, a, x, y, sx, sy, rot, alpha, piv, stairUp);
+    if (stairUp) this.drawOnStairs(g, a, x, y, sx, sy, rot, alpha, piv, stairUp, stairRise);
     else {
       drawFrameX(g, en && en.scar ? battered(a.atlas, en.scar) : a.atlas, a.frame, x, y, fl, sx, sy, rot, alpha, piv);
     }
@@ -2806,12 +2839,12 @@ export class Game {
   }
   // walking up or down stairs: the body is drawn as usual, but the leg nearer the top of the stairs is lifted a whole
   // step, so each boot lands on its own tread instead of the front one sinking into the step above
-  drawOnStairs(g: CanvasRenderingContext2D, a: Actor, x: number, y: number, sx: number, sy: number, rot: number, alpha: number, piv: number, up: number) {
+  drawOnStairs(g: CanvasRenderingContext2D, a: Actor, x: number, y: number, sx: number, sy: number, rot: number, alpha: number, piv: number, up: number, RISE = 19) {
     const W = 360, H = 360, FY = H - 24, c = stairCv || (stairCv = document.createElement('canvas'));
     if (c.width !== W) { c.width = W; c.height = H; }
     const d = c.getContext('2d')!; d.clearRect(0, 0, W, H);
     drawFrameX(d, a.atlas, a.frame, W / 2, FY, a.face < 0, sx, sy, rot, 1, piv);
-    const hgt = a.height * sy, hip = Math.round(FY - hgt * 0.5), knee = Math.round(FY - hgt * 0.26), RISE = 19, ox = Math.round(x - W / 2), oy = Math.round(y - FY);
+    const hgt = a.height * sy, hip = Math.round(FY - hgt * 0.5), knee = Math.round(FY - hgt * 0.26), ox = Math.round(x - W / 2), oy = Math.round(y - FY);
     g.save(); g.globalAlpha = alpha;
     g.drawImage(c, 0, 0, W, hip, ox, oy, W, hip);
     const bands: [number, number, number][] = []; const NB = 5;
@@ -2819,7 +2852,7 @@ export class Game {
     bands.push([knee, H, 1]);
     const CW = 3;
     for (let cx0 = 0; cx0 < W; cx0 += CW) {
-      const dx = (cx0 + CW / 2 - W / 2) * up, lift = Math.min(RISE, Math.max(0, dx * 1.3));
+      const dx = (cx0 + CW / 2 - W / 2) * up, lift = Math.min(RISE, Math.max(0, dx * 1.3 * RISE / 19));
       for (const [y0, y1, f] of bands) {
         const o = Math.round(lift * f);
         g.drawImage(c, cx0, y0, CW, y1 - y0, ox + cx0, oy + y0 - o, CW, y1 - y0 + (f < 1 ? 1 : 0));

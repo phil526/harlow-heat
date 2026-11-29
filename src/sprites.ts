@@ -71,6 +71,20 @@ export function silhouette(a: Atlas, colour: string): Atlas {
   return s;
 }
 
+// The sprite itself with a colour wash over it (k = how strong), for mirage afterimages that keep the body's detail
+const tin = new WeakMap<Atlas, Map<string, Atlas>>();
+export function tinted(a: Atlas, colour: string, k: number): Atlas {
+  let m = tin.get(a); if (!m) { m = new Map(); tin.set(a, m); }
+  const key = colour + k; let s = m.get(key);
+  if (!s) {
+    const img = a.img as HTMLImageElement | HTMLCanvasElement;
+    const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
+    const g = c.getContext('2d')!; g.drawImage(img, 0, 0); g.globalCompositeOperation = 'source-atop'; g.globalAlpha = k; g.fillStyle = colour; g.fillRect(0, 0, c.width, c.height);
+    s = { img: c, frames: a.frames }; m.set(key, s);
+  }
+  return s;
+}
+
 // Stack extra sheets under a base atlas so one image holds every frame (frames keep their indices, extras follow).
 export function mergeAtlas(base: Atlas, extras: Atlas[]): Atlas {
   const imgs = [base, ...extras].map((a) => a.img as HTMLImageElement);

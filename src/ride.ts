@@ -941,7 +941,8 @@ export class Ride {
     if (sy - a.frames[0][3] * k > clip) return;
     this.drawBike(g, a, BF.straight, sx, sy, k, r.skid > 0 ? r.skidDir * 0.24 * ease(0, 1, r.skid) : 0); // the bike left where it skidded to a stop
     const stand = sx + side * unit * (r.name === 'BRICK' ? 0.78 : 0.62), has = (i: number) => !!heroA.frames[i];
-    const front = has(HX5.front) ? HX5.front : HX2.victory, salute = has(HX5.salute) ? HX5.salute : HX2.victory;
+    const hid = r.atlas === 'bike_kat' ? 'kat' : 'brick', sb = ART.at[hid]?.[hid + '_sx'], s4 = sb !== undefined && has(sb + 3);   // v58: the four-frame salute
+    const front = s4 ? sb! : has(HX5.front) ? HX5.front : HX2.victory, salute = s4 ? sb! + 2 : has(HX5.salute) ? HX5.salute : HX2.victory, grin = s4 ? sb! + 3 : has(HX5.salute2) ? HX5.salute2 : salute;
     g.fillStyle = 'rgba(0,0,0,0.3)'; g.beginPath(); g.ellipse(stand, sy, unit * 0.22, unit * 0.05, 0, 0, Math.PI * 2); g.fill();
     if (T < 0.42) { // swing a leg over and hop down beside the bike
       const p = ease(0, 1, T / 0.42);
@@ -952,7 +953,7 @@ export class Ride {
       const q = (T - 0.75) / 0.25, w = Math.abs(Math.cos(q * Math.PI));
       drawFrameX(g, heroA, q < 0.5 ? HX3.back[0] : front, stand, sy, false, Math.max(0.01, hk * w), hk, 0);
     } else if (T < 1.2) drawFrameX(g, heroA, front, stand, sy, false, hk, hk, 0);
-    else { const hop = T < 1.45 ? Math.sin((T - 1.2) / 0.25 * Math.PI) * unit * 0.04 : 0; drawFrameX(g, heroA, T > 2.05 && has(HX5.salute2) ? HX5.salute2 : salute, stand, sy - hop, false, hk, hk, 0); } // snap the salute, then a grin
+    else { const hop = T < 1.45 ? Math.sin((T - 1.2) / 0.25 * Math.PI) * unit * 0.04 : 0; drawFrameX(g, heroA, T > 2.05 ? grin : s4 && T < 1.32 ? sb! + 1 : salute, stand, sy - hop, false, hk, hk, 0); } // snap the salute, then a grin
     if (T >= 1.2 && !r.saluted) { r.saluted = true; sfx.play('confirm'); if (!r.cpu) this.say(r, r.name === 'KAT' ? 'MISSION DONE!' : 'ALL CLEAR!'); }
     r.sx = stand; r.sy = sy; r.unit = unit;
   }

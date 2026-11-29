@@ -15,6 +15,10 @@ import kat_salP from '../assets/sprites/kat_sal.png';
 import kat_salJ from '../assets/sprites/kat_sal.json';
 import kat_slP from '../assets/sprites/kat_sl.png';
 import kat_slJ from '../assets/sprites/kat_sl.json';
+import kat_ixP from '../assets/sprites/kat_ix.png';
+import kat_ixJ from '../assets/sprites/kat_ix.json';
+import kat_sxP from '../assets/sprites/kat_sx.png';
+import kat_sxJ from '../assets/sprites/kat_sx.json';
 import brick_walkP from '../assets/sprites/brick_walk.png';
 import brick_walkJ from '../assets/sprites/brick_walk.json';
 import brick_actP from '../assets/sprites/brick_act.png';
@@ -29,40 +33,60 @@ import brick_runP from '../assets/sprites/brick_run.png';
 import brick_runJ from '../assets/sprites/brick_run.json';
 import brick_salP from '../assets/sprites/brick_sal.png';
 import brick_salJ from '../assets/sprites/brick_sal.json';
+import brick_ixP from '../assets/sprites/brick_ix.png';
+import brick_ixJ from '../assets/sprites/brick_ix.json';
+import brick_sxP from '../assets/sprites/brick_sx.png';
+import brick_sxJ from '../assets/sprites/brick_sx.json';
 import rivet_xP from '../assets/sprites/rivet_x.png';
 import rivet_xJ from '../assets/sprites/rivet_x.json';
 import rivet_tP from '../assets/sprites/rivet_t.png';
 import rivet_tJ from '../assets/sprites/rivet_t.json';
+import rivet_ttP from '../assets/sprites/rivet_tt.png';
+import rivet_ttJ from '../assets/sprites/rivet_tt.json';
 import strobe_xP from '../assets/sprites/strobe_x.png';
 import strobe_xJ from '../assets/sprites/strobe_x.json';
 import strobe_tP from '../assets/sprites/strobe_t.png';
 import strobe_tJ from '../assets/sprites/strobe_t.json';
+import strobe_ttP from '../assets/sprites/strobe_tt.png';
+import strobe_ttJ from '../assets/sprites/strobe_tt.json';
 import spoke_xP from '../assets/sprites/spoke_x.png';
 import spoke_xJ from '../assets/sprites/spoke_x.json';
 import spoke_tP from '../assets/sprites/spoke_t.png';
 import spoke_tJ from '../assets/sprites/spoke_t.json';
+import spoke_ttP from '../assets/sprites/spoke_tt.png';
+import spoke_ttJ from '../assets/sprites/spoke_tt.json';
 import bulkhead_xP from '../assets/sprites/bulkhead_x.png';
 import bulkhead_xJ from '../assets/sprites/bulkhead_x.json';
 import bulkhead_fP from '../assets/sprites/bulkhead_f.png';
 import bulkhead_fJ from '../assets/sprites/bulkhead_f.json';
+import bulkhead_ttP from '../assets/sprites/bulkhead_tt.png';
+import bulkhead_ttJ from '../assets/sprites/bulkhead_tt.json';
 import vixieP from '../assets/sprites/vixie.png';
 import vixieJ from '../assets/sprites/vixie.json';
 import vixie_xP from '../assets/sprites/vixie_x.png';
 import vixie_xJ from '../assets/sprites/vixie_x.json';
+import vixie_ttP from '../assets/sprites/vixie_tt.png';
+import vixie_ttJ from '../assets/sprites/vixie_tt.json';
 import staticP from '../assets/sprites/static.png';
 import staticJ from '../assets/sprites/static.json';
 import static_xP from '../assets/sprites/static_x.png';
 import static_xJ from '../assets/sprites/static_x.json';
+import static_ttP from '../assets/sprites/static_tt.png';
+import static_ttJ from '../assets/sprites/static_tt.json';
 import greaseP from '../assets/sprites/grease.png';
 import greaseJ from '../assets/sprites/grease.json';
 import grease_xP from '../assets/sprites/grease_x.png';
 import grease_xJ from '../assets/sprites/grease_x.json';
+import grease_ttP from '../assets/sprites/grease_tt.png';
+import grease_ttJ from '../assets/sprites/grease_tt.json';
 import mamaP from '../assets/sprites/mama.png';
 import mamaJ from '../assets/sprites/mama.json';
 import mama_xP from '../assets/sprites/mama_x.png';
 import mama_xJ from '../assets/sprites/mama_x.json';
 import mama_fP from '../assets/sprites/mama_f.png';
 import mama_fJ from '../assets/sprites/mama_f.json';
+import mama_ttP from '../assets/sprites/mama_tt.png';
+import mama_ttJ from '../assets/sprites/mama_tt.json';
 import weaponsP from '../assets/sprites/weapons.png';
 import weaponsJ from '../assets/sprites/weapons.json';
 import dotP from '../assets/sprites/dot.png';
@@ -75,29 +99,52 @@ import skyP from '../assets/sprites/sky.png';
 import skyJ from '../assets/sprites/sky.json';
 import hookP from '../assets/sprites/hook.png';
 import hookJ from '../assets/sprites/hook.json';
+import hook_ttP from '../assets/sprites/hook_tt.png';
+import hook_ttJ from '../assets/sprites/hook_tt.json';
 import kaneP from '../assets/sprites/kane.png';
 import kaneJ from '../assets/sprites/kane.json';
+import kane_ttP from '../assets/sprites/kane_tt.png';
+import kane_ttJ from '../assets/sprites/kane_tt.json';
 import comicJ from '../assets/ui/comic.jpg';
 import comic2J from '../assets/ui/comic2.jpg';
 import comic3J from '../assets/ui/comic3.jpg';
 export const EXTRAS: Record<string, [string, any][]> = {
-  kat: [[kat_walkP, kat_walkJ], [kat_actP, kat_actJ], [kat_x2P, kat_x2J], [kat_x3P, kat_x3J], [kat_x4P, kat_x4J], [kat_runP, kat_runJ], [kat_salP, kat_salJ], [kat_slP, kat_slJ]],
-  brick: [[brick_walkP, brick_walkJ], [brick_actP, brick_actJ], [brick_x2P, brick_x2J], [brick_x3P, brick_x3J], [brick_x4P, brick_x4J], [brick_runP, brick_runJ], [brick_salP, brick_salJ]],
-  rivet: [[rivet_xP, rivet_xJ], [rivet_tP, rivet_tJ]],
-  strobe: [[strobe_xP, strobe_xJ], [strobe_tP, strobe_tJ]],
-  spoke: [[spoke_xP, spoke_xJ], [spoke_tP, spoke_tJ]],
-  bulkhead: [[bulkhead_xP, bulkhead_xJ], [bulkhead_fP, bulkhead_fJ]],
-  vixie: [[vixieP, vixieJ], [vixie_xP, vixie_xJ]],
-  static: [[staticP, staticJ], [static_xP, static_xJ]],
-  grease: [[greaseP, greaseJ], [grease_xP, grease_xJ]],
-  mama: [[mamaP, mamaJ], [mama_xP, mama_xJ], [mama_fP, mama_fJ]],
+  kat: [[kat_walkP, kat_walkJ], [kat_actP, kat_actJ], [kat_x2P, kat_x2J], [kat_x3P, kat_x3J], [kat_x4P, kat_x4J], [kat_runP, kat_runJ], [kat_salP, kat_salJ], [kat_slP, kat_slJ], [kat_ixP, kat_ixJ], [kat_sxP, kat_sxJ]],
+  brick: [[brick_walkP, brick_walkJ], [brick_actP, brick_actJ], [brick_x2P, brick_x2J], [brick_x3P, brick_x3J], [brick_x4P, brick_x4J], [brick_runP, brick_runJ], [brick_salP, brick_salJ], [brick_ixP, brick_ixJ], [brick_sxP, brick_sxJ]],
+  rivet: [[rivet_xP, rivet_xJ], [rivet_tP, rivet_tJ], [rivet_ttP, rivet_ttJ]],
+  strobe: [[strobe_xP, strobe_xJ], [strobe_tP, strobe_tJ], [strobe_ttP, strobe_ttJ]],
+  spoke: [[spoke_xP, spoke_xJ], [spoke_tP, spoke_tJ], [spoke_ttP, spoke_ttJ]],
+  bulkhead: [[bulkhead_xP, bulkhead_xJ], [bulkhead_fP, bulkhead_fJ], [bulkhead_ttP, bulkhead_ttJ]],
+  vixie: [[vixieP, vixieJ], [vixie_xP, vixie_xJ], [vixie_ttP, vixie_ttJ]],
+  static: [[staticP, staticJ], [static_xP, static_xJ], [static_ttP, static_ttJ]],
+  grease: [[greaseP, greaseJ], [grease_xP, grease_xJ], [grease_ttP, grease_ttJ]],
+  mama: [[mamaP, mamaJ], [mama_xP, mama_xJ], [mama_fP, mama_fJ], [mama_ttP, mama_ttJ]],
   weapons: [[weaponsP, weaponsJ]],
   dot: [[dotP, dotJ]],
   heli: [[heliP, heliJ]],
   hazards: [[hazardsP, hazardsJ]],
   sky: [[skyP, skyJ]],
-  hook: [[hookP, hookJ]],
-  kane: [[kaneP, kaneJ]],
+  hook: [[hookP, hookJ], [hook_ttP, hook_ttJ]],
+  kane: [[kaneP, kaneJ], [kane_ttP, kane_ttJ]],
 };
 export const COMIC: string | null = comicJ;
+export const SHEETS: Record<string, string[]> = {
+  kat: ['kat_walk', 'kat_act', 'kat_x2', 'kat_x3', 'kat_x4', 'kat_run', 'kat_sal', 'kat_sl', 'kat_ix', 'kat_sx'],
+  brick: ['brick_walk', 'brick_act', 'brick_x2', 'brick_x3', 'brick_x4', 'brick_run', 'brick_sal', 'brick_ix', 'brick_sx'],
+  rivet: ['rivet_x', 'rivet_t', 'rivet_tt'],
+  strobe: ['strobe_x', 'strobe_t', 'strobe_tt'],
+  spoke: ['spoke_x', 'spoke_t', 'spoke_tt'],
+  bulkhead: ['bulkhead_x', 'bulkhead_f', 'bulkhead_tt'],
+  vixie: ['vixie', 'vixie_x', 'vixie_tt'],
+  static: ['static', 'static_x', 'static_tt'],
+  grease: ['grease', 'grease_x', 'grease_tt'],
+  mama: ['mama', 'mama_x', 'mama_f', 'mama_tt'],
+  weapons: ['weapons'],
+  dot: ['dot'],
+  heli: ['heli'],
+  hazards: ['hazards'],
+  sky: ['sky'],
+  hook: ['hook', 'hook_tt'],
+  kane: ['kane', 'kane_tt'],
+};
 export const PAGES: Record<string, string> = {comic2: comic2J, comic3: comic3J};

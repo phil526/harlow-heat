@@ -1,0 +1,142 @@
+{
+ "requests": [
+  {
+   "index": 0,
+   "params": {
+    "model": "gpt_image_2",
+    "aspect_ratio": "16:9",
+    "quality": "medium",
+    "resolution": "2k",
+    "medias": [
+     {
+      "value": "56b14aad-a3ea-42f5-a36b-ef367b52d967",
+      "role": "image"
+     }
+    ],
+    "prompt": "Pixel-art 16-bit arcade beat 'em up sprite sheet, drawn in exactly the same pixel-art style, palette, outline weight and proportions as the attached reference sprites of this character. Keep the character exactly as in the reference: same face, hair, clothes, colours and build. Every frame the same size and scale as the reference frames, full body, feet on one shared baseline, well separated with clear space between frames. Character: BRICK: a big heavy-set man, short black flat-top hair and full black beard, olive green sleeveless vest with pockets over a white tank top, PURPLE baggy trousers with a brown cloth belt sash, white taped forearms, brown lace-up boots. 4 columns x 2 rows, 8 frames, all side-on facing RIGHT. Row 1 is a smooth 4-frame idle loop: (1) fighting stance, fists raised; (2) breathing in, chest and shoulders risen slightly, fists a little higher; (3) chest fully risen, shoulders up; (4) breathing out, shoulders sunk a little, fists a little lower. Only small changes between these four frames, same feet position, same stance as the first reference frame. Row 2 is a 4-frame victory cheer loop: (5) both fists thrust high above his head, mouth open roaring; (6) fists pumped down to shoulder height, elbows bent, grinning; (7) both fists high above his head again, head thrown back laughing; (8) fists at chest height, pounding one fist into his other palm. Flat solid pure green #00FF00 background, no ground shadows, no text, no labels, no numbers, no grid lines."
+   }
+  },
+  {
+   "index": 1,
+   "params": {
+    "model": "gpt_image_2",
+    "aspect_ratio": "16:9",
+    "quality": "medium",
+    "resolution": "2k",
+    "medias": [
+     {
+      "value": "56b14aad-a3ea-42f5-a36b-ef367b52d967",
+      "role": "image"
+     }
+    ],
+    "prompt": "Pixel-art 16-bit arcade beat 'em up sprite sheet, drawn in exactly the same pixel-art style, palette, outline weight and proportions as the attached reference sprites of this character. Keep the character exactly as in the reference: same face, hair, clothes, colours and build. Every frame the same size and scale as the reference frames, full body, feet on one shared baseline, well separated with clear space between frames. Character: BRICK: a big heavy-set man, short black flat-top hair and full black beard, olive green sleeveless vest with pockets over a white tank top, PURPLE baggy trousers with a brown cloth belt sash, white taped forearms, brown lace-up boots. 4 columns x 2 rows, 8 frames. Row 1, seen from the FRONT facing the camera like the last two reference frames, a 4-frame salute: (1) standing tall facing the camera, arms relaxed at his/her sides; (2) right hand rising, palm flat, halfway up towards the brow; (3) a crisp salute, right hand flat at the brow, serious face; (4) holding the salute with a confident grin. Row 2, side-on facing RIGHT, idle gestures: (5) rolling his big shoulders, cracking his neck to one side, chin up; (6) cracking his knuckles, fists pressed together in front of his chest; (7) panting, shoulders hunched and heaving, mouth open; (8) wiping his nose with the back of his thumb, smirking. Flat solid pure green #00FF00 background, no ground shadows, no text, no labels, no numbers, no grid lines."
+   }
+  },
+  {
+   "index": 2,
+   "params": {
+    "model": "gpt_image_2",
+    "aspect_ratio": "16:9",
+    "quality": "medium",
+    "resolution": "2k",
+    "medias": [
+     {
+      "value": "86952237-9426-4789-ad2b-f32b955bc317",
+      "role": "image"
+     }
+    ],
+    "prompt": "Pixel-art 16-bit arcade beat 'em up sprite sheet, drawn in exactly the same pixel-art style, palette, outline weight and proportions as the attached reference sprites of this character. Keep the character exactly as in the reference: same face, hair, clothes, colours and build. Every frame the same size and scale as the reference frames, full body, feet on one shared baseline, well separated with clear space between frames. Character: KAT: a fit young woman, long black braided ponytail with a red hair tie, red cropped bomber jacket, black sports crop top, black bike shorts, black fingerless gloves, white slouchy leg warmers, red and white high-top sneakers. 4 columns x 2 rows, 8 frames, all side-on facing RIGHT. Row 1 is a smooth 4-frame idle loop: (1) light bouncy fighting stance, fists up; (2) rising up onto her toes, ponytail swinging down; (3) at the top of the bounce, heels off the ground; (4) sinking back down, knees bent a little more, ponytail lifting. Only small changes between these four frames, same feet position, same stance as the first reference frame. Row 2 is a 4-frame victory cheer loop: (5) fist pump, right fist thrust straight up above her head, mouth open shouting; (6) the fist yanked down to her hip, elbow back, grinning; (7) both fists high above her head, up on her toes; (8) pointing forward with a wink, other hand on her hip. Flat solid pure green #00FF00 background, no ground shadows, no text, no labels, no numbers, no grid lines."
+   }
+  },
+  {
+   "index": 3,
+   "params": {
+    "model": "gpt_image_2",
+    "aspect_ratio": "16:9",
+    "quality": "medium",
+    "resolution": "2k",
+    "medias": [
+     {
+      "value": "86952237-9426-4789-ad2b-f32b955bc317",
+      "role": "image"
+     }
+    ],
+    "prompt": "Pixel-art 16-bit arcade beat 'em up sprite sheet, drawn in exactly the same pixel-art style, palette, outline weight and proportions as the attached reference sprites of this character. Keep the character exactly as in the reference: same face, hair, clothes, colours and build. Every frame the same size and scale as the reference frames, full body, feet on one shared baseline, well separated with clear space between frames. Character: KAT: a fit young woman, long black braided ponytail with a red hair tie, red cropped bomber jacket, black sports crop top, black bike shorts, black fingerless gloves, white slouchy leg warmers, red and white high-top sneakers. 4 columns x 2 rows, 8 frames. Row 1, seen from the FRONT facing the camera like the last two reference frames, a 4-frame salute: (1) standing tall facing the camera, arms relaxed at his/her sides; (2) right hand rising, palm flat, halfway up towards the brow; (3) a crisp salute, right hand flat at the brow, serious face; (4) holding the salute with a confident grin. Row 2, side-on facing RIGHT, idle gestures: (5) flicking her ponytail back over her shoulder with one hand; (6) wiping her nose with her thumb, cocky smile; (7) panting, shoulders heaving, slightly bent forward, fists low; (8) rolling her neck, stretching, one fist raised. Flat solid pure green #00FF00 background, no ground shadows, no text, no labels, no numbers, no grid lines."
+   }
+  },
+  {
+   "index": 4,
+   "params": {
+    "model": "gpt_image_2",
+    "aspect_ratio": "16:9",
+    "quality": "medium",
+    "resolution": "2k",
+    "medias": [
+     {
+      "value": "bf18ce68-d202-4c74-b4b1-e145bf799377",
+      "role": "image"
+     }
+    ],
+    "prompt": "Pixel-art 16-bit arcade beat 'em up sprite sheet, drawn in exactly the same pixel-art style, palette, outline weight and proportions as the attached reference sprites of this character. Keep the character exactly as in the reference: same face, hair, clothes, colours and build. Every frame the same size and scale as the reference frames, full body, feet on one shared baseline, well separated with clear space between frames. Character: BULKHEAD, a huge bald bearded bruiser in mustard yellow dungarees over a white vest, spiked collar, black spiked gloves, black boots, carrying a giant red pipe wrench. 4 frames in one row, all side-on facing RIGHT, a taunt animation: (1) resting the wrench on his shoulder, beckoning 'come on' with his free hand; (2) slapping the wrench head into his open palm; (3) head thrown back laughing, belly shaking, wrench held low; (4) wrench raised overhead in one fist, roaring. Flat solid pure green #00FF00 background, no ground shadows, no text, no labels, no numbers, no grid lines."
+   }
+  },
+  {
+   "index": 5,
+   "params": {
+    "model": "gpt_image_2",
+    "aspect_ratio": "16:9",
+    "quality": "medium",
+    "resolution": "2k",
+    "medias": [
+     {
+      "value": "54e969a8-d88a-44c6-8b25-e1380b9a5fb8",
+      "role": "image"
+     }
+    ],
+    "prompt": "Pixel-art 16-bit arcade beat 'em up sprite sheet, drawn in exactly the same pixel-art style, palette, outline weight and proportions as the attached reference sprites of this character. Keep the character exactly as in the reference: same face, hair, clothes, colours and build. Every frame the same size and scale as the reference frames, full body, feet on one shared baseline, well separated with clear space between frames. Character: MAMA RUST, a muscular woman with big curly black hair, red polka-dot bandana, gold hoop earrings, white vest under blue denim dungarees, leather wristbands, black boots, carrying a rusty ship anchor on a chain. 4 frames in one row, all side-on facing RIGHT, a taunt animation: (1) hand on her hip, beckoning with one finger, anchor resting on the floor; (2) twirling the chain in a small loop at her side; (3) head thrown back laughing; (4) cracking her knuckles, anchor at her feet, glaring. Flat solid pure green #00FF00 background, no ground shadows, no text, no labels, no numbers, no grid lines."
+   }
+  },
+  {
+   "index": 6,
+   "params": {
+    "model": "gpt_image_2",
+    "aspect_ratio": "16:9",
+    "quality": "medium",
+    "resolution": "2k",
+    "medias": [
+     {
+      "value": "8d2d5ea6-f47b-49b0-9c1d-1a9775018799",
+      "role": "image"
+     }
+    ],
+    "prompt": "Pixel-art 16-bit arcade beat 'em up sprite sheet, drawn in exactly the same pixel-art style, palette, outline weight and proportions as the attached reference sprites of this character. Keep the character exactly as in the reference: same face, hair, clothes, colours and build. Every frame the same size and scale as the reference frames, full body, feet on one shared baseline, well separated with clear space between frames. Character: HOOK, a stocky grey-bearded crane driver with a yellow hard hat, orange hi-vis vest over grey work overalls, brown work gloves and boots, carrying a yellow and black crane hook block on a chain. 4 frames in one row, all side-on facing RIGHT, a taunt animation: (1) swinging the hook block on its chain at his side; (2) beckoning 'come here' with his free hand; (3) laughing, shoulders shaking; (4) slapping the hook block into his gloved palm. Flat solid pure green #00FF00 background, no ground shadows, no text, no labels, no numbers, no grid lines."
+   }
+  },
+  {
+   "index": 7,
+   "params": {
+    "model": "gpt_image_2",
+    "aspect_ratio": "16:9",
+    "quality": "medium",
+    "resolution": "2k",
+    "medias": [
+     {
+      "value": "c7e730a3-38ac-4385-be26-24379cc3d8fd",
+      "role": "image"
+     }
+    ],
+    "prompt": "Pixel-art 16-bit arcade beat 'em up sprite sheet, drawn in exactly the same pixel-art style, palette, outline weight and proportions as the attached reference sprites of this character. Keep the character exactly as in the reference: same face, hair, clothes, colours and build. Every frame the same size and scale as the reference frames, full body, feet on one shared baseline, well separated with clear space between frames. Character: KNUCKLES KANE, a huge muscled bald biker with a long dark braided ponytail and big beard, black studded leather vest with a white wolf patch, gold chain, studded wristbands, black jeans with chains, boots, carrying a motorbike wheel on a steel bar like a club. 4 frames in one row, all side-on facing RIGHT, a taunt animation: (1) wheel-club on his shoulder, beckoning 'come on'; (2) roaring with head thrown back, free fist clenched; (3) pounding his chest with his free fist; (4) spinning the wheel-club in one hand at his side, grinning. Flat solid pure green #00FF00 background, no ground shadows, no text, no labels, no numbers, no grid lines."
+   }
+  }
+ ],
+ "names": [
+  "brick_a",
+  "brick_b",
+  "kat_a",
+  "kat_b",
+  "bulkhead_t",
+  "mama_t",
+  "hook_t",
+  "kane_t"
+ ]
+}

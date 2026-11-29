@@ -144,7 +144,7 @@ function drawSelect() {
     let fr = d.fr.idle, sx = 1.25, sy = 1.25 * (1 - 0.018 * bounce), y = 380 - bounce * 6;
     if (picked) {
       if (u < 0.1) sx = 1.25 * (1 - u / 0.1);
-      else { fr = HX2.victory; const k = Math.min(1, (u - 0.1) / 0.12); sx = 1.25 * k * (1 + 0.1 * Math.sin(k * Math.PI)); const hop = u < 0.45 ? Math.sin(Math.min(1, (u - 0.1) / 0.35) * Math.PI) * 18 : 0; y = 380 - hop - (u > 0.45 ? Math.abs(Math.sin(t * 3)) * 3 : 0); sy = 1.25; }
+      else { const sb = ART.at[id]?.[id + '_sx']; fr = sb !== undefined && a.frames.length > sb + 3 ? sb + (u < 0.24 ? 0 : u < 0.36 ? 1 : u < 0.9 ? 2 : 3) : HX2.victory; const k = Math.min(1, (u - 0.1) / 0.12); sx = 1.25 * k * (1 + 0.1 * Math.sin(k * Math.PI)); const hop = u < 0.45 ? Math.sin(Math.min(1, (u - 0.1) / 0.35) * Math.PI) * 18 : 0; y = 380 - hop - (u > 0.45 ? Math.abs(Math.sin(t * 3)) * 3 : 0); sy = 1.25; }
     }
     g.fillStyle = 'rgba(0,0,0,0.3)'; g.beginPath(); g.ellipse(cx, 382, 62 - (380 - y) * 0.6, 10, 0, 0, Math.PI * 2); g.fill();
     drawFrameX(g, a, fr, cx, y, false, Math.max(0.01, sx), sy, 0);
