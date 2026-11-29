@@ -15,7 +15,7 @@ const R = (x0: number, y0: number, x1: number, y1: number, ladder = false): Rect
 // step = [rise between treads, the y of one tread] when the art's steps are known, so feet land on each tread
 const ST = (xb: number, yb: number, xt: number, yt: number, step?: [number, number]): Rect => ({ x0: Math.min(xb, xt) - 26, y0: yt, x1: Math.max(xb, xt) + 26, y1: yb, ladder: true, sx: [xb, xt], step });
 
-export const STAGE: { start: string; start2: string; starts: Record<number, string>; rooms: Record<string, Room> } = { start: 'street', start2: 'quay', starts: { 1: 'street', 2: 'quay', 3: 'palace', 4: 'overpass', 5: 'ticket', 6: 'plaza' }, rooms: {} };
+export const STAGE: { start: string; start2: string; starts: Record<number, string>; rooms: Record<string, Room> } = { start: 'street', start2: 'quay', starts: { 1: 'street', 2: 'quay', 3: 'palace', 4: 'overpass', 5: 'ticket', 6: 'plaza', 7: 'penthouse' }, rooms: {} };
 // which stage a room belongs to (rooms default to stage 1)
 export const stageOf = (id: string) => STAGE.rooms[id]?.stage || 1;
 export const LAST_STAGE = () => Math.max(...Object.keys(STAGE.starts).map(Number));
@@ -499,6 +499,19 @@ room({
     { trigger: R(900, 0, 3000, 2000), cam: [806, 390], say: 'LAST LINE! HOLD THE STAIRS!', spawns: [{ type: 'rivet', x: 1640, y: 680, enter: 'door', v: 1 }, { type: 'grease', x: 0, y: 820, enter: 'right', delay: 0.8, v: 3 }, { type: 'spoke', x: 1640, y: 680, enter: 'door', delay: 2, v: 0 }, { type: 'vixie', x: 0, y: 900, enter: 'left', delay: 3.4, v: 2 }, { type: 'strobe', x: 0, y: 760, enter: 'right', delay: 5, v: 1 }, { type: 'static', x: 1640, y: 680, enter: 'door', delay: 6.6, v: 3 }] },
   ],
   exits: [
-    { r: R(1520, 666, 1740, 710), to: 'helipad', spawn: [160, 840], mode: 'up', arrow: 'up', mark: [1640, 480], label: 'ROOF', face: 1, sound: 'door' },
+    { r: R(1520, 666, 1740, 710), to: 'helipad', spawn: [260, 830], mode: 'up', arrow: 'up', mark: [1640, 480], label: 'ROOF', face: 1, sound: 'door' },
   ],
+});
+
+// ---------------- THE HELIPAD (1536x1024 art at 1.3): roof deck, Crane's helicopter, the CRANE TOWER sign; final boss Victor Crane ----------------
+room({
+  id: 'helipad', stage: 7, name: 'THE HELIPAD', bg: 'helipad', scale: 1.3, w: 1997, h: 1331,
+  floors: [R(0, 684, 1997, 940)], start: [260, 830],
+  breaks: [{ x0: 470, x1: 830, y0: 470, y1: 640, kind: 'metal' }],
+  props: [{ type: 'drum', x: 620, y: 697, drop: 'chicken' }, { type: 'crate', x: 1000, y: 924, drop: 'pipe' }, { type: 'drum', x: 1880, y: 713, drop: 'burger' }],
+  waves: [
+    { trigger: R(300, 0, 3000, 2000), cam: [40, 400], say: 'THE CHOPPER IS FOR MR CRANE ONLY!', spawns: [{ type: 'rivet', x: 0, y: 713, enter: 'right', v: 3 }, { type: 'grease', x: 0, y: 859, enter: 'right', delay: 0.6, v: 2 }, { type: 'vixie', x: 0, y: 794, enter: 'left', delay: 1.8, v: 1 }, { type: 'spoke', x: 0, y: 924, enter: 'right', delay: 3.2, v: 0 }, { type: 'strobe', x: 0, y: 746, enter: 'left', delay: 4.6, v: 3 }, { type: 'static', x: 0, y: 891, enter: 'right', delay: 6, v: 2 }] },
+    { trigger: R(700, 0, 3000, 2000), cam: [1037, 400], boss: true, spawns: [{ type: 'victor', x: 1480, y: 697, enter: 'door' }, { type: 'grease', x: 0, y: 827, enter: 'left', delay: 14, v: 2 }, { type: 'rivet', x: 0, y: 908, enter: 'right', delay: 24, v: 1 }, { type: 'vixie', x: 0, y: 762, enter: 'left', delay: 34, v: 3 }, { type: 'spoke', x: 0, y: 875, enter: 'right', delay: 44, v: 0 }] },
+  ],
+  exits: [],
 });

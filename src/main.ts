@@ -671,8 +671,8 @@ const PANELS3: Panel[] = [
 // the ending, after Victor Crane falls (a 2x2 page in stage 7's pack)
 const PANELS_END: Panel[] = [
   { cap: 'THE LANDLORD FALLS. CRANE TOWER GOES DARK FOR THE FIRST TIME IN YEARS.' },
-  { cap: 'BY MORNING THE GANGS ARE GONE AND THE DEEDS ARE BACK WITH THE PEOPLE OF THE SOUTHSIDE.', bub: ["IT'S OVER.", 0.5, 0.22] },
-  { cap: "DOT'S DINER OPENS EARLY. BREAKFAST IS ON THE HOUSE.", bub: ['EAT UP, YOU TWO!', 0.5, 0.2] },
+  { cap: 'BY MORNING THE GANGS ARE GONE AND THE DEEDS ARE BACK WITH THE PEOPLE OF THE SOUTHSIDE.', bub: ["IT'S OVER.", 0.38, 0.16] },
+  { cap: "DOT'S DINER OPENS EARLY. BREAKFAST IS ON THE HOUSE.", bub: ['EAT UP, YOU TWO!', 0.47, 0.12] },
   { cap: 'HARLOW CITY SLEEPS EASY. THE END. THANKS FOR PLAYING HARLOW HEAT!' },
 ];
 let page: { img: HTMLImageElement; panels: Panel[]; then: () => void } = { img: null as unknown as HTMLImageElement, panels: [], then: () => {} };
@@ -1020,7 +1020,7 @@ function frame(now: number) {
   tap = null;
   requestAnimationFrame(frame);
 }
-(window as any).__hh = { ART, sfx, testInput, stage2: () => startStage2(), stage: (n: number) => startStage(n), needStage, starts: STAGE.starts, get scene() { return scene; }, set scene(s: any) { scene = s; }, game: null as Game | null, ride: null as Ride | null, startRide: (p: any[]) => startRide(p, null), start: (p: any[]) => { startGame(p); return game; }, comic: (k: number, t: number) => { playComic(k === 1 ? ART.comic! : k === 2 ? ART.pages.comic2 : ART.pages.comic3, [PANELS, PANELS2, PANELS3][k - 1], () => {}); comicT = t; } };
+(window as any).__hh = { ART, sfx, testInput, stage2: () => startStage2(), stage: (n: number) => startStage(n), needStage, starts: STAGE.starts, get scene() { return scene; }, set scene(s: any) { scene = s; }, game: null as Game | null, ride: null as Ride | null, startRide: (p: any[]) => startRide(p, null), start: (p: any[]) => { startGame(p); return game; }, comic: (k: number, t: number) => { playComic(k === 1 ? ART.comic! : k === 2 ? ART.pages.comic2 : ART.pages.comic3, [PANELS, PANELS2, PANELS3][k - 1], () => {}); comicT = t; }, ending: (t: number) => { if (ART.bg.ending) { playComic(ART.bg.ending, PANELS_END, () => {}); comicT = t; } } };
 loadAll((f) => (loadF = f)).then(() => { scene = TEST ? 'title' : 'title'; void needStage(2).catch(() => {}); });
 requestAnimationFrame(frame);
 void touch;

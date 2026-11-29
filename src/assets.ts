@@ -60,6 +60,8 @@ import bgPlaza from '../assets/ext/bg/plaza.jpg';
 import bgAtrium from '../assets/ext/bg/atrium.jpg';
 import bgSite from '../assets/ext/bg/site.jpg';
 import bgPenthouse from '../assets/ext/bg/penthouse.jpg';
+import bgHelipad from '../assets/ext/bg/helipad.jpg';
+import endingImg from '../assets/ext/bg/ending.jpg';
 // stage 3
 import haloPng from '../assets/ext/sprites/halo.png';
 import torquePng from '../assets/ext/sprites/torque.png';
@@ -68,6 +70,8 @@ import switchPng from '../assets/ext/sprites/switch.png';
 import switchJ from '../assets/ext/sprites/switch.json';
 import ironsidePng from '../assets/ext/sprites/ironside.png';
 import ironsideJ from '../assets/ext/sprites/ironside.json';
+import victorPng from '../assets/ext/sprites/victor.png';
+import victorJ from '../assets/ext/sprites/victor.json';
 import haloJ from '../assets/ext/sprites/halo.json';
 
 export const ART = {
@@ -128,7 +132,7 @@ export const PACKS: Record<number, Pack> = {
   4: { bgs: [['overpass', bgOverpass], ['clubhouse', bgClubhouse], ['workshop', bgWorkshop]], sheets: [['torque', [[torquePng, torqueJ]], ['torque']]] },
   5: { bgs: [['ticket', bgTicket], ['platform', bgPlatform], ['depot', bgDepot]], sheets: [['switch', [[switchPng, switchJ]], ['switch']]] },
   6: { bgs: [['plaza', bgPlaza], ['atrium', bgAtrium], ['site', bgSite]], sheets: [['ironside', [[ironsidePng, ironsideJ]], ['ironside']]] },
-  7: { bgs: [['penthouse', bgPenthouse]], sheets: [] },
+  7: { bgs: [['penthouse', bgPenthouse], ['helipad', bgHelipad], ['ending', endingImg]], sheets: [['victor', [[victorPng, victorJ]], ['victor']]] },
 };
 const packP: Record<number, Promise<void> | undefined> = {}, packDone: Record<number, boolean> = {};
 export const stageLoaded = (n: number) => !PACKS[n] || !!packDone[n];
