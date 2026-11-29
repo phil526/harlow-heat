@@ -130,9 +130,9 @@ export const LINES: Record<string, string> = {
   v_taunt: 'HEY SUGAR, WANNA DANCE?', st_taunt: 'CHECK THIS OUT!', g_taunt: 'BURN, BABY, BURN!', g_ko: 'MY BIKE...',
 };
 const DASH_HIT: Record<string, Hit> = { brick: { f: 0, dur: 0.46, at: 0, reach: 84, dmg: 14, kd: true, push: 80, lift: 260 }, kat: { f: 0, dur: 0.46, at: 0, reach: 92, dmg: 12, kd: true, push: 70, lift: 320 } };
-// DASH twice: Kat slides in feet first and pops them up; Brick runs through them with a clothesline
+// DASH twice: Kat slides in feet first and trips them; Brick drops his shoulder and ploughs into them
 const SLIDE_HIT: Hit = { f: 0, dur: 0.56, at: 0, reach: 104, dmg: 11, kd: true, low: true, push: 90, lift: 300 };
-const LARIAT_HIT: Hit = { f: 0, dur: 0.56, at: 0, reach: 92, dmg: 16, kd: true, push: 170, lift: 340 };
+const LARIAT_HIT: Hit = { f: 0, dur: 0.56, at: 0, reach: 84, dmg: 15, kd: true, push: 110, lift: 160 };
 // ATTACK + SPECIAL together: a slow, flashing wind-up, then a blow that can't be blocked and leaves them seeing stars
 const GB_WIND = 0.42, GB_T = 0.78, GB_REACH = 118;
 const BACK_HIT: Hit = { f: 0, dur: 0.36, at: 0.09, reach: 104, dmg: 10, kd: true, push: 50, lift: 240 };
@@ -577,14 +577,13 @@ export class Game {
       return;
     }
     if (st === 'lariat') {
-      // a few heavy strides with one arm out at neck height: everyone it catches flips over backwards
+      // shoulder barge: head down, leaning into it, a few heavy strides that plough into anyone in the way and flatten them
       const T = LARIAT_HIT.dur, k = Math.max(0, 1 - h.t / T);
-      h.frame = h.t < 0.08 ? (h.h2 ? HX2.dash : d.fr.walk[1]) : HX.release;
-      this.tryMove(h, h.face * d.speed * 3.1 * (0.3 + 0.7 * k) * dt, 0);
-      h.dustT -= dt; if (h.dustT <= 0) { h.dustT = 0.05; this.puff(h.x - h.face * 18, h.y, 0.7); }
-      if (h.t > 0.08 && h.t < T - 0.1) { const before = h.hitIds.size; const n = this.heroStrike(h, LARIAT_HIT, false);
-        if (n) { sfx.play('slam'); this.quake = Math.max(this.quake, 6); this.callout(h, 'CLOTHESLINE!'); for (const e of this.enemies) if (h.hitIds.has(e.id) && e.state === 'fall' && !e.def.boss) { e.spinFall = 0.6; e.vz = Math.max(e.vz, 380); } }
-        void before; }
+      h.frame = h.t < 0.06 ? HX.crouch : h.t < T - 0.12 ? (h.h2 ? HX2.dash : d.fr.walk[1]) : d.fr.idle;
+      this.tryMove(h, h.face * d.speed * 3.3 * (0.3 + 0.7 * k) * dt, 0);
+      h.dustT -= dt; if (h.dustT <= 0) { h.dustT = 0.045; this.puff(h.x - h.face * 18, h.y, 0.8); }
+      if (h.t > 0.06 && h.t < T - 0.12) { const n = this.heroStrike(h, LARIAT_HIT, false);
+        if (n) { sfx.play('slam'); this.quake = Math.max(this.quake, 6); this.callout(h, 'SHOULDER BARGE!'); } }
       if (h.t > T) h.set('idle');
       return;
     }
