@@ -1,7 +1,7 @@
 import { S, diffK } from './settings';
-import { HEROES, ENEMIES, HeroDef, EnemyDef, Hit, EnemyAttack, HX, EX, HX2, HX3, HX4, HX6, TX, WEAPONS, HAND, KAT_WALK } from './defs';
-// side-on walk frame for a walk counter k measured in eighths of a stride (Kat's cycle is six frames, Brick's eight)
-function walk4(h: { def: { id: string } }, k: number) { const a = h.def.id === 'kat' ? KAT_WALK : HX4.walk, n = a.length; return a[((Math.floor(k * n / 8) % n) + n) % n]; }
+import { HEROES, ENEMIES, HeroDef, EnemyDef, Hit, EnemyAttack, HX, EX, HX2, HX3, HX4, HX6, TX, WEAPONS, HAND, KAT_WALK, BRICK_WALK } from './defs';
+// side-on walk frame for a walk counter k measured in eighths of a stride (both heroes' cycles are six frames)
+function walk4(h: { def: { id: string } }, k: number) { const a = h.def.id === 'kat' ? KAT_WALK : h.def.id === 'brick' ? BRICK_WALK : HX4.walk, n = a.length; return a[((Math.floor(k * n / 8) % n) + n) % n]; }
 import { Atlas, drawFrame, drawFrameX, silhouette, tinted, battered } from './sprites';
 import { Ambient } from './ambient';
 import { Foreground } from './foreground';
@@ -97,6 +97,8 @@ export class Enemy extends Actor {
   elite = false; guardOff = 0; guardN = 0;
   // head snaps alternate on each blow; the health bar's red chunk drains a moment after the hit
   hurtAlt = false; hpTrail = -1; trailWait = 0;
+  // v66 throws: tilt while being hauled about (held), and the tilt carried into the flight (thrown)
+  hRot = 0; rot0 = 0;
   // juggles, wall bounce, dizzy meter, stomps taken, a weapon picked up off the floor, extra slam damage from a hero's throw
   juggle = 0; wallB = false; stun = 0; dizzyCool = 0; stomps = 0; weapon: string | null = null; wuses = 0; slam = 0;
   // bosses: backup called, last stand, next arena hazard, the moves they've seen you spam, battle damage shown
@@ -383,7 +385,7 @@ export class Game {
   }
   // walk cycle frames driven by distance covered, so the feet keep pace with the ground (stride = px per full 8-frame cycle)
   // v58 sheets: idle breathing + cheer (NAME_ix), salute + idle gestures (NAME_sx); -1 when the sheet isn't there
-  heroSheet(h: Hero, which: 'ix' | 'sx', i: number) { const b = ART.at[h.def.id]?.[h.def.id + '_' + which]; return b !== undefined && h.atlas.frames.length > b + i ? b + i : -1; }
+  heroSheet(h: Hero, which: 'ix' | 'sx' | 'th', i: number) { const b = ART.at[h.def.id]?.[h.def.id + '_' + which]; return b !== undefined && h.atlas.frames.length > b + i ? b + i : -1; }
   static IDLE: Record<string, number[]> = { brick: [1, 2, 3, 2], kat: [0, 3] };
   static CHEER: Record<string, number[]> = { brick: [4, 5, 6, 5], kat: [4, 5, 4, 6] };
   static GESTURE: Record<string, number[]> = { brick: [4, 5, 7], kat: [4, 5, 7] };
@@ -753,7 +755,7 @@ export class Game {
       if (h.t - (h.grabHits ? h.contactT : 0) > 2.4) { e.set('idle'); e.holder = null; h.held = null; h.set('idle'); }
       return;
     }
-    if (st === 'suplex' || st === 'scissor' || st === 'gswing' || st === 'gkick') { this.updateGrabMove(h, dt); return; }
+    if (st === 'suplex' || st === 'scissor' || st === 'gswing' || st === 'gkick' || st === 'toss') { this.updateGrabMove(h, dt); return; }
     if (st === 'launch' || st === 'sweep' || st === 'charge') { this.updateMove(h, dt); return; }
     if (st === 'stomp') { this.updateStomp(h, dt); return; }
     if (st === 'hop') {
@@ -810,8 +812,13 @@ export class Game {
   }
   startGrab(h: Hero, e: Enemy) { h.held = e; e.holder = h; e.set('held'); e.heldT = 0; h.grabHits = 0; h.set('grab'); h.contactT = 0; sfx.play('grab'); }
   throwEnemy(h: Hero, e: Enemy, dir: number) {
-    h.face = dir; h.set('throw'); h.held = null; e.holder = null;
-    e.set('thrown'); e.x = h.x + dir * 20; e.vx = dir * 560; e.vz = 470; e.z = 20; e.thrownBy = h; e.hitIds.clear(); e.face = -dir; e.vy = 0;
+    // v66: a real grapple and throw when the hero has the throw sheet (Brick's hip toss, Kat's shoulder throw)
+    if (this.heroSheet(h, 'th', 7) >= 0) { h.face = dir; h.set('toss'); h.landed = false; e.hRot = 0; e.heldT = 0; sfx.play('grab'); return; }
+    this.releaseThrow(h, e, dir);
+  }
+  releaseThrow(h: Hero, e: Enemy, dir: number, keep = false) {
+    h.face = dir; if (!keep) h.set('throw'); h.held = null; e.holder = null;
+    e.set('thrown'); e.rot0 = keep ? e.hRot : 0; e.hRot = 0; e.x = h.x + dir * 20; e.vx = dir * 560; e.vz = 470; e.z = 20; e.thrownBy = h; e.hitIds.clear(); e.face = -dir; e.vy = 0;
     // aim along the floor at the nearest thug on that side, so the body crashes into him
     const T = 2 * e.vz / GRAV, tgt = this.enemies.filter((o) => o !== e && this.hittable(o) && (o.x - h.x) * dir > 40 && (o.x - h.x) * dir < 560 * T + 60).sort((a, b) => Math.abs(a.x - h.x) - Math.abs(b.x - h.x))[0];
     if (tgt) { const tt = Math.max(0.15, Math.abs(tgt.x - e.x) / 560); e.vy = clamp((tgt.y - e.y) / tt, -260, 260); }
@@ -937,8 +944,69 @@ export class Game {
     const d = h.def, e = h.held, st = h.state;
     const drop = () => { h.held = null; if (e) e.holder = null; };
     const fling = (vx: number, vz: number, z: number, slam: number) => {
-      if (!e) return; drop(); e.set('thrown'); e.vx = vx; e.vz = vz; e.z = z; e.thrownBy = h; e.hitIds.clear(); e.slam = slam; e.face = -Math.sign(vx) || 1; sfx.play('throw');
+      if (!e) return; drop(); e.set('thrown'); e.rot0 = e.hRot; e.hRot = 0; e.vx = vx; e.vz = vz; e.z = z; e.thrownBy = h; e.hitIds.clear(); e.slam = slam; e.face = -Math.sign(vx) || 1; sfx.play('throw');
     };
+    // v66 drawn throws: the thug is hauled along a path of key poses (x ahead of the hero, height, tilt) between the hero's frames
+    const TH = this.heroSheet(h, 'th', 7) >= 0, f = h.face;
+    const haul = (keys: number[][], t: number, behind = false) => {
+      if (!e) return; let i = 0; while (i < keys.length - 2 && t > keys[i + 1][0]) i++;
+      const a = keys[i], b = keys[i + 1], k = clamp((t - a[0]) / Math.max(0.001, b[0] - a[0]), 0, 1), q = k * k * (3 - 2 * k);
+      e.x = h.x + f * (a[1] + (b[1] - a[1]) * q); e.z = a[2] + (b[2] - a[2]) * q; e.hRot = -f * (a[3] + (b[3] - a[3]) * q); e.y = h.y + (behind ? -1 : 1); e.face = -f; e.heldT = 0;
+    };
+    const slamFx = (x: number, big: number) => { this.quake = Math.max(this.quake, big); this.hitstop = Math.max(this.hitstop, 0.08); sfx.play('hitHeavy'); this.puff(x - 16, h.y, 1); this.puff(x + 16, h.y, 1); };
+    if (TH && st === 'toss') {
+      // Brick's hip toss / Kat's shoulder throw: grip, load them onto the back, heave over the top, slam them out in front
+      const brick = d.id === 'brick', H = brick ? 1 : 0.75, T1 = 0.1, T2 = 0.22, T3 = 0.34;
+      h.invuln = Math.max(h.invuln, 0.1);
+      if (h.t < T3) {
+        if (!e || e.state !== 'held') { drop(); h.set('idle'); return; }
+        h.frame = this.heroSheet(h, 'th', h.t < T1 ? 0 : h.t < T2 ? 1 : 2);
+        haul([[0, 56, 0, 0], [T1, 50, 4, -0.1], [T2, -10, 84 * H, -1.5], [T3, 40, 150 * H, -2.9]], h.t, h.t > T1 && h.t < T2);   // tilt < 0: head first over the shoulder
+        if (h.t > T1 && !h.landed) { h.landed = true; sfx.play('swing'); this.puff(h.x, h.y, 0.7); }
+        return;
+      }
+      if (e && e.state === 'held' && e.holder === h) {
+        // let fly, aimed along the floor at the nearest thug ahead (Kat slams hers down short and hard)
+        if (brick) { this.releaseThrow(h, e, f, true); e.z = 140; e.vz = 300; }
+        else { this.releaseThrow(h, e, f, true); e.vx = f * 380; e.vz = 120; e.z = 70; e.slam = 9; e.vy = 0; slamFx(h.x + f * 60, 5); }
+      }
+      h.frame = this.heroSheet(h, 'th', 3);
+      if (h.t > T3 + 0.28) h.set('idle');
+      return;
+    }
+    if (TH && st === 'suplex') {
+      // Brick: waist lock, lift, bridge right over and drive them into the floor behind, then back up off one knee
+      h.invuln = Math.max(h.invuln, 0.1);
+      const T1 = 0.12, T2 = 0.28, T3 = 0.44;
+      if (h.t < T3) {
+        if (!e || e.state !== 'held') { drop(); h.set('idle'); return; }
+        h.frame = this.heroSheet(h, 'th', h.t < T1 ? 4 : h.t < T2 + 0.06 ? 5 : 6);
+        haul([[0, 50, 0, 0], [T1, 44, 6, 0.05], [T2, 6, 124, 1.5], [T3, -128, 24, 3.0]], h.t);
+        return;
+      }
+      if (!h.landed) { h.landed = true; if (e && e.state === 'held') { fling(-f * 80, 120, 20, 14); slamFx(e.x, 9); } if (Math.random() < 0.6) this.speak(h, this.vo(h, 'throw')); this.onEvent('throw'); this.callout(h, 'SUPLEX!'); }
+      h.frame = this.heroSheet(h, 'th', h.t < T3 + 0.22 ? 6 : 7);
+      if (h.t > T3 + 0.44) h.set('idle');
+      return;
+    }
+    if (TH && st === 'scissor') {
+      // Kat: leap, clamp the head between her legs, roll back and flip them over her onto their head, land on one knee
+      h.invuln = Math.max(h.invuln, 0.1);
+      const T1 = 0.12, T2 = 0.24, T3 = 0.42;
+      if (h.t < T3) {
+        if (!e || e.state !== 'held') { drop(); h.z = 0; h.set('idle'); return; }
+        h.frame = this.heroSheet(h, 'th', h.t < T1 ? 4 : h.t < T2 ? 5 : 6);
+        // up to his head height, legs locked round it, then she drops back onto her hands and he goes over the top
+        h.z = h.t < T1 ? 125 * Math.sin(h.t / T1 * Math.PI / 2) : h.t < T2 ? 125 : 125 * (1 - ((h.t - T2) / (T3 - T2)) ** 2);
+        haul([[0, 56, 0, 0], [T1, 62, 0, 0], [T2, 62, 6, 0.35], [(T2 + T3) / 2, 10, 70, 1.6], [T3, -56, 16, 3.0]], h.t, true);
+        return;
+      }
+      h.z = 0;
+      if (!h.landed) { h.landed = true; if (e && e.state === 'held') { fling(-f * 160, 160, 16, 9); slamFx(e.x, 7); } if (Math.random() < 0.6) this.speak(h, 'k_throw'); this.onEvent('throw'); this.callout(h, 'SCISSOR TAKEDOWN!'); }
+      h.frame = this.heroSheet(h, 'th', 7);
+      if (h.t > T3 + 0.32) h.set('idle');
+      return;
+    }
     if (st === 'suplex') {
       if (h.t < 0.2) {
         h.frame = h.hx ? HX.lift : d.fr.grab;
@@ -2737,7 +2805,7 @@ export class Game {
     if (x < -300 || x > VW + 300 || y < -100 || y > VH + 400) return;
     if (a.shake > 0) x += this.hitstop > 0 ? (this.drawN & 1 ? 3 : -3) : Math.sin(a.shake * 90) * 3;
     let alpha = 1;
-    if (a.invuln > 0 && a.kind === 'hero' && a.state !== 'special' && a.state !== 'dash' && a.state !== 'slide') alpha = Math.floor(this.time * 20) % 2 ? 0.35 : 1;
+    if (a.invuln > 0 && a.kind === 'hero' && !['special', 'dash', 'slide', 'toss', 'suplex', 'scissor', 'gswing'].includes(a.state)) alpha = Math.floor(this.time * 20) % 2 ? 0.35 : 1;
     if (a.kind === 'enemy' && a.hp <= 0 && a.state === 'down' && a.t > 0.5) alpha = Math.floor(this.time * 18) % 2 ? 0 : 1;
     if (a.kind === 'enemy' && (a as Enemy).state === 'door') alpha = Math.min(1, a.t * 2);
     if (a.fadeOut > 0.6) alpha *= Math.max(0, 1 - (a.fadeOut - 0.6) / 0.4);
@@ -2780,9 +2848,11 @@ export class Game {
     if (a.turnT > 0) sx *= 1 - 0.5 * (a.turnT / 0.09);   // turning round: a quick pinch rather than an instant flip
     if (a.snap > 0 && st === 'hurt') { const k = a.snap / 0.18; rot += -a.face * 0.2 * k * k; piv = a.height * 0.45; }
     if (st === 'fall') { rot = a.kind === 'enemy' && this.fallF(a as Enemy) ? 0 : -a.face * Math.min(1, a.t * 4) * (a.hx || a.ex ? 0.5 : 0.35); piv = a.height * 0.45; if (a.t < a.spinFall) sx *= Math.cos(a.t / a.spinFall * Math.PI * 2); else a.spinFall = 0; }
-    if (st === 'thrown') { rot = -a.face * a.t * 12; piv = a.height * 0.4; }
-    if (st === 'scissor' && a.t > 0.16 && a.t < 0.46) { rot = a.face * (a.t - 0.16) / 0.3 * Math.PI * 2; piv = a.height * 0.45; }
-    if (st === 'suplex' && a.t > 0.2) { rot = -a.face * Math.min(0.45, (a.t - 0.2) * 2.4); piv = a.height * 0.2; }
+    if (st === 'thrown') { rot = (a instanceof Enemy ? a.rot0 : 0) - a.face * a.t * 12; piv = a.height * 0.4; }
+    if (st === 'held' && a instanceof Enemy && a.hRot) { rot = a.hRot; piv = a.height * 0.5; }
+    const drawnTh = a instanceof Hero && this.heroSheet(a, 'th', 7) >= 0;
+    if (st === 'scissor' && !drawnTh && a.t > 0.16 && a.t < 0.46) { rot = a.face * (a.t - 0.16) / 0.3 * Math.PI * 2; piv = a.height * 0.45; }
+    if (st === 'suplex' && !drawnTh && a.t > 0.2) { rot = -a.face * Math.min(0.45, (a.t - 0.2) * 2.4); piv = a.height * 0.2; }
     if (st === 'climb') {
       if (this.onLadder(a) && !this.rectsAt(a.x, a.y).some((r) => r.sx)) {
         // hand over hand: hold on a rung, then a quick pull up to the next one, swaying to the side of the hand that's reaching
@@ -2914,7 +2984,7 @@ export class Game {
     const ease = (k: number) => 1 - Math.pow(1 - clamp(k, 0, 1), 3);
     let ang = carry;
     if (a instanceof Hero) {
-      if (['fall', 'bounce', 'down', 'getup', 'dead', 'grabbed', 'super', 'team', 'respawn', 'suplex', 'scissor', 'gswing', 'special'].includes(st)) return null;
+      if (['fall', 'bounce', 'down', 'getup', 'dead', 'grabbed', 'super', 'team', 'respawn', 'suplex', 'scissor', 'gswing', 'toss', 'special'].includes(st)) return null;
       if (st === 'walk' || st === 'climb') ang = carry + Math.sin(this.time * 10) * 0.08;
       else if (st === 'run' || st === 'dash' || st === 'dashatk') ang = knife ? -0.2 : -1.75;
       else if (st === 'jump' || st === 'wall' || st === 'airdash') ang = knife ? -0.6 : -1.65;
