@@ -202,7 +202,7 @@ export const TX = { block: 16, taunt: 17, hold: 18, count: 19 };
 // Weapons a hero can pick up. uses = hits before it breaks (knife = one throw).
 export const WEAPONS: Record<string, { dmg: number; reach: number; uses: number; dur: number; at: number; label: string; frame: number; len: number }> = {
   pipe: { dmg: 12, reach: 128, uses: 10, dur: 0.34, at: 0.12, label: 'LEAD PIPE', frame: 0, len: 96 },
-  bat: { dmg: 15, reach: 138, uses: 7, dur: 0.4, at: 0.15, label: 'SPIKED BAT', frame: 1, len: 104 },
+  bat: { dmg: 15, reach: 138, uses: 3, dur: 0.4, at: 0.15, label: 'SPIKED BAT', frame: 1, len: 104 },
   knife: { dmg: 18, reach: 0, uses: 1, dur: 0.3, at: 0.1, label: 'KNIFE', frame: 2, len: 50 },
 };
 // Hero colour schemes picked on the select screen (hue shift, saturation, brightness). 0 = the original look.

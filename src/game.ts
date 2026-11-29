@@ -2827,11 +2827,6 @@ export class Game {
     }
     if (a instanceof Enemy && (st === 'hurt' || st === 'held' || st === 'dizzy')) { const hp = this.handPos(a, a.def.fr.idle); return { hx: hp[0] - 34, hy: hp[1] + 6, ang }; }
     const hp = this.handPos(a, a.frame);
-    // the bat chop: hands high above the head on the wind-up, coming down to shoulder height as it lands
-    if (a instanceof Hero && st === 'wswing' && type === 'bat') {
-      const at = w.at, H = a.height, up = t < at - 0.06 ? ease(t / (at - 0.06)) : t < at + 0.16 ? 1 - 0.55 * ease((t - at + 0.06) / 0.22) : 0.45 * (1 - ease((t - at - 0.16) / 0.12));
-      return { hx: hp[0] + (t < at - 0.06 ? -6 : 14) * up, hy: hp[1] + (-H * 0.95 - hp[1]) * up, ang };
-    }
     return { hx: hp[0], hy: hp[1], ang };
   }
   drawHeld(g: CanvasRenderingContext2D, a: Hero | Enemy, x: number, y: number, sx = 1, sy = 1) {
