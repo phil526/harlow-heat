@@ -22,7 +22,7 @@ const CFG: Record<string, Cfg> = {
     steam: [[345, 735, 1], [1700, 735, 0.7]],
     windows: [[338, 478, 462, 604], [596, 478, 698, 604], [942, 488, 1072, 638], [1218, 488, 1348, 638], [1814, 462, 1990, 560]],   // shop windows: staff and customers peek out
     birds: [[640, 690], [700, 694], [1480, 688], [1540, 692], [2060, 694]],
-    trash: 3, cat: true, cars: true, train: true, phone: true,
+    trash: 3, cat: true, train: true, phone: true,   // no passing-car headlight sweep (Philip v55: read as a floating light)
   },
   diner: {
     dot: true,
