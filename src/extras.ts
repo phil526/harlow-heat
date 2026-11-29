@@ -71,6 +71,10 @@ import hazardsP from '../assets/sprites/hazards.png';
 import hazardsJ from '../assets/sprites/hazards.json';
 import skyP from '../assets/sprites/sky.png';
 import skyJ from '../assets/sprites/sky.json';
+import hookP from '../assets/sprites/hook.png';
+import hookJ from '../assets/sprites/hook.json';
+import kaneP from '../assets/sprites/kane.png';
+import kaneJ from '../assets/sprites/kane.json';
 import comicJ from '../assets/ui/comic.jpg';
 import comic2J from '../assets/ui/comic2.jpg';
 import comic3J from '../assets/ui/comic3.jpg';
@@ -90,6 +94,8 @@ export const EXTRAS: Record<string, [string, any][]> = {
   heli: [[heliP, heliJ]],
   hazards: [[hazardsP, hazardsJ]],
   sky: [[skyP, skyJ]],
+  hook: [[hookP, hookJ]],
+  kane: [[kaneP, kaneJ]],
 };
 export const COMIC: string | null = comicJ;
 export const PAGES: Record<string, string> = {comic2: comic2J, comic3: comic3J};

@@ -111,7 +111,7 @@ export class Item extends Actor {
   constructor(type: string) { super(); this.type = type; }
 }
 
-interface Shot { kind: 'knife' | 'molotov'; x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; rot: number; by: Hero | Enemy; gone: boolean }
+interface Shot { kind: 'knife' | 'molotov' | 'wheel'; x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; rot: number; by: Hero | Enemy; gone: boolean }
 interface Fx { kind: 'cash' | 'spark' | 'dust' | 'shard' | 'text' | 'ring' | 'whoosh' | 'flame' | 'burst' | 'lines' | 'glow' | 'smear' | 'drop' | 'hat' | 'crack' | 'glint'; x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; life: number; s: number; c?: string; text?: string; rot?: number; f?: number; w?: string; h?: number }
 
 export const ITEM_INFO: Record<string, { heal: number; score: number; label: string }> = {
@@ -167,12 +167,14 @@ export class Game {
   impactT = 0; impactCool = 0; impactA: Actor[] = []; kickX = 0; kickY = 0; kickT = 9; pulse = 0;
   cutin: { a: Hero; b?: Hero; t: number; life: number; name: string } | null = null; broken = new Set<string>();
   // boss arena hazards: Mama's burning drums, the Roxy chandelier
-  hazards: { kind: 'drum' | 'chand'; x: number; y: number; z: number; vx: number; vy: number; t: number; warn: number; rot: number; hit: Set<number>; landed: boolean; gone: boolean }[] = [];
+  hazards: { kind: 'drum' | 'chand'; cargo?: boolean; x: number; y: number; z: number; vx: number; vy: number; t: number; warn: number; rot: number; hit: Set<number>; landed: boolean; gone: boolean }[] = [];
 
-  constructor(players: { hero: 'brick' | 'kat'; device: string; outfit?: number }[]) {
+  stage = 1;
+  constructor(players: { hero: 'brick' | 'kat'; device: string; outfit?: number; score?: number; lives?: number }[], stage = 1) {
+    this.stage = stage;
     players.forEach((p, i) => this.heroes.push(new Hero(HEROES[p.hero], i, p.device, p.outfit || 0)));
-    for (const h of this.heroes) h.lives = diffK().lives;
-    this.enterRoom(STAGE.start, null);
+    this.heroes.forEach((h, i) => { h.lives = Math.max(diffK().lives, players[i].lives || 0); h.score = players[i].score || 0; });
+    this.enterRoom(stage === 2 ? STAGE.start2 : STAGE.start, null);
   }
 
   // ---------- rooms ----------
@@ -1320,7 +1322,7 @@ export class Game {
   // how a wave's thug arrives: walking on from either side, a running jump in, or dropping from above outdoors (the rooftop mostly jumps)
   entryMode(s: Spawn, w: Wave): string {
     if (ENEMIES[s.type]?.boss || s.enter === 'door' || s.enter === 'here' || w.boss || this.room.id === 'test') return s.enter || 'here';
-    const r = Math.random(), out = ['street', 'alley', 'roof'].includes(this.room.id);
+    const r = Math.random(), out = ['street', 'alley', 'roof', 'quay', 'stacks', 'crane', 'ship'].includes(this.room.id);
     if (this.room.id === 'roof') return r < 0.38 ? 'leap' : r < 0.6 ? 'drop' : r < 0.8 ? 'left' : 'right';
     if (r < 0.2) return 'leap';
     if (out && r < 0.32) return 'drop';
@@ -1340,7 +1342,7 @@ export class Game {
     const hero = this.heroes.find((x) => !x.out && !x.cpu) || this.heroes.find((x) => !x.out) || this.heroes[0];
     b.face = hero && hero.x < tx ? -1 : 1;
     // two of the gang run in first and wait either side of where the boss will land
-    const flank = (mama ? ['rivet', 'rivet'] : ['strobe', 'spoke']).map((type, i) => {
+    const flank = (mama || b.def.id === 'hook' ? ['rivet', 'rivet'] : b.def.id === 'kane' ? ['spoke', 'spoke'] : ['strobe', 'spoke']).map((type, i) => {
       const side = i ? 1 : -1; const e = this.spawnEnemy(type, 0, ty, side < 0 ? 'left' : 'right', b.wave, Math.floor(Math.random() * 4));
       let x = tx + side * 190, y = ty + (i ? 34 : -34);
       if (!this.walkable(x, y)) y = ty; if (!this.walkable(x, y)) x = tx - side * 190; if (!this.walkable(x, y)) x = tx + side * 110;
@@ -1386,7 +1388,7 @@ export class Game {
         if (t > DROP && b.z <= 0) this.introLand(I);
       } else {
         // straight down through the cinema screen, the torn canvas raining after him
-        if (t > T0 && t - dt <= T0) {
+        if (t > T0 && t - dt <= T0 && b.def.id === 'bulkhead') {
           sfx.play('rip'); sfx.play('crash'); this.quake = Math.max(this.quake, 6);
           for (let i = 0; i < 22; i++) this.fx.push({ kind: 'shard', x: b.x + rnd(-150, 150), y: b.y + rnd(-30, 20), z: rnd(420, 760), vx: rnd(-80, 80), vy: 0, vz: rnd(-60, 120), t: 0, life: 2.4, s: rnd(8, 18), c: i % 3 ? '#e8e0cc' : '#b8b0a0', rot: rnd(0, 6) });
         }
@@ -1622,6 +1624,13 @@ export class Game {
       }
       else if (a.kind === 'grab') { if (e.t < 0.14 && this.bossGrab(e, a)) return; }
       else if (a.kind === 'super') { if (e.t <= dt * 1.01) this.bossSuper(e, a); }
+      else if (a.chain) {
+        // the hook (or Kane's chain) flies out and back; caught on the way out, a hero is reeled in with it
+        const q = Math.min(1, e.t / a.strike), ext = a.reach * Math.sin(q * Math.PI);
+        if (q < 0.5) this.enemyStrike(e, a, ext);
+        if (a.pull) for (const h of this.heroes) if (e.hitIds.has(h.id) && !h.out && h.state !== 'dead') { const tx = e.x + e.face * Math.max(80, ext); if (this.walkable(tx, h.y)) h.x += (tx - h.x) * Math.min(1, dt * 14); }
+        if (q > 0.45 && q - dt / a.strike <= 0.45) sfx.play('chain');
+      }
       else if (e.t < 0.1) this.enemyStrike(e, a, a.reach);
       if (a.kind === 'smash' && e.t < dt * 1.5) { this.quake = 10; this.fx.push({ kind: 'ring', x: e.x + e.face * 110, y: e.y, z: 0, vx: 0, vy: 0, vz: 0, t: 0, life: 0.35, s: 120, c: '#ffd070' }); sfx.play('slam'); }
       if (e.t >= a.strike) {
@@ -1693,7 +1702,7 @@ export class Game {
     this.faceTarget(e, tgt);
     e.state = moving ? 'walk' : 'idle';
     e.frame = moving ? this.enemyWalk(e) : d.fr.idle;
-    if (pressing && !wi && e.cool <= 0 && Math.abs(e.y - tgt.y) < (next.kind === 'toss' ? 70 : 14) && tgt.z < 60) {
+    if (pressing && !wi && e.cool <= 0 && Math.abs(e.y - tgt.y) < (next.kind === 'toss' && !next.proj ? 70 : 14) && tgt.z < 60) {
       const dist = Math.abs(e.x - tgt.x);
       if (dist < next.reach * 0.95 && dist > 30) { this.faceTarget(e, tgt); e.atk = next; e.set('wind'); this.telegraph(e); }
     }
@@ -1798,25 +1807,25 @@ export class Game {
   // 3. at a third of their health the boss whistles up two more thugs
   callBackup(e: Enemy) {
     e.backup = true; sfx.play('whistle');
-    this.bubbles = this.bubbles.filter((b) => b.a !== e); this.bubbles.push({ a: e, text: e.def.id === 'mama' ? 'BOYS! GET IN HERE!' : 'DOOR CREW! NOW!', t: 0, life: 1.8 });
+    this.bubbles = this.bubbles.filter((b) => b.a !== e); this.bubbles.push({ a: e, text: e.def.id === 'mama' ? 'BOYS! GET IN HERE!' : e.def.id === 'hook' ? 'DOGS! UP HERE!' : e.def.id === 'kane' ? 'JACKALS! RIDE OUT!' : 'DOOR CREW! NOW!', t: 0, life: 1.8 });
     const yy = (dy: number) => this.walkable(this.lockX() + 160, e.y + dy) && this.walkable(this.lockX() + VW - 160, e.y + dy) ? e.y + dy : e.y;
     const live = this.enemies.filter((o) => !o.def.boss && o.hp > 0 && !o.gone).length;
-    this.spawnEnemy('rivet', 0, yy(-36), 'left', e.wave, 2);
-    if (live < 2) this.spawnEnemy('spoke', 0, yy(36), 'right', e.wave, 1);
+    this.spawnEnemy(e.def.id === 'kane' ? 'spoke' : 'rivet', 0, yy(-36), 'left', e.wave, 2);
+    if (live < 2) this.spawnEnemy(e.def.id === 'kane' ? 'static' : 'spoke', 0, yy(36), 'right', e.wave, 1);
   }
   // 4. arena hazards: Mama boots a burning oil drum along the roof, Bulkhead stamps and the Roxy's chandelier comes down
   updateBossHaz(e: Enemy, dt: number) {
     const d = e.def, m = d.attacks[0]; e.frame = e.t < 0.16 ? m.frWind : m.frStrike;
     if (e.t >= 0.16 && e.t - dt < 0.16) {
       const tgt = this.pickTarget(e);
-      if (d.id === 'mama') {
+      if (d.id === 'mama' || d.id === 'kane') {
         this.hazards.push({ kind: 'drum', x: e.x + e.face * 70, y: e.y, z: 0, vx: e.face * 430, vy: tgt ? clamp((tgt.y - e.y) * 0.6, -45, 45) : 0, t: 0, warn: 0, rot: 0, hit: new Set(), landed: false, gone: false });
         sfx.play('wood'); sfx.play('whoosh'); this.dust(e.x + e.face * 70, e.y, 5);
-        this.bubbles = this.bubbles.filter((b) => b.a !== e); this.bubbles.push({ a: e, text: 'HOT DELIVERY!', t: 0, life: 1.3 });
+        this.bubbles = this.bubbles.filter((b) => b.a !== e); this.bubbles.push({ a: e, text: d.id === 'kane' ? 'ROLL OUT!' : 'HOT DELIVERY!', t: 0, life: 1.3 });
       } else {
-        this.hazards.push({ kind: 'chand', x: tgt ? tgt.x : e.x, y: tgt ? tgt.y : e.y, z: 760, vx: 0, vy: 0, t: 0, warn: 1.0, rot: 0, hit: new Set(), landed: false, gone: false });
+        this.hazards.push({ kind: 'chand', cargo: d.id === 'hook', x: tgt ? tgt.x : e.x, y: tgt ? tgt.y : e.y, z: 760, vx: 0, vy: 0, t: 0, warn: 1.0, rot: 0, hit: new Set(), landed: false, gone: false });
         sfx.play('slam'); this.quake = Math.max(this.quake, 8); this.dust(e.x, e.y, 6);
-        this.bubbles = this.bubbles.filter((b) => b.a !== e); this.bubbles.push({ a: e, text: 'LOOK UP!', t: 0, life: 1.3 });
+        this.bubbles = this.bubbles.filter((b) => b.a !== e); this.bubbles.push({ a: e, text: d.id === 'hook' ? 'HEADS UP! CARGO!' : 'LOOK UP!', t: 0, life: 1.3 });
       }
     }
     if (e.t > 0.5) { e.set('idle'); e.cool = Math.max(e.cool, 0.4); }
@@ -1874,6 +1883,11 @@ export class Game {
       if (lz > 0 && hz.t < hz.warn) return;   // still up in the dark
       g.save(); g.globalAlpha = al;
       if (!hz.landed) { g.strokeStyle = '#3a2a1a'; g.lineWidth = 3; g.beginPath(); g.moveTo(x, yy - 70); g.lineTo(x, -20); g.stroke(); }
+      if (hz.cargo) {
+        // a cargo crate dropped off the crane, swinging on its cable; it lands and stays a moment
+        const A = ART.atlas.props, k = 1.8; if (!hz.landed) { g.strokeStyle = '#1a0d2a'; g.lineWidth = 3; g.beginPath(); g.moveTo(x, yy - 120); g.lineTo(x, -20); g.stroke(); }
+        if (A) drawFrame(g, A, ART.propFrame.crate, x, yy, false, k, al); g.restore(); return;
+      }
       const sq = hz.landed ? 0.55 : 1;
       g.translate(x, yy); g.scale(1, sq);
       // gold frame with arms, candles and hanging crystals
@@ -1960,6 +1974,7 @@ export class Game {
   // Grease lobs a burning bottle at the nearest hero
   toss(e: Enemy) {
     const tgt = this.pickTarget(e); if (!tgt) return;
+    if (e.atk?.proj === 'wheel') { this.shots.push({ kind: 'wheel', x: e.x + e.face * 60, y: e.y, z: 40, vx: e.face * 540, vy: 0, vz: 120, t: 0, rot: 0, by: e, gone: false }); sfx.play('swing'); return; }
     const T = 0.8, z = e.height * 0.8;
     this.shots.push({ kind: 'molotov', x: e.x + e.face * 30, y: e.y, z, vx: (tgt.x - e.x - e.face * 30) / T, vy: (tgt.y - e.y) / T, vz: -z / T + 0.5 * GRAV * T, t: 0, rot: 0, by: e, gone: false });
     sfx.play('swing'); if (Math.random() < 0.35) this.speak(e, 'g_taunt');
@@ -1972,6 +1987,16 @@ export class Game {
         if (Math.random() < 0.5) this.fx.push({ kind: 'flame', x: s.x, y: s.y, z: s.z + 10, vx: 0, vy: 0, vz: 40, t: 0, life: 0.25, s: 6 });
         if (s.z <= 0) { s.gone = true; this.fires.push({ x: s.x, y: s.y, t: 0, life: 1.9 }); sfx.play('glass'); this.quake = Math.max(this.quake, 3);
           for (let i = 0; i < 8; i++) this.fx.push({ kind: 'shard', x: s.x, y: s.y, z: 6, vx: rnd(-200, 200), vy: rnd(-30, 30), vz: rnd(100, 300), t: 0, life: 0.6, s: rnd(3, 6), c: '#8adf9a', rot: rnd(0, 6) }); }
+      } else if (s.kind === 'wheel') {
+        // Kane's wheel rolls along the floor, bouncing, flattening anyone in its way; jump it
+        s.vz -= GRAV * dt; s.z += s.vz * dt; if (s.z <= 0) { s.z = 0; s.vz = Math.abs(s.vz) > 120 ? -s.vz * 0.45 : 0; this.dust(s.x, s.y, 0.6); }
+        s.rot += s.vx * dt / 34;
+        const en = s.by as Enemy;
+        for (const h of this.heroes) {
+          if (h.out || h.invuln > 0 || h.z > 46 || ['fall', 'bounce', 'down', 'getup', 'dead', 'respawn', 'dropin', 'landing', 'arrive', 'special', 'super', 'team'].includes(h.state)) continue;
+          if (Math.abs(h.y - s.y) < 28 && Math.abs(h.x - s.x) < 44) { this.damage(h, en.atk?.dmg || 13, en, true, 50, 320); h.invuln = Math.max(h.invuln, 0.5); }
+        }
+        if (s.x < this.cam.x - 120 || s.x > this.cam.x + VW + 120 || s.t > 3) s.gone = true;
       } else {
         for (const e of this.enemies) {
           if (!this.hittable(e) && e.state !== 'block' && e.state !== 'hold') continue;
@@ -2113,8 +2138,8 @@ export class Game {
     }
   }
   // ---------- where to go next ----------
-  static ROUTE: Record<string, string> = { street: 'alley', diner: 'alley', basement: 'street', alley: 'roof', roof: 'cinema' };
-  static HOWTO: Record<string, string> = { street: 'HEAD UP THE ALLEY: PRESS UP AT THE ARROW', diner: 'OUT THROUGH THE KITCHEN DOOR: PRESS UP', basement: 'BACK UP THE LADDER TO THE STREET', alley: 'CLIMB TO THE TOP: PRESS UP AT THE ROOF LADDER', roof: 'SMASH IN THROUGH THE SKYLIGHT: PRESS UP ON IT' };
+  static ROUTE: Record<string, string> = { street: 'alley', diner: 'alley', basement: 'street', alley: 'roof', roof: 'cinema', quay: 'warehouse', warehouse: 'stacks', coldstore: 'warehouse', stacks: 'crane', crane: 'ship' };
+  static HOWTO: Record<string, string> = { quay: 'INTO WAREHOUSE 9: PRESS UP AT THE DOOR', warehouse: 'UP THE STAIRS TO THE YARD DOOR', coldstore: 'BACK OUT TO THE WAREHOUSE', stacks: 'CLIMB THE STACKS TO THE CRANE', crane: 'JUMP DOWN ONTO THE SHIP!', street: 'HEAD UP THE ALLEY: PRESS UP AT THE ARROW', diner: 'OUT THROUGH THE KITCHEN DOOR: PRESS UP', basement: 'BACK UP THE LADDER TO THE STREET', alley: 'CLIMB TO THE TOP: PRESS UP AT THE ROOF LADDER', roof: 'SMASH IN THROUGH THE SKYLIGHT: PRESS UP ON IT' };
   mainExit() { const to = Game.ROUTE[this.room.id]; return this.room.exits.find((e) => e.to === to) || null; }
   objective(): { text: string; target: { x: number; y: number } | null; exit: Exit | null; dir: string } | null {
     if (this.result || this.vs || this.intro || this.room.id === 'test') return null;
@@ -2134,7 +2159,7 @@ export class Game {
       return this.guideStep(h, ty) || { text, target: { x: tx, y: ty }, exit: null, dir };
     }
     const ex = this.mainExit();
-    if (!ex || !this.exitOpen(ex)) return R.id === 'cinema' ? null : { text: 'LOOK AROUND', target: null, exit: null, dir: '' };
+    if (!ex || !this.exitOpen(ex)) return R.id === 'cinema' || R.id === 'ship' ? null : { text: 'LOOK AROUND', target: null, exit: null, dir: '' };
     const m = ex.mark ? { x: ex.mark[0], y: (ex.r.y0 + ex.r.y1) / 2 } : { x: (ex.r.x0 + ex.r.x1) / 2, y: (ex.r.y0 + ex.r.y1) / 2 };
     return this.guideStep(h, m.y) || { text: Game.HOWTO[R.id] || 'NEXT: ' + (ex.label || ''), target: m, exit: ex, dir: 'exit' };
   }
@@ -2330,7 +2355,7 @@ export class Game {
     for (const sh of this.shots) {
       const x = sh.x - cx, y = sh.y - sh.z - cy;
       g.fillStyle = 'rgba(10,5,25,0.35)'; g.beginPath(); g.ellipse(sh.x - cx, sh.y - cy, 12, 4, 0, 0, Math.PI * 2); g.fill();
-      if (sh.kind === 'molotov') this.drawWeapon(g, 'molotov', x, y, sh.rot, 1, 0.5); else this.drawWeapon(g, 'knife', x - Math.sign(sh.vx) * 20, y, 0, Math.sign(sh.vx), 0);
+      if (sh.kind === 'wheel') this.drawWheel(g, x, y - 40, sh.rot, 40); else if (sh.kind === 'molotov') this.drawWeapon(g, 'molotov', x, y, sh.rot, 1, 0.5); else this.drawWeapon(g, 'knife', x - Math.sign(sh.vx) * 20, y, 0, Math.sign(sh.vx), 0);
     }
     for (const f of this.fx) this.drawFx(g, f, cx, cy);
     if (this.intro) this.drawIntroWorld(g, cx, cy);
@@ -2535,6 +2560,7 @@ export class Game {
     // charging a power blow: the body glows hotter until it's ready
     if (hh && hh.chargeT > 0.18) { const k = Math.min(1, (hh.chargeT - 0.18) / (CHARGE_T - 0.18)); const full = hh.chargeT >= CHARGE_T; g.save(); g.globalCompositeOperation = 'lighter'; drawFrameX(g, silhouette(a.atlas, full ? '#ffe070' : hh.def.colour), a.frame, x + rnd(-1, 1) * k * 2, y, a.face < 0, sx * (1 + 0.04 * k), sy * (1 + 0.03 * k), rot, (full ? 0.35 + 0.25 * Math.sin(this.time * 30) : 0.3 * k), piv); g.restore(); if (Math.random() < 0.3 * k) this.fx.push({ kind: 'spark', x: a.x + rnd(-30, 30), y: a.y, z: a.z + rnd(20, a.height), vx: 0, vy: 0, vz: 0, t: 0, life: 0.1, s: 0.4, rot: rnd(0, 6) }); }
     const en = a.kind === 'enemy' ? a as Enemy : null;
+    if (en && en.atk?.chain && st === 'strike') this.drawChain(g, en, x, y, sx);
     if (stairUp) this.drawOnStairs(g, a, x, y, sx, sy, rot, alpha, piv, stairUp);
     else drawFrameX(g, en && en.scar ? battered(a.atlas, en.scar) : a.atlas, a.frame, x, y, a.face < 0, sx, sy, rot, alpha, piv);
     // the unblockable super's tell: flashing red and white, with a warning sign overhead
@@ -2548,6 +2574,34 @@ export class Game {
     if ((a as Enemy).rage && a.hp > 0) drawFrameX(g, silhouette(a.atlas, '#ff2a1a'), a.frame, x, y, a.face < 0, sx, sy, rot, alpha * (0.22 + 0.14 * Math.sin(this.time * 9)), piv);
     if (a.fadeOut > 0) drawFrameX(g, silhouette(a.atlas, '#07030e'), a.frame, x, y, a.face < 0, sx, sy, rot, Math.min(1, a.fadeOut * 1.5) * alpha, piv);
     if (a.flash > 0) { if (a.flashN < 0) a.flashN = this.drawN; if (this.drawN - a.flashN <= 1) drawFrameX(g, silhouette(a.atlas, '#ffffff'), a.frame, x, y, a.face < 0, sx, sy, rot, alpha * 0.9, piv); }
+  }
+  // Hook's cargo hook / Kane's chain: links from the fist out to the tip, with the hook or a padlock on the end
+  drawChain(g: CanvasRenderingContext2D, e: Enemy, x: number, y: number, sx: number) {
+    const a = e.atk!, H = e.height * sx, f = e.face;
+    const q = e.state === 'strike' ? Math.min(1, e.t / a.strike) : 0, ext = e.state === 'strike' ? a.reach * Math.sin(q * Math.PI) : 0;
+    const hx = x + f * H * 0.2, hy = y - H * 0.6, tx = x + f * Math.max(H * 0.22, ext), ty = y - H * 0.55 + (e.state === 'wind' ? -H * 0.35 : Math.sin(q * Math.PI) * 6);
+    if (e.state === 'wind') return;
+    const n = Math.max(2, Math.floor(Math.hypot(tx - hx, ty - hy) / 11));
+    for (let i = 0; i <= n; i++) { const k = i / n, px = hx + (tx - hx) * k, py = hy + (ty - hy) * k + Math.sin(k * Math.PI) * 8 * (1 - q); g.fillStyle = '#1a0d2a'; g.fillRect(px - 6, py - 4, 12, 8); g.fillStyle = i % 2 ? '#8a8a9a' : '#d8d8e8'; g.fillRect(px - 4, py - 2.5, 8, 5); }
+    this.drawHookTip(g, tx, ty, f, a.chain!);
+  }
+  drawHookTip(g: CanvasRenderingContext2D, x: number, y: number, f: number, k: 'hook' | 'chain') {
+    g.save(); g.translate(x, y); g.scale(f * 1.8, 1.8); g.lineCap = 'round';
+    if (k === 'hook') {
+      g.fillStyle = '#1a0d2a'; g.fillRect(-9, -16, 18, 14); g.fillStyle = '#e0b020'; g.fillRect(-7, -14, 14, 10); g.fillStyle = '#1a0d2a'; g.fillRect(-7, -10, 4, 3); g.fillRect(1, -10, 4, 3);
+      g.strokeStyle = '#1a0d2a'; g.lineWidth = 9; g.beginPath(); g.arc(4, 8, 11, Math.PI * 1.05, Math.PI * 2.55); g.stroke();
+      g.strokeStyle = '#b8b8c8'; g.lineWidth = 5; g.beginPath(); g.arc(4, 8, 11, Math.PI * 1.05, Math.PI * 2.55); g.stroke();
+    } else { g.fillStyle = '#1a0d2a'; g.fillRect(-9, -9, 18, 18); g.fillStyle = '#d8d8e8'; g.fillRect(-7, -7, 14, 14); g.fillStyle = '#7a7a8a'; g.fillRect(-2, -2, 4, 6); }
+    g.restore();
+  }
+  // a motorbike wheel: black tyre, chrome rim, spokes turning
+  drawWheel(g: CanvasRenderingContext2D, x: number, y: number, rot: number, r: number) {
+    g.save(); g.translate(x, y); g.rotate(rot);
+    g.fillStyle = '#121018'; g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = '#3a3448'; g.lineWidth = 3; g.setLineDash([4, 5]); g.beginPath(); g.arc(0, 0, r - 2, 0, Math.PI * 2); g.stroke(); g.setLineDash([]);
+    g.strokeStyle = '#c8ccd8'; g.lineWidth = 3; g.beginPath(); g.arc(0, 0, r * 0.68, 0, Math.PI * 2); g.stroke();
+    g.lineWidth = 1.5; for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; g.beginPath(); g.moveTo(0, 0); g.lineTo(Math.cos(a) * r * 0.66, Math.sin(a) * r * 0.66); g.stroke(); }
+    g.fillStyle = '#8a8e9a'; g.fillRect(-5, -5, 10, 10); g.restore();
   }
   // walking up or down stairs: the body is drawn as usual, but the leg nearer the top of the stairs is lifted a whole
   // step, so each boot lands on its own tread instead of the front one sinking into the step above

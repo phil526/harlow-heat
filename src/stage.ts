@@ -14,7 +14,7 @@ const R = (x0: number, y0: number, x1: number, y1: number, ladder = false): Rect
 // stairs from (xb, yb) at the bottom to (xt, yt) at the top
 const ST = (xb: number, yb: number, xt: number, yt: number): Rect => ({ x0: Math.min(xb, xt) - 26, y0: yt, x1: Math.max(xb, xt) + 26, y1: yb, ladder: true, sx: [xb, xt] });
 
-export const STAGE: { start: string; rooms: Record<string, Room> } = { start: 'street', rooms: {} };
+export const STAGE: { start: string; start2: string; rooms: Record<string, Room> } = { start: 'street', start2: 'quay', rooms: {} };
 
 function room(r: Room) { STAGE.rooms[r.id] = r; }
 
@@ -149,4 +149,118 @@ room({
   props: [{ type: 'crate', x: 1080, y: 520 }, { type: 'drum', x: 1160, y: 640 }, { type: 'bin', x: 300, y: 660 }],
   waves: [],
   exits: [],
+});
+
+// ================= STAGE 2: RIVERTOWN DOCKS =================
+// ---------------- THE QUAY (1774x887 art at 1.25) ----------------
+room({
+  id: 'quay', name: 'RIVERTOWN DOCKS', bg: 'quay', scale: 1.25, w: 2218, h: 1109,
+  floors: [R(0, 764, 2218, 1000)], start: [160, 900],
+  props: [{ type: 'drum', x: 520, y: 790, drop: 'soda' }, { type: 'crate', x: 1150, y: 975, drop: 'pipe' }, { type: 'crate', x: 1500, y: 800, drop: 'chicken' }, { type: 'drum', x: 2120, y: 960, drop: 'cash' }],
+  waves: [
+    { trigger: R(360, 0, 3000, 2000), cam: [150, 465], say: 'WELCOME TO THE DOCKS', spawns: [{ type: 'rivet', x: 0, y: 840, enter: 'right', v: 2 }, { type: 'rivet', x: 0, y: 950, enter: 'left', delay: 0.6, v: 3 }, { type: 'spoke', x: 0, y: 900, enter: 'right', delay: 2 }, { type: 'strobe', x: 0, y: 975, enter: 'right', delay: 3.4, v: 1 }] },
+    { trigger: R(1250, 0, 3000, 2000), cam: [1258, 465], spawns: [{ type: 'grease', x: 0, y: 820, enter: 'right', v: 1 }, { type: 'rivet', x: 0, y: 960, enter: 'left', delay: 1, v: 1 }, { type: 'vixie', x: 0, y: 900, enter: 'right', delay: 2.2, v: 2 }, { type: 'spoke', x: 0, y: 975, enter: 'left', delay: 4, v: 3 }, { type: 'static', x: 0, y: 860, enter: 'right', delay: 6 }] },
+  ],
+  exits: [
+    { r: R(1700, 758, 1975, 805), to: 'warehouse', spawn: [120, 760], mode: 'up', arrow: 'up', mark: [1837, 600], label: 'WAREHOUSE 9', face: 1, sound: 'door' },
+  ],
+});
+
+// ---------------- WAREHOUSE 9 (1774x887 art at 1.0): floor, stairs on the left up to a catwalk, YARD door up there, COLD STORE on the right ----------------
+room({
+  id: 'warehouse', name: 'WAREHOUSE 9', bg: 'warehouse', scale: 1, w: 1774, h: 887,
+  floors: [R(20, 634, 1760, 882), ST(100, 642, 262, 362), R(240, 342, 1740, 372)], start: [120, 760],
+  breaks: [{ x0: 440, x1: 620, y0: 400, y1: 620, kind: 'wood' }, { x0: 1220, x1: 1390, y0: 500, y1: 625, kind: 'wood' }],
+  guide: [
+    { y0: 600, y1: 900, x: 100, y: 642, text: 'STAIRS ON THE LEFT: WALK UP THEM', stair: [100, 642, 262, 362] },
+    { y0: 360, y1: 650, ladder: true, x: 262, y: 362, text: 'KEEP GOING UP THE STAIRS', stair: [100, 642, 262, 362] },
+  ],
+  props: [{ type: 'drum', x: 720, y: 650, drop: 'burger' }, { type: 'crate', x: 1040, y: 840, drop: 'bat' }, { type: 'bin', x: 1600, y: 360, drop: 'cash' }, { type: 'crate', x: 520, y: 360, drop: 'chicken' }],
+  waves: [
+    { trigger: R(330, 600, 3000, 2000), cam: [120, 347], spawns: [{ type: 'rivet', x: 0, y: 700, enter: 'right', v: 1 }, { type: 'spoke', x: 0, y: 800, enter: 'right', delay: 0.8, v: 2 }, { type: 'rivet', x: 700, y: 760, enter: 'drop', delay: 1.6, v: 3 }, { type: 'grease', x: 0, y: 860, enter: 'right', delay: 3.2, v: 2 }] },
+    { trigger: R(900, 600, 3000, 2000), cam: [814, 347], say: 'MIND THE FORKLIFT!', spawns: [{ type: 'strobe', x: 0, y: 700, enter: 'right', v: 3 }, { type: 'vixie', x: 1550, y: 640, enter: 'door', delay: 1, v: 1 }, { type: 'static', x: 0, y: 840, enter: 'left', delay: 2.2, v: 1 }, { type: 'rivet', x: 1200, y: 760, enter: 'drop', delay: 3.6, v: 2 }, { type: 'spoke', x: 0, y: 780, enter: 'right', delay: 5.5, v: 1 }] },
+    { trigger: R(240, 330, 1760, 380), cam: [470, 90], spawns: [{ type: 'rivet', x: 872, y: 350, enter: 'door', v: 3 }, { type: 'strobe', x: 1500, y: 356, enter: 'here', delay: 0.8, v: 2 }, { type: 'spoke', x: 872, y: 350, enter: 'door', delay: 2.4, v: 1 }] },
+  ],
+  exits: [
+    { r: R(0, 634, 30, 882), to: 'quay', spawn: [1837, 800], mode: 'walk', arrow: 'left', mark: [60, 560], label: 'QUAY', always: true, face: 1 },
+    { r: R(800, 336, 945, 360), to: 'stacks', spawn: [140, 1400], mode: 'up', arrow: 'up', mark: [872, 230], label: 'YARD', face: 1, sound: 'door' },
+    { r: R(1470, 628, 1690, 655), to: 'coldstore', spawn: [150, 600], mode: 'up', arrow: 'up', mark: [1580, 520], label: 'COLD STORE', always: true, face: 1, sound: 'door' },
+  ],
+});
+
+// ---------------- CONTAINER STACKS (1024x1536 art at 1.0): tall room, climb three ladders to the crane ----------------
+room({
+  id: 'stacks', name: 'THE CONTAINER STACKS', bg: 'stacks', scale: 1, w: 1024, h: 1536,
+  floors: [
+    R(0, 1262, 1024, 1530),            // the yard
+    R(125, 905, 175, 1268, true),      // ladder 1 (left) up to the first roof
+    R(10, 905, 1020, 934),             // first roof
+    R(797, 618, 847, 912, true),       // ladder 2 (right)
+    R(20, 618, 1020, 642),             // second roof
+    R(182, 372, 232, 624, true),       // ladder 3 (left) to the top
+    R(110, 372, 1020, 394),            // top of the stack, under the crane
+  ],
+  guide: [
+    { y0: 360, y1: 400, x: 930, y: 380, text: 'THE CRANE: STAND AT ITS FOOT, PRESS UP' },
+    { y0: 372, y1: 624, ladder: true, x: 207, y: 380, text: 'KEEP CLIMBING' },
+    { y0: 600, y1: 660, x: 207, y: 630, text: 'LADDER ON THE LEFT: STAND ON IT, PRESS UP' },
+    { y0: 618, y1: 912, ladder: true, x: 822, y: 625, text: 'KEEP CLIMBING' },
+    { y0: 890, y1: 950, x: 822, y: 920, text: 'LADDER ON THE RIGHT: STAND ON IT, PRESS UP' },
+    { y0: 905, y1: 1268, ladder: true, x: 150, y: 912, text: 'KEEP CLIMBING' },
+    { y0: 1240, y1: 1540, x: 150, y: 1270, text: 'LADDER ON THE LEFT: STAND ON IT, PRESS UP' },
+  ],
+  start: [140, 1400],
+  props: [{ type: 'drum', x: 850, y: 1290, drop: 'burger' }, { type: 'crate', x: 520, y: 1480, drop: 'pipe' }, { type: 'crate', x: 600, y: 925, drop: 'chicken' }, { type: 'drum', x: 420, y: 632, drop: 'cash' }, { type: 'wall', x: 560, y: 1272, drop: '1up' }],
+  waves: [
+    { trigger: R(260, 1240, 1100, 1600), cam: [32, 996], spawns: [{ type: 'rivet', x: 700, y: 1400, enter: 'drop', v: 1 }, { type: 'spoke', x: 0, y: 1460, enter: 'right', delay: 1, v: 2 }, { type: 'strobe', x: 0, y: 1330, enter: 'right', delay: 2.4, v: 3 }, { type: 'rivet', x: 0, y: 1500, enter: 'left', delay: 3.8 }] },
+    { trigger: R(0, 895, 1024, 940), cam: [32, 560], say: 'DON\'T LOOK DOWN!', spawns: [{ type: 'vixie', x: 600, y: 920, enter: 'drop', v: 3 }, { type: 'rivet', x: 900, y: 922, enter: 'drop', delay: 1.2, v: 2 }, { type: 'static', x: 380, y: 920, enter: 'drop', delay: 2.8, v: 2 }] },
+    { trigger: R(0, 610, 1024, 648), cam: [32, 270], spawns: [{ type: 'spoke', x: 600, y: 630, enter: 'drop', v: 3 }, { type: 'strobe', x: 900, y: 632, enter: 'drop', delay: 1, v: 1 }, { type: 'grease', x: 420, y: 630, enter: 'drop', delay: 2.6, v: 3 }] },
+  ],
+  exits: [
+    { r: R(0, 1290, 30, 1530), to: 'warehouse', spawn: [872, 352], mode: 'walk', arrow: 'left', mark: [60, 1230], label: 'WAREHOUSE', always: true, face: 1 },
+    { r: R(870, 366, 1000, 394), to: 'crane', spawn: [200, 760], mode: 'up', arrow: 'up', mark: [935, 250], label: 'THE CRANE', sound: 'climb' },
+  ],
+});
+
+// ---------------- THE CRANE (1774x887 art at 1.3): the gantry high over the docks; HOOK, the crane driver, waits by his cab ----------------
+room({
+  id: 'crane', name: 'THE CRANE', bg: 'crane', scale: 1.3, w: 2306, h: 1153,
+  floors: [R(0, 772, 2306, 958)], start: [200, 860],
+  props: [{ type: 'drum', x: 620, y: 790, drop: 'chicken' }, { type: 'crate', x: 1260, y: 930, drop: 'burger' }],
+  waves: [
+    { trigger: R(380, 0, 3000, 2000), cam: [150, 520], say: 'BLOWING A GALE UP HERE!', spawns: [{ type: 'rivet', x: 0, y: 820, enter: 'right', v: 3 }, { type: 'strobe', x: 0, y: 920, enter: 'right', delay: 0.8, v: 2 }, { type: 'rivet', x: 0, y: 880, enter: 'left', delay: 2.2, v: 1 }, { type: 'spoke', x: 0, y: 800, enter: 'right', delay: 3.6, v: 2 }] },
+    // mid-boss: Hook swings out of his cab
+    { trigger: R(1350, 0, 3000, 2000), cam: [1346, 520], spawns: [{ type: 'hook', x: 1900, y: 850, enter: 'drop', delay: 0.6 }, { type: 'rivet', x: 0, y: 800, enter: 'left', delay: 8, v: 2 }, { type: 'rivet', x: 0, y: 930, enter: 'left', delay: 16, v: 3 }] },
+  ],
+  exits: [
+    { r: R(0, 772, 30, 958), to: 'stacks', spawn: [935, 384], mode: 'walk', arrow: 'left', mark: [60, 700], label: 'BACK DOWN', always: true, face: -1 },
+    { r: R(2150, 772, 2306, 820), to: 'ship', spawn: [420, 820], mode: 'up', arrow: 'down', mark: [2230, 640], label: 'JUMP ONTO THE SHIP!', sound: 'crash', fall: true },
+  ],
+});
+
+// ---------------- THE RUSTY MARY (1774x887 art at 1.0): the ship deck, boss room. KNUCKLES KANE comes out of the wheelhouse ----------------
+room({
+  id: 'ship', name: 'THE RUSTY MARY', bg: 'ship', scale: 1, w: 1774, h: 887,
+  floors: [R(20, 590, 1760, 815)], start: [420, 700],
+  breaks: [{ x0: 90, x1: 195, y0: 450, y1: 580, kind: 'wood' }, { x0: 1180, x1: 1340, y0: 430, y1: 575, kind: 'wood' }],
+  props: [{ type: 'drum', x: 70, y: 610, drop: 'chicken' }, { type: 'crate', x: 980, y: 790, drop: 'burger' }, { type: 'drum', x: 1720, y: 640, drop: 'soda' }],
+  waves: [
+    { trigger: R(0, 0, 1800, 1000), cam: [100, 347], say: 'ALL ABOARD!', spawns: [{ type: 'spoke', x: 0, y: 650, enter: 'right', delay: 0.6, v: 3 }, { type: 'grease', x: 0, y: 760, enter: 'right', delay: 1.4, v: 1 }, { type: 'static', x: 0, y: 700, enter: 'left', delay: 3, v: 3 }, { type: 'spoke', x: 0, y: 790, enter: 'right', delay: 4.5, v: 2 }] },
+    { trigger: R(0, 0, 1800, 1000), cam: [814, 347], boss: true, spawns: [{ type: 'kane', x: 1510, y: 596, enter: 'door' }, { type: 'spoke', x: 0, y: 700, enter: 'left', delay: 10, v: 1 }, { type: 'grease', x: 0, y: 780, enter: 'right', delay: 18, v: 3 }, { type: 'strobe', x: 0, y: 640, enter: 'left', delay: 26, v: 2 }, { type: 'spoke', x: 0, y: 760, enter: 'right', delay: 34, v: 3 }] },
+  ],
+  exits: [],
+});
+
+// ---------------- COLD STORE (1774x887 art at 1.0): optional side room behind the frosted door, the Rust Dogs' stash ----------------
+room({
+  id: 'coldstore', name: 'COLD STORE', bg: 'coldstore', scale: 1, w: 1774, h: 887,
+  floors: [R(20, 604, 1760, 880)], start: [190, 680],
+  breaks: [{ x0: 430, x1: 640, y0: 440, y1: 590, kind: 'wood' }, { x0: 760, x1: 940, y0: 430, y1: 590, kind: 'wood' }],
+  props: [{ type: 'crate', x: 1200, y: 630, drop: 'gold' }, { type: 'crate', x: 1320, y: 700, drop: 'cash' }, { type: 'drum', x: 1650, y: 640, drop: 'chicken' }, { type: 'wall', x: 1560, y: 610, drop: '1up' }],
+  waves: [
+    { trigger: R(380, 600, 3000, 2000), cam: [120, 347], say: 'SMUGGLED GOODS!', spawns: [{ type: 'rivet', x: 0, y: 700, enter: 'right', v: 3 }, { type: 'vixie', x: 0, y: 800, enter: 'right', delay: 0.8, v: 3 }, { type: 'grease', x: 0, y: 660, enter: 'right', delay: 2.4, v: 2 }, { type: 'rivet', x: 0, y: 840, enter: 'left', delay: 4 }] },
+  ],
+  exits: [
+    { r: R(60, 598, 320, 630), to: 'warehouse', spawn: [1580, 690], mode: 'up', arrow: 'up', mark: [190, 470], label: 'WAREHOUSE', always: true, face: -1, sound: 'door' },
+  ],
 });

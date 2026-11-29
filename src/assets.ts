@@ -37,6 +37,12 @@ import bgRoof from '../assets/bg/roof.jpg';
 import bgCinema from '../assets/bg/cinema.jpg';
 import bgBasement from '../assets/bg/basement.jpg';
 import bgSkyline from '../assets/bg/skyline.jpg';
+import bgQuay from '../assets/bg/quay.jpg';
+import bgWarehouse from '../assets/bg/warehouse.jpg';
+import bgStacks from '../assets/bg/stacks.jpg';
+import bgCrane from '../assets/bg/crane.jpg';
+import bgShip from '../assets/bg/ship.jpg';
+import bgCold from '../assets/bg/coldstore.jpg';
 
 export const ART = {
   atlas: {} as Record<string, Atlas>,
@@ -64,7 +70,7 @@ const skinKeep = (h: number, s: number, l: number) => h > 4 && h < 46 && l > 0.1
 
 export async function loadAll(progress: (f: number) => void) {
   const sheets: [string, string, any][] = [['brick', brickPng, brickJ], ['kat', katPng, katJ], ['rivet', rivetPng, rivetJ], ['strobe', strobePng, strobeJ], ['spoke', spokePng, spokeJ], ['bulkhead', bulkPng, bulkJ], ['props', propsPng, propsJ], ['bike_kat', bikeKatPng, bikeKatJ], ['bike_brick', bikeBrickPng, bikeBrickJ], ['rivals', rivalsPng, rivalsJ], ['traffic', trafficPng, trafficJ], ['road', roadPng, roadJ], ['weapons', weaponsPng, weaponsJ]];
-  const bgs: [string, string][] = [['street', bgStreet], ['diner', bgDiner], ['alley', bgAlley], ['roof', bgRoof], ['cinema', bgCinema], ['basement', bgBasement], ['skyline', bgSkyline]];
+  const bgs: [string, string][] = [['street', bgStreet], ['diner', bgDiner], ['alley', bgAlley], ['roof', bgRoof], ['cinema', bgCinema], ['basement', bgBasement], ['skyline', bgSkyline], ['quay', bgQuay], ['warehouse', bgWarehouse], ['stacks', bgStacks], ['crane', bgCrane], ['ship', bgShip], ['coldstore', bgCold]];
   const total = sheets.length + bgs.length + 2; let done = 0; const tick = () => progress(++done / total);
   await Promise.all([
     ...sheets.map(async ([k, src, j]) => { ART.atlas[k] = { img: await loadImage(src), frames: j.frames }; tick(); }),

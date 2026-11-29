@@ -46,7 +46,7 @@ export const HEROES: Record<'brick' | 'kat', HeroDef> = {
   },
 };
 
-export interface EnemyAttack { kind: 'melee' | 'lunge' | 'dash' | 'smash' | 'toss' | 'quake' | 'spin' | 'grab' | 'super'; low?: boolean; wind: number; strike: number; recover: number; reach: number; dmg: number; kd?: boolean; frWind: number; frStrike: number; dashSpeed?: number; weight: number }
+export interface EnemyAttack { kind: 'melee' | 'lunge' | 'dash' | 'smash' | 'toss' | 'quake' | 'spin' | 'grab' | 'super'; low?: boolean; wind: number; strike: number; recover: number; reach: number; dmg: number; kd?: boolean; frWind: number; frStrike: number; dashSpeed?: number; weight: number; chain?: 'hook' | 'chain'; pull?: boolean; proj?: 'wheel' }
 export interface EnemyDef {
   id: string; name: string; gang: string; hp: number; speed: number; speedY: number; score: number; height: number;
   fr: { idle: number; walk: number[]; hurt: number; down: number };
@@ -138,6 +138,45 @@ export const ENEMIES: Record<string, EnemyDef> = {
       { kind: 'quake', wind: 0.75, strike: 0.35, recover: 0.9, reach: 320, dmg: 14, kd: true, frWind: 3, frStrike: 4, weight: 2 },
       { kind: 'grab', wind: 0.3, strike: 0.25, recover: 0.6, reach: 125, dmg: 22, kd: true, frWind: 3, frStrike: 4, weight: 1 },
       { kind: 'super', wind: 1.0, strike: 0.3, recover: 1.2, reach: 340, dmg: 24, kd: true, frWind: 3, frStrike: 4, weight: 1 },
+    ],
+  },
+  // ---- Stage 2 ----
+  // HOOK: the Rust Dogs' crane driver. Throws his cargo hook on a chain and reels you in; swings it overhead.
+  hook: {
+    id: 'hook', name: 'HOOK', gang: 'RUST DOGS', hp: 190, speed: 108, speedY: 72, score: 4000, height: 236, aggression: 0.75, boss: true, armour: 22, block: 0.25,
+    title: 'THE CRANE DRIVER',
+    fr: { idle: 0, walk: [1, 2], hurt: 6, down: 7 }, fall: [19, 20, 21, 22, 23],
+    attacks: [
+      { kind: 'melee', wind: 0.5, strike: 0.26, recover: 0.55, reach: 175, dmg: 12, kd: true, frWind: 3, frStrike: 5, weight: 3 },
+      { kind: 'melee', chain: 'hook', pull: true, wind: 0.55, strike: 0.7, recover: 0.5, reach: 430, dmg: 8, frWind: 3, frStrike: 4, weight: 2 },
+      { kind: 'smash', wind: 0.6, strike: 0.3, recover: 0.7, reach: 170, dmg: 15, kd: true, frWind: 3, frStrike: 5, weight: 1 },
+      { kind: 'grab', wind: 0.32, strike: 0.25, recover: 0.6, reach: 125, dmg: 18, kd: true, frWind: 3, frStrike: 4, weight: 1 },
+    ],
+    rage: [
+      { kind: 'melee', chain: 'hook', pull: true, wind: 0.42, strike: 0.62, recover: 0.4, reach: 470, dmg: 9, frWind: 3, frStrike: 4, weight: 3 },
+      { kind: 'spin', wind: 0.4, strike: 1.5, recover: 0.7, reach: 185, dmg: 11, kd: true, frWind: 17, frStrike: 18, weight: 2 },
+      { kind: 'smash', wind: 0.45, strike: 0.3, recover: 0.55, reach: 180, dmg: 16, kd: true, frWind: 3, frStrike: 5, weight: 2 },
+      { kind: 'super', wind: 1.0, strike: 0.3, recover: 1.1, reach: 330, dmg: 22, kd: true, frWind: 3, frStrike: 5, weight: 1 },
+    ],
+  },
+  // KNUCKLES KANE: leader of the Chrome Jackals. A motorbike wheel on a chain: smashes, whips, rolls it at you, whirls it round.
+  kane: {
+    id: 'kane', name: 'KNUCKLES KANE', gang: 'CHROME JACKALS', hp: 250, speed: 112, speedY: 74, score: 6000, height: 250, aggression: 0.8, boss: true, armour: 28, block: 0.3, voice: 'g',
+    title: 'LEADER OF THE CHROME JACKALS',
+    fr: { idle: 0, walk: [1, 2], hurt: 6, down: 7 }, fall: [19, 20, 21, 22, 23],
+    attacks: [
+      { kind: 'smash', wind: 0.6, strike: 0.3, recover: 0.7, reach: 175, dmg: 16, kd: true, frWind: 3, frStrike: 5, weight: 3 },
+      { kind: 'melee', chain: 'chain', wind: 0.45, strike: 0.42, recover: 0.5, reach: 320, dmg: 11, kd: true, frWind: 3, frStrike: 4, weight: 2 },
+      { kind: 'toss', proj: 'wheel', wind: 0.6, strike: 0.3, recover: 0.8, reach: 700, dmg: 13, kd: true, frWind: 3, frStrike: 4, weight: 1 },
+      { kind: 'dash', wind: 0.7, strike: 0.9, recover: 1.0, reach: 600, dmg: 14, kd: true, frWind: 0, frStrike: 5, dashSpeed: 600, weight: 1 },
+      { kind: 'grab', wind: 0.34, strike: 0.25, recover: 0.7, reach: 125, dmg: 20, kd: true, frWind: 3, frStrike: 4, weight: 1 },
+    ],
+    rage: [
+      { kind: 'spin', wind: 0.4, strike: 1.6, recover: 0.7, reach: 200, dmg: 12, kd: true, frWind: 17, frStrike: 18, weight: 2 },
+      { kind: 'toss', proj: 'wheel', wind: 0.45, strike: 0.3, recover: 0.6, reach: 700, dmg: 14, kd: true, frWind: 3, frStrike: 4, weight: 2 },
+      { kind: 'melee', chain: 'chain', wind: 0.36, strike: 0.4, recover: 0.4, reach: 340, dmg: 12, kd: true, frWind: 3, frStrike: 4, weight: 2 },
+      { kind: 'quake', wind: 0.7, strike: 0.35, recover: 0.9, reach: 320, dmg: 14, kd: true, frWind: 3, frStrike: 5, weight: 1 },
+      { kind: 'super', wind: 1.0, strike: 0.3, recover: 1.2, reach: 340, dmg: 24, kd: true, frWind: 3, frStrike: 5, weight: 1 },
     ],
   },
 };
