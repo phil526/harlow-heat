@@ -1,5 +1,6 @@
 // Living backgrounds: neon flicker, lamp glow, fire, steam, rain, cinema projector, TV static and rooftop pigeons.
 // Coordinates are world pixels for each room (see stage.ts).
+import { Alive } from './alive';
 import type { Game, Enemy } from './game';
 import * as sfx from './audio';
 import { ART } from './assets';
@@ -69,11 +70,14 @@ const CFG: Record<string, Cfg> = {
     projector: true, motes: true, film: true, crowd: true,
   },
   // Stage 2: the docks' lamps (a thug slammed into the wall near one makes it splutter out)
-  quay: { glows: [{ x: 653, y: 246, r: 150, c: '255,200,120', f: 'lamp' }, { x: 1418, y: 99, r: 170, c: '255,200,120', f: 'lamp' }, { x: 1615, y: 456, r: 130, c: '255,200,120', f: 'lamp' }, { x: 2182, y: 444, r: 130, c: '255,200,120', f: 'lamp' }] },
+  quay: { trash: 2, glows: [{ x: 653, y: 246, r: 150, c: '255,200,120', f: 'lamp' }, { x: 1418, y: 99, r: 170, c: '255,200,120', f: 'lamp' }, { x: 1615, y: 456, r: 130, c: '255,200,120', f: 'lamp' }, { x: 2182, y: 444, r: 130, c: '255,200,120', f: 'lamp' }] },
   warehouse: { glows: [{ x: 375, y: 108, r: 220, c: '255,190,90', f: 'lamp' }, { x: 1410, y: 108, r: 220, c: '255,190,90', f: 'lamp' }, { x: 868, y: 138, r: 120, c: '255,200,120', f: 'lamp' }], steam: [[1010, 250, 0.6]] },
   stacks: { glows: [{ x: 145, y: 102, r: 180, c: '255,240,200', f: 'lamp' }, { x: 304, y: 239, r: 150, c: '255,240,200', f: 'lamp' }] },
   crane: { glows: [{ x: 205, y: 282, r: 150, c: '255,190,90', f: 'lamp' }, { x: 1700, y: 250, r: 160, c: '255,190,90', f: 'lamp' }] },
   ship: { glows: [{ x: 503, y: 217, r: 140, c: '255,200,120', f: 'lamp' }, { x: 1252, y: 355, r: 130, c: '255,200,120', f: 'lamp' }, { x: 1637, y: 355, r: 130, c: '255,200,120', f: 'lamp' }] },
+  // v75 living backgrounds: the rink's HALO sign and stars breathe, papers blow about outdoors
+  rink: { glows: [{ x: 1730, y: 421, r: 260, c: '255,80,220', f: 'neon', w: 266, h: 200 }, { x: 543, y: 399, r: 120, c: '120,220,255', f: 'neon' }, { x: 876, y: 389, r: 120, c: '255,80,220', f: 'neon' }] },
+  overpass: { glows: [], trash: 2 }, plaza: { glows: [], trash: 2 }, helipad: { glows: [], trash: 1 },
   coldstore: { glows: [{ x: 75, y: 168, r: 130, c: '255,180,90', f: 'lamp' }, { x: 1020, y: 207, r: 130, c: '255,180,90', f: 'lamp' }, { x: 651, y: 30, r: 160, c: '140,220,255', f: 'lamp', w: 230 }, { x: 1312, y: 30, r: 160, c: '140,220,255', f: 'lamp', w: 230 }] },
 };
 // the street art grew on the left (stage.ts STREET_DX): its lights and windows were placed on the old art
@@ -119,12 +123,13 @@ export class Ambient {
   peeps: Peep[] = []; kos = 0; trash: number[][] = []; cat: { x: number; y: number; dir: number; run: boolean; t: number; next: number; mode: 'walk' | 'stop' | 'sit' | 'groom'; modeT: number; gait: number; ty: number } = { x: 0, y: 690, dir: 1, run: false, t: 0, next: 4, mode: 'walk', modeT: 2, gait: 0, ty: 690 };
   cars: number[][] = []; carT = 3; trainT = 14; trainX = -1; dead: Record<number, number> = {}; joltT = 0; sparks: number[][] = [];
   dot = { pose: 'stand', t: 0, next: 2, thrown: false }; food: Food[] = []; crowd: Peep[] = [];
-  street = new StreetFx();
+  street = new StreetFx(); alive = new Alive(); outs: Record<number, number[]> = {};
 
   update(dt: number, game: Game) {
     const id = game.room.id; const cfg = CFG[id];
+    this.alive.update(dt, game);
     if (id !== this.room) {
-      this.room = id; this.puffs = []; this.splash = [];
+      this.room = id; this.puffs = []; this.splash = []; this.outs = {};
       this.birds = (cfg?.birds || []).map(([x, y]) => ({ x, y, hx: x, hy: y, vx: 0, vy: 0, fly: 0, flap: Math.random() * 6, back: 0 }));
       this.drops = Array.from({ length: 90 }, () => [Math.random() * 960, Math.random() * 540, 700 + Math.random() * 300]);
       this.peeps = (cfg?.windows || []).map((r, i) => ({ r, up: 0, want: 0, next: 1 + Math.random() * 6, cheer: 0, kind: i % 3 }));
@@ -167,6 +172,7 @@ export class Ambient {
   }
 
   drawBack(g: CanvasRenderingContext2D, game: Game, cx: number, cy: number) {
+    this.alive.draw(g, game, cx, cy);
     const cfg = CFG[game.room.id]; if (!cfg) return;
     if (game.room.id === 'street') this.street.draw(g, game, cx, cy);
     g.save(); g.globalCompositeOperation = 'lighter';
@@ -176,7 +182,7 @@ export class Ambient {
       const dd = this.dead[i]; if (dd && dd > this.t) { const left = dd - this.t; if (left > 6.3 || left < 0.5 ? Math.floor(this.t * 24) % 2 : true) return; }
       if (gl.f === 'neon') { // mostly steady, with the odd stutter
         if (!this.flick[i] || this.flick[i] < this.t) this.flick[i] = this.t + 2 + Math.random() * 5;
-        const left = this.flick[i] - this.t; a = left < 0.35 ? (Math.floor(left * 30) % 2 ? 0.02 : 0.2) : 0.16 + 0.03 * Math.sin(this.t * 9 + i);
+        const left = this.flick[i] - this.t; a = left < 0.35 ? (Math.floor(left * 30) % 2 ? 0.02 : 0.2) : 0.15 + 0.045 * Math.sin(this.t * 1.7 + i * 1.3) + 0.01 * Math.sin(this.t * 9 + i);   // breathing slowly, with the odd stutter
       } else if (gl.f === 'fire') a = 0.16 + 0.07 * Math.sin(this.t * 13 + i) * Math.sin(this.t * 7.3 + i * 2);
       else if (gl.f === 'lamp') a = 0.12 + 0.025 * Math.sin(this.t * 2 + i);
       else if (gl.f === 'juke') { const h = (this.t * 60) % 360; g.fillStyle = `hsla(${h},100%,60%,0.22)`; g.beginPath(); g.arc(x, y, gl.r, 0, 7); g.fill(); return; }
@@ -197,6 +203,19 @@ export class Ambient {
       g.fillStyle = gr; g.beginPath(); g.moveTo(px, py - 6); g.lineTo(1200 - cx, 210 - cy); g.lineTo(1200 - cx, 460 - cy); g.lineTo(px, py + 6); g.closePath(); g.fill();
     }
     g.restore();
+    // a letter or two of a big neon sign drops out now and then, buzzing back after a while
+    cfg.glows.forEach((gl, i) => {
+      if (gl.f !== 'neon' || !gl.w || gl.w < 100 || !gl.h) return;
+      const x = gl.x - cx, y = gl.y - cy; if (x < -gl.w || x > 960 + gl.w || y < -200 || y > 740) return;
+      let o = this.outs[i];
+      if (!o) { o = this.outs[i] = [0, 0, this.t + 3 + Math.random() * 9]; }
+      if (this.t > o[2]) { o[0] = Math.random() * 0.8; o[1] = 0.12 + Math.random() * 0.12; o[2] = this.t + 6 + Math.random() * 14; o[3] = this.t + 1.5 + Math.random() * 3; o[4] = this.t; }
+      if (!(o[3] > this.t)) return;
+      const flick = o[3] - this.t < 0.4 || this.t - o[4] < 0.3 ? Math.floor(this.t * 26) % 2 : 1;
+      if (!flick) return;
+      g.save(); g.globalCompositeOperation = 'multiply'; g.fillStyle = 'rgba(70,52,92,0.55)';
+      g.fillRect(x - gl.w / 2 + o[0] * gl.w, y - gl.h / 2, gl.w * o[1], gl.h); g.restore();
+    });
     this.drawLife(g, game, cx, cy, cfg);
     // steam / smoke
     for (const p of this.puffs) {
