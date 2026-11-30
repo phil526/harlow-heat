@@ -8,7 +8,7 @@ export interface Exit { r: Rect; to: string; spawn: [number, number]; spawnDX?: 
 // for whichever level you are on. ladder = you are on stairs or a ladder; stair = draw glowing steps from foot to top.
 export interface Guide { y0: number; y1: number; ladder?: boolean; x: number; y: number; text: string; stair?: [number, number, number, number] }
 export interface PropDef { type: 'crate' | 'bin' | 'drum' | 'wall' | 'car' | 'phone'; x: number; y: number; drop?: string }
-export interface Room { id: string; stage?: number; name: string; bg: string; fg?: string; scale: number; w: number; h: number; floors: Rect[]; waves: Wave[]; exits: Exit[]; props: PropDef[]; start: [number, number]; noTimer?: boolean; guide?: Guide[]; breaks?: { x0: number; x1: number; y0: number; y1: number; kind: 'glass' | 'wood' | 'metal' | 'brick' }[] }
+export interface Room { id: string; stage?: number; name: string; bg: string; fg?: string; scale: number; w: number; h: number; floors: Rect[]; waves: Wave[]; exits: Exit[]; props: PropDef[]; start: [number, number]; noTimer?: boolean; bikes?: boolean; guide?: Guide[]; breaks?: { x0: number; x1: number; y0: number; y1: number; kind: 'glass' | 'wood' | 'metal' | 'brick' }[] }
 
 const R = (x0: number, y0: number, x1: number, y1: number, ladder = false): Rect => ({ x0, y0, x1, y1, ladder });
 // stairs from (xb, yb) at the bottom to (xt, yt) at the top
@@ -30,7 +30,7 @@ export function defineRooms(dims: Record<string, [number, number]>) {
 
 // ---------------- KESSLER AVENUE (street, 4509x724 art at 1.25; the old 2172 px art starts at 1536, v59 block past the el from 3560) ----------------
 room({
-  id: 'street', name: 'KESSLER AVENUE', bg: 'street', scale: 1.25, w: 2715, h: 905,
+  id: 'street', name: 'KESSLER AVENUE', bg: 'street', scale: 1.25, bikes: true, w: 2715, h: 905,
   floors: [R(0, 668, 2222, 898)], start: [150, 770],
   // knock a thug into these at speed and they smash (phone box, pawn shop and diner windows, laundromat)
   breaks: [{ x0: 195, x1: 310, y0: 440, y1: 650, kind: 'glass' }, { x0: 330, x1: 470, y0: 470, y1: 610, kind: 'glass' }, { x0: 590, x1: 700, y0: 470, y1: 610, kind: 'glass' },
@@ -196,7 +196,7 @@ room({
 // ================= STAGE 2: RIVERTOWN DOCKS =================
 // ---------------- THE QUAY (1774x887 art at 1.25) ----------------
 room({
-  id: 'quay', name: 'RIVERTOWN DOCKS', bg: 'quay', scale: 1.25, w: 2218, h: 1109,
+  id: 'quay', name: 'RIVERTOWN DOCKS', bg: 'quay', scale: 1.25, bikes: true, w: 2218, h: 1109,
   breaks: [{ x0: 680, x1: 970, y0: 520, y1: 742, kind: 'metal' }, { x0: 990, x1: 1230, y0: 510, y1: 742, kind: 'metal' }, { x0: 1230, x1: 1470, y0: 510, y1: 742, kind: 'metal' }, { x0: 1525, x1: 1665, y0: 480, y1: 742, kind: 'brick' }, { x0: 2075, x1: 2210, y0: 480, y1: 742, kind: 'brick' }],
   floors: [R(0, 764, 2218, 1000)], start: [160, 900],
   props: [{ type: 'drum', x: 520, y: 790, drop: 'soda' }, { type: 'car', x: 1080, y: 800, drop: 'burger' }, { type: 'crate', x: 1660, y: 975, drop: 'pipe' }, { type: 'crate', x: 1560, y: 800, drop: 'chicken' }, { type: 'drum', x: 2120, y: 960, drop: 'cash' }],
@@ -359,7 +359,7 @@ room({
 // ================= STAGE 4: ROUTE 9 OVERPASS (Chrome Jackals turf, boss Torque) =================
 // ---------------- THE OVERPASS (2592x1024 art at 1.15, middle stretch repeated): wet highway, crash barrier, EXIT 9 ramp on the right ----------------
 room({
-  id: 'overpass', stage: 4, name: 'ROUTE 9 OVERPASS', bg: 'overpass', scale: 1.15, w: 2981, h: 1178,
+  id: 'overpass', stage: 4, name: 'ROUTE 9 OVERPASS', bg: 'overpass', scale: 1.15, bikes: true, w: 2981, h: 1178,
   floors: [R(0, 744, 2981, 975)], start: [150, 870],
   props: [{ type: 'drum', x: 420, y: 770, drop: 'soda' }, { type: 'car', x: 1150, y: 960, drop: 'burger' }, { type: 'crate', x: 1700, y: 790, drop: 'pipe' }, { type: 'drum', x: 2300, y: 955, drop: 'chicken' }, { type: 'car', x: 2560, y: 800, drop: 'cash' }],
   waves: [
@@ -446,7 +446,7 @@ room({
 // ================= STAGE 6: CRANE TOWER (Crane Holdings security, boss Ironside) =================
 // ---------------- CRANE PLAZA (1536x1024 art at 1.2): gold crane fountain, limousine, the tower's revolving doors on the right ----------------
 room({
-  id: 'plaza', stage: 6, name: 'CRANE PLAZA', bg: 'plaza', scale: 1.2, w: 1843, h: 1229,
+  id: 'plaza', stage: 6, name: 'CRANE PLAZA', bg: 'plaza', scale: 1.2, bikes: true, w: 1843, h: 1229,
   floors: [R(0, 712, 1843, 950)], start: [150, 836],
   breaks: [{ x0: 624, x1: 1134, y0: 510, y1: 650, kind: 'metal' }],
   props: [{ type: 'bin', x: 380, y: 730, drop: 'soda' }, { type: 'crate', x: 1000, y: 927, drop: 'bat' }, { type: 'drum', x: 1400, y: 738, drop: 'cash' }],

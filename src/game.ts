@@ -99,7 +99,7 @@ export class Enemy extends Actor {
   get tx() { const k = this.def.id, tb = ART.at[k]?.[k + '_tt']; return (tb ?? this.atlas.frames.length) >= TX.count; }
   kind: Kind = 'enemy'; def: EnemyDef; atk: EnemyAttack | null = null; cool = rnd(0.6, 1.6); token: Hero | null = null;
   hitIds = new Set<number>(); hurtCount = 0; hurtWindow = 0; armourDmg = 0; holder: Hero | null = null; heldT = 0; dropped = false;
-  hover = rnd(-1, 1); entering = false; wave = -1; thrownBy: Hero | null = null; lastHitBy: Hero | null = null; variant = 0; seed = Math.random();
+  hover = rnd(-1, 1); entering = false; moto: { tx: number; ph: number; t: number; v: number } | null = null; wave = -1; thrownBy: Hero | null = null; lastHitBy: Hero | null = null; variant = 0; seed = Math.random();
   flank = 0; holdHero: Hero | null = null; taunt = false; rage = false; hatGone = false;
   // elites (Stage 2 on): a bit bigger, a darker outfit, a gold health bar, tougher, and they guard almost everything until a guard break
   elite = false; guardOff = 0; guardN = 0;
@@ -168,7 +168,7 @@ const ARMABLE = new Set(['static']);
 
 let stairCv: HTMLCanvasElement | null = null;
 export class Game {
-  room!: Room; heroes: Hero[] = []; enemies: Enemy[] = []; props: Prop[] = []; items: Item[] = []; fx: Fx[] = []; drawN = 0;
+  room!: Room; heroes: Hero[] = []; enemies: Enemy[] = []; props: Prop[] = []; motos: Prop[] = []; bikeThisWave = false; items: Item[] = []; fx: Fx[] = []; drawN = 0;
   cam = { x: 0, y: 0 }; lock: { x: number; y: number } | null = null; waveI = 0; waveLive = false; pending: { at: number; s: any; wave: number }[] = [];
   time = 0; timer = 99; timerAcc = 0; hitstop = 0; quake = 0; fade = 1; fadeDir = -1; nextRoom: { exit: Exit; t: number; kind: string; glass: boolean } | null = null;
   // the hole the hero smashes in the skylight on the way down to the cinema
@@ -209,7 +209,7 @@ export class Game {
   enterRoom(id: string, exit: Exit | null) {
     this.skyHole = null;
     const room = STAGE.rooms[id];
-    this.room = room; this.pre = null; this.enemies = []; this.items = []; this.fx = []; this.pending = []; this.shots = []; this.fires = []; this.bubbles = []; this.hazards = []; sfx.intense(false); this.lock = null; this.waveLive = false;
+    this.room = room; this.pre = null; this.enemies = []; this.motos = []; this.items = []; this.fx = []; this.pending = []; this.shots = []; this.fires = []; this.bubbles = []; this.hazards = []; sfx.intense(false); this.lock = null; this.waveLive = false;
     const done = this.roomsDone.has(id);
     this.waveI = done ? room.waves.length : this.waveProg[id] || 0;
     this.props = this.visited.has(id) ? [] : room.props.map((p) => { const o = new Prop(p.type, p.drop); o.x = p.x; o.y = p.y; o.atlas = ART.atlas.props; return o; });
@@ -1535,6 +1535,16 @@ export class Game {
     if (this.stage >= 2 && !ENEMIES[type].boss && wave >= 0 && Math.random() < 0.3) this.makeElite(e);
     if (enter === 'left') { e.x = this.lockX() - 80; e.entering = true; e.face = 1; }
     else if (enter === 'right') { e.x = this.lockX() + VW + 80; e.entering = true; e.face = -1; }
+    else if (enter === 'bikeL' || enter === 'bikeR') {
+      // riding in on a motorbike from the side, braking, getting off (Philip 30 Nov): falls back to walking on if the floor won't carry the bike
+      const side = enter === 'bikeL' ? -1 : 1, L = this.lockX(), sx = side < 0 ? L - 220 : L + VW + 220;
+      const tx = side < 0 ? L + VW * rnd(0.28, 0.42) : L + VW * rnd(0.58, 0.72);
+      let ok = this.walkable(tx, y) && this.walkable(tx - side * 130, y);
+      for (let k = 0; ok && k <= 8; k++) { const xx = (side < 0 ? L + 10 : L + VW - 10) + (tx - (side < 0 ? L + 10 : L + VW - 10)) * k / 8; if (!this.walkable(xx, y)) ok = false; }
+      e.x = sx; e.entering = true; e.face = -side;
+      if (ok) { e.moto = { tx, ph: 0, t: 0, v: 560 }; sfx.play('rev'); }
+      else e.x = side < 0 ? L - 80 : L + VW + 80;
+    }
     else if (enter === 'drop') { const tx = this.landX(x, y); if (tx !== null) e.x = tx; e.z = 520; e.set('drop'); }
     else if (enter === 'leap') {
       // a running jump in from the side of the screen, landing in the fight
@@ -1548,6 +1558,23 @@ export class Game {
     if (e.def.boss) this.startIntro(e);
     return e;
   }
+  // the motorbike entrance: ride in (2 frames), brake hard with a boot down and a skid, swing a leg over, stand by the bike, then fight
+  updateMoto(e: Enemy, dt: number) {
+    const m = e.moto!; m.t += dt;
+    if (m.ph === 0) {
+      e.x += e.face * m.v * dt;
+      if ((m.tx - e.x) * e.face < 150) { m.ph = 1; m.t = 0; sfx.play('skid'); }
+    } else if (m.ph === 1) {
+      const rem = (m.tx - e.x) * e.face; m.v = Math.max(0, Math.min(m.v, rem * 3.6 + 20)); e.x += e.face * m.v * dt;
+      if (Math.random() < 0.25) this.dust(e.x - e.face * 105, e.y, 1);
+      if (m.v < 25 || rem <= 1) { m.ph = 2; m.t = 0; m.v = 0; this.dust(e.x - e.face * 100, e.y, 2); }
+    } else if (m.ph === 2) { if (m.t > 0.32) { m.ph = 3; m.t = 0; sfx.play('grab'); } }
+    else if (m.t > 0.4) {
+      // leave the bike parked where it stopped; the rider steps off it towards the fight
+      const b = new Prop('moto'); b.x = e.x; b.y = e.y - 3; b.face = e.face; (b as any).rider = e.def.id; this.motos.push(b);
+      e.moto = null; e.entering = false; e.y += 4; e.x -= e.face * 8; e.set('idle'); e.cool = rnd(0.3, 0.7);
+    }
+  }
   // somewhere on the floor inside the fight's view to land: the authored spot if it is in view, otherwise a random one
   landX(x: number, y: number): number | null {
     const L = this.lockX();
@@ -1559,6 +1586,8 @@ export class Game {
   entryMode(s: Spawn, w: Wave): string {
     if (ENEMIES[s.type]?.boss || s.enter === 'door' || s.enter === 'here' || w.boss || this.room.id === 'test') return s.enter || 'here';
     if (w.side) return w.side;   // a wave that must come from one side (the alley's fire escape: from the right only)
+    // now and then a punk or biker roars in on a motorbike (at most one per wave, outdoors on the street-level floors)
+    if (ART.motoFrame[s.type + '0'] !== undefined && !this.bikeThisWave && this.room.bikes && Math.random() < 0.45) { this.bikeThisWave = true; return Math.random() < 0.5 ? 'bikeL' : 'bikeR'; }
     // walking on from either side (Philip 30 Nov: no jumping or dropping in)
     return Math.random() < 0.5 ? 'left' : 'right';
   }
@@ -1760,6 +1789,7 @@ export class Game {
     }
     // knocked off the edge of a stair or landing: put them back on the nearest floor so they can't hide out of reach
     if (!e.entering && e.z <= 0 && (st === 'idle' || st === 'walk' || st === 'getup') && !this.walkable(e.x, e.y)) this.snapToFloor(e);
+    if (e.entering && e.moto) { this.updateMoto(e, dt); return; }
     if (e.entering) {
       e.frame = this.enemyWalk(e); e.x += e.face * d.speed * dt;
       if (e.x > this.lockX() + 40 && e.x < this.lockX() + VW - 40 && this.walkable(e.x, e.y)) e.entering = false;
@@ -2323,6 +2353,7 @@ export class Game {
       if (this.heroes.some((h) => !h.out && inR(w.trigger, h.x, h.y))) {
         this.waveLive = true; this.lock = w.cam ? { x: clamp(w.cam[0], 0, this.room.w - VW), y: w.cam[1] < 0 ? -1 : clamp(w.cam[1], 0, this.room.h - VH) } : null;
         const pre = this.pre && this.pre.room === this.room.id && this.pre.wave === this.waveI ? this.pre.idx : null;
+        this.bikeThisWave = false;
         w.spawns.forEach((s, i) => { if (!pre?.has(i)) this.pending.push({ at: s.delay || 0, s: { ...only(s, w), enter: this.entryMode(s, w) }, wave: this.waveI }); });
         this.wakeGang(this.waveI);
         if (w.say) { this.banner = w.say; this.bannerT = 2; }
@@ -2640,10 +2671,11 @@ export class Game {
     if (this.skyHole) this.drawSkyHole(g, this.skyHole, cx, cy);
     for (const f of this.fx) if (f.kind === 'crack') this.drawCrack(g, f, cx, cy);
     // shadows
-    const all: Actor[] = [...this.props, ...this.items, ...this.enemies, ...this.heroes.filter((h) => !h.out)];
+    const all: Actor[] = [...this.props, ...this.motos, ...this.items, ...this.enemies, ...this.heroes.filter((h) => !h.out)];
     g.fillStyle = 'rgba(10,5,25,0.38)';
     for (const a of all) {
       if (a.kind === 'item' || (a as any).entering === undefined && a.kind === 'enemy') { /* fallthrough */ }
+      if ((a as Prop).type === 'moto' || (a as Enemy).moto) { g.beginPath(); g.ellipse(a.x - cx, a.y - cy, 118, 20, 0, 0, Math.PI * 2); g.fill(); continue; }
       const w = a.kind === 'prop' ? 40 : a.kind === 'item' ? 22 : 38 * (1 - Math.min(0.6, a.z / 500));
       g.beginPath(); g.ellipse(a.x - cx, a.y - cy, w, w * 0.28, 0, 0, Math.PI * 2); g.fill();
     }
@@ -2833,7 +2865,14 @@ export class Game {
     if (a.kind === 'enemy' && (a as Enemy).state === 'door') alpha = Math.min(1, a.t * 2);
     if (a.fadeOut > 0.6) alpha *= Math.max(0, 1 - (a.fadeOut - 0.6) / 0.4);
     if (a.kind === 'prop') { const p = a as Prop; if (p.type === 'wall') { this.drawWall(g, p, x, y); return; }
+      if (p.type === 'moto') { const M = ART.atlas.moto; if (M) drawFrame(g, M, ART.motoFrame[(p as any).rider + '5'] ?? 0, x, y, p.face < 0, 1, 1); return; }
       if (p.big) { const B = ART.atlas.breakables; if (B) drawFrame(g, B, ART.bigFrame[p.type + this.bigStage(p)] ?? 0, x, y, false, 1, 1); return; } drawFrame(g, a.atlas, ART.propFrame[p.type], x, y, false, 1, 1); return; }
+    if (a.kind === 'enemy' && (a as Enemy).moto) {
+      const e = a as Enemy, m = e.moto!, M = ART.atlas.moto; if (!M) return;
+      const f = m.ph === 0 ? Math.floor(this.time * 12 + e.id) % 2 : m.ph === 1 ? 2 : m.ph === 2 ? 3 : 4;
+      const bob = m.ph === 0 && f ? -2 : 0;
+      drawFrame(g, M, ART.motoFrame[e.def.id + f] ?? 0, x, y + bob, e.face < 0, 1, 1); return;
+    }
     if (a.kind === 'item' && WEAPONS[(a as Item).type]) {
       const it = a as Item; if (it.life < 3 && Math.floor(this.time * 10) % 2) return;
       const bob = Math.sin(this.time * 4 + it.id) * 2;
