@@ -1585,6 +1585,7 @@ export class Game {
   // how a wave's thug arrives: walking on from either side, a running jump in, or dropping from above outdoors (the rooftop mostly jumps)
   entryMode(s: Spawn, w: Wave): string {
     if (ENEMIES[s.type]?.boss || s.enter === 'door' || s.enter === 'here' || w.boss || this.room.id === 'test') return s.enter || 'here';
+    if (s.roof) return 'drop';   // dropping off the roof onto the alley's first landing (Philip 30 Nov 18:47)
     if (w.side) return w.side;   // a wave that must come from one side (the alley's fire escape: from the right only)
     // now and then a punk or biker roars in on a motorbike (at most one per wave, outdoors on the street-level floors)
     if (ART.motoFrame[s.type + '0'] !== undefined && !this.bikeThisWave && this.room.bikes && Math.random() < 0.45) { this.bikeThisWave = true; return Math.random() < 0.5 ? 'bikeL' : 'bikeR'; }
