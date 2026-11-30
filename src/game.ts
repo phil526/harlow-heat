@@ -123,16 +123,16 @@ export class Prop extends Actor {
   kind: Kind = 'prop'; type: string; drop: string | undefined;
   wreck = false; dropped = 0;
   /** half the prop's width: the big breakables (car, phone box) can be hit anywhere along their length */
-  get half() { return this.type === 'car' ? 180 : this.type === 'phone' ? 40 : 0; }
+  get half() { return this.type === 'car' ? 180 : this.type === 'phone' ? 40 : this.type === 'moto' ? 90 : 0; }
   get big() { return this.type === 'car' || this.type === 'phone'; }
-  constructor(type: string, drop?: string) { super(); this.type = type; this.drop = drop; this.hp = this.maxHp = type === 'car' ? 16 : type === 'phone' ? 8 : type === 'wall' ? 4 : type === 'drum' ? 3 : type === 'bin' ? 1 : 2; }
+  constructor(type: string, drop?: string) { super(); this.type = type; this.drop = drop; this.hp = this.maxHp = type === 'car' ? 16 : type === 'phone' ? 8 : type === 'wall' ? 4 : type === 'drum' ? 3 : type === 'moto' ? 3 : type === 'bin' ? 1 : 2; }
 }
 export class Item extends Actor {
   kind: Kind = 'item'; type: string; life = 14;
   constructor(type: string) { super(); this.type = type; }
 }
 
-interface Shot { kind: 'knife' | 'molotov' | 'wheel' | 'wave' | 'spark'; x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; rot: number; by: Hero | Enemy; gone: boolean }
+interface Shot { kind: 'knife' | 'molotov' | 'wheel' | 'wave' | 'spark' | 'bike'; x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; rot: number; by: Hero | Enemy; gone: boolean; rider?: string; hits?: Set<number> }
 interface Fx { kind: 'cash' | 'spark' | 'dust' | 'shard' | 'text' | 'ring' | 'whoosh' | 'flame' | 'burst' | 'lines' | 'glow' | 'smear' | 'drop' | 'hat' | 'crack' | 'glint'; x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; life: number; s: number; c?: string; text?: string; rot?: number; f?: number; w?: string; h?: number; hx?: number; hy?: number }
 
 export const ITEM_INFO: Record<string, { heal: number; score: number; label: string }> = {
@@ -1371,6 +1371,7 @@ export class Game {
   hitProp(p: Prop, h: Hero | null, n: number) {
     if (p.wreck) return;
     if (p.big) { this.hitBig(p, h, n); return; }
+    if (p.type === 'moto') { this.hitMoto(p, h, n); return; }
     p.hp -= n; p.shake = 0.2; sfx.play('wood');
     if (p.hp <= 0 && !p.gone) {
       p.gone = true;
@@ -1380,6 +1381,24 @@ export class Game {
       if (p.drop === '1up') { this.stats.secrets++; this.banner = 'SECRET FOUND!'; this.bannerT = 1.8; sfx.play('cheer'); if (p.type === 'wall') { const c = new Item('gold'); c.x = p.x + 50; c.y = p.y + 34; c.z = 30; c.vz = 260; c.atlas = ART.atlas.props; this.items.push(c); } }
       if (h) h.score += 100;
     }
+  }
+  // a parked motorbike (Philip 30 Nov): Kat smashes it in three hits; Brick, after a couple of jabs, lifts it overhead and hurls it
+  hitMoto(p: Prop, h: Hero | null, n: number) {
+    p.hp -= n; p.shake = 0.25; sfx.play('clang'); this.spark(p.x + rnd(-40, 40), p.y, 60, 0.8);
+    const near = h && !h.out && Math.abs(h.x - p.x) < 170 && Math.abs(h.y - p.y) < 50 && !['fall', 'bounce', 'down', 'getup', 'dead'].includes(h.state);
+    if (h && near && h.def.id === 'brick' && p.hp <= p.maxHp - 2 && !p.gone) {
+      p.gone = true; h.face = p.x >= h.x ? 1 : -1; h.set('throw'); h.vx = 0;
+      this.shots.push({ kind: 'bike', x: h.x + h.face * 10, y: h.y, z: 130, vx: h.face * 640, vy: 0, vz: 160, t: 0, rot: 0, by: h, gone: false, rider: (p as any).rider || 'rivet', hits: new Set() });
+      sfx.play('throw'); this.callout(h, 'BIKE TOSS!'); h.score += 300; return;
+    }
+    if (p.hp <= 0 && !p.gone) { p.gone = true; this.wreckBike(p.x, p.y, 0); this.callout(h, 'BIKE WRECKED!'); if (h) h.score += 500;
+      const it = new Item('cash'); it.x = p.x; it.y = p.y + 6; it.z = 30; it.vz = 300; it.atlas = ART.atlas.props; this.items.push(it); }
+  }
+  wreckBike(x: number, y: number, z: number) {
+    sfx.play('crash'); sfx.play('clang'); this.quake = Math.max(this.quake, 7); this.hitstop = Math.max(this.hitstop, 0.06);
+    const C = ['#1a1a22', '#9aa2a8', '#c8d0d8', '#2a2a34', '#b0402a'];
+    for (let i = 0; i < 16; i++) this.fx.push({ kind: 'shard', x: x + rnd(-80, 80), y, z: z + 30, vx: rnd(-280, 280), vy: rnd(-30, 30), vz: rnd(200, 560), t: 0, life: 1, s: rnd(5, 14), c: C[i % C.length], rot: rnd(0, 6) });
+    this.spark(x, y, z + 40, 1.4); this.dust(x, y, 6);
   }
   pickUp(h: Hero) {
     for (const it of this.items) {
@@ -1571,7 +1590,7 @@ export class Game {
     } else if (m.ph === 2) { if (m.t > 0.32) { m.ph = 3; m.t = 0; sfx.play('grab'); } }
     else if (m.t > 0.4) {
       // leave the bike parked where it stopped; the rider steps off it towards the fight
-      const b = new Prop('moto'); b.x = e.x; b.y = e.y - 3; b.face = e.face; (b as any).rider = e.def.id; this.motos.push(b);
+      const b = new Prop('moto'); b.x = e.x; b.y = e.y - 3; b.face = e.face; (b as any).rider = e.def.id; this.props.push(b);
       e.moto = null; e.entering = false; e.y += 4; e.x -= e.face * 8; e.set('idle'); e.cool = rnd(0.3, 0.7);
     }
   }
@@ -2268,6 +2287,16 @@ export class Game {
           if (Math.abs(h.y - s.y) < 34 && Math.abs(h.x - s.x) < 40) { this.damage(h, en.atk?.dmg || 12, en, true, 60, 300); h.invuln = Math.max(h.invuln, 0.5); }
         }
         if (s.x < this.cam.x - 120 || s.x > this.cam.x + VW + 120 || s.t > 3) s.gone = true;
+      } else if (s.kind === 'bike') {
+        // Brick's thrown motorbike: flattens every thug in its path, smashes where it lands
+        s.vz -= GRAV * 0.55 * dt; s.z += s.vz * dt; s.rot += Math.sign(s.vx) * dt * 5;
+        for (const e of this.enemies) {
+          if (s.hits!.has(e.id) || !this.hittable(e) && e.state !== 'block' && e.state !== 'hold') continue;
+          if (Math.abs(e.y - s.y) > 44 || Math.abs(e.x - s.x) > 80 || s.z > 190) continue;
+          s.hits!.add(e.id); if (e.state === 'hold') this.releaseHold(e, false); this.damage(e, 24, s.by as Hero, true, 120, 360); this.quake = Math.max(this.quake, 6); sfx.play('hit');
+        }
+        if (s.z <= 0) { s.gone = true; this.wreckBike(s.x, s.y, 0); }
+        if (s.x < this.cam.x - 200 || s.x > this.cam.x + VW + 200) s.gone = true;
       } else if (s.kind === 'wheel') {
         // Kane's wheel rolls along the floor, bouncing, flattening anyone in its way; jump it
         s.vz -= GRAV * dt; s.z += s.vz * dt; if (s.z <= 0) { s.z = 0; s.vz = Math.abs(s.vz) > 120 ? -s.vz * 0.45 : 0; this.dust(s.x, s.y, 0.6); }
@@ -2672,7 +2701,7 @@ export class Game {
     if (this.skyHole) this.drawSkyHole(g, this.skyHole, cx, cy);
     for (const f of this.fx) if (f.kind === 'crack') this.drawCrack(g, f, cx, cy);
     // shadows
-    const all: Actor[] = [...this.props, ...this.motos, ...this.items, ...this.enemies, ...this.heroes.filter((h) => !h.out)];
+    const all: Actor[] = [...this.props, ...this.items, ...this.enemies, ...this.heroes.filter((h) => !h.out)];
     g.fillStyle = 'rgba(10,5,25,0.38)';
     for (const a of all) {
       if (a.kind === 'item' || (a as any).entering === undefined && a.kind === 'enemy') { /* fallthrough */ }
@@ -2695,7 +2724,7 @@ export class Game {
     for (const sh of this.shots) {
       const x = sh.x - cx, y = sh.y - sh.z - cy;
       g.fillStyle = 'rgba(10,5,25,0.35)'; g.beginPath(); g.ellipse(sh.x - cx, sh.y - cy, 12, 4, 0, 0, Math.PI * 2); g.fill();
-      if (sh.kind === 'wave') this.drawWave(g, x, y, sh.t, Math.sign(sh.vx)); else if (sh.kind === 'spark') this.drawSpark(g, x, y, sh.t, Math.sign(sh.vx)); else if (sh.kind === 'wheel') this.drawWheel(g, x, y - 40, sh.rot, 40); else if (sh.kind === 'molotov') this.drawWeapon(g, 'molotov', x, y, sh.rot, 1, 0.5); else this.drawWeapon(g, 'knife', x - Math.sign(sh.vx) * 20, y, 0, Math.sign(sh.vx), 0);
+      if (sh.kind === 'wave') this.drawWave(g, x, y, sh.t, Math.sign(sh.vx)); else if (sh.kind === 'spark') this.drawSpark(g, x, y, sh.t, Math.sign(sh.vx)); else if (sh.kind === 'wheel') this.drawWheel(g, x, y - 40, sh.rot, 40); else if (sh.kind === 'bike') { const M = ART.atlas.moto; if (M) drawFrameX(g, M, ART.motoFrame[sh.rider + '5'] ?? 0, x, y, sh.vx < 0, 1, 1, sh.rot, 1, 70); } else if (sh.kind === 'molotov') this.drawWeapon(g, 'molotov', x, y, sh.rot, 1, 0.5); else this.drawWeapon(g, 'knife', x - Math.sign(sh.vx) * 20, y, 0, Math.sign(sh.vx), 0);
     }
     for (const f of this.fx) this.drawFx(g, f, cx, cy);
     if (this.intro) this.drawIntroWorld(g, cx, cy);
