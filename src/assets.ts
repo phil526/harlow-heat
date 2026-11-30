@@ -32,6 +32,10 @@ import bigPng from '../assets/sprites/breakables.png';
 import bigJ from '../assets/sprites/breakables.json';
 import motoPng from '../assets/sprites/moto.png';
 import motoJ from '../assets/sprites/moto.json';
+import damagePng from '../assets/sprites/damage.png';
+import damageJ from '../assets/sprites/damage.json';
+import firefxPng from '../assets/sprites/firefx.png';
+import firefxJ from '../assets/sprites/firefx.json';
 import weaponsJ from '../assets/sprites/weapons.json';
 import faces from '../assets/ui/faces.png';
 import facesJ from '../assets/ui/faces.json';
@@ -106,7 +110,7 @@ const VARIANT: number[][] = [[0, 1, 1], [140, 1, 0.95], [220, 1.1, 1], [300, 0.9
 const skinKeep = (h: number, s: number, l: number) => h > 4 && h < 46 && l > 0.15 && l < 0.92 && s > 0.2;
 
 export async function loadAll(progress: (f: number) => void) {
-  const sheets: [string, string, any][] = [['fgprops', fgPng, fgJ], ['breakables', bigPng, bigJ], ['moto', motoPng, motoJ], ['brick', brickPng, brickJ], ['kat', katPng, katJ], ['rivet', rivetPng, rivetJ], ['strobe', strobePng, strobeJ], ['spoke', spokePng, spokeJ], ['bulkhead', bulkPng, bulkJ], ['props', propsPng, propsJ], ['bike_kat', bikeKatPng, bikeKatJ], ['bike_brick', bikeBrickPng, bikeBrickJ], ['rivals', rivalsPng, rivalsJ], ['traffic', trafficPng, trafficJ], ['road', roadPng, roadJ], ['weapons', weaponsPng, weaponsJ]];
+  const sheets: [string, string, any][] = [['fgprops', fgPng, fgJ], ['breakables', bigPng, bigJ], ['moto', motoPng, motoJ], ['damage', damagePng, damageJ], ['firefx', firefxPng, firefxJ], ['brick', brickPng, brickJ], ['kat', katPng, katJ], ['rivet', rivetPng, rivetJ], ['strobe', strobePng, strobeJ], ['spoke', spokePng, spokeJ], ['bulkhead', bulkPng, bulkJ], ['props', propsPng, propsJ], ['bike_kat', bikeKatPng, bikeKatJ], ['bike_brick', bikeBrickPng, bikeBrickJ], ['rivals', rivalsPng, rivalsJ], ['traffic', trafficPng, trafficJ], ['road', roadPng, roadJ], ['weapons', weaponsPng, weaponsJ]];
   const bgs: [string, string][] = [['street', bgStreet], ['diner', bgDiner], ['alley', bgAlley], ['roof', bgRoof], ['cinema', bgCinema], ['basement', bgBasement], ['skyline', bgSkyline]];
   const total = sheets.length + bgs.length + 2; let done = 0; const tick = () => progress(++done / total);
   await Promise.all([

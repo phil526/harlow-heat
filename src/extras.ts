@@ -65,6 +65,8 @@ import bulkhead_fP from '../assets/sprites/bulkhead_f.png';
 import bulkhead_fJ from '../assets/sprites/bulkhead_f.json';
 import bulkhead_ttP from '../assets/sprites/bulkhead_tt.png';
 import bulkhead_ttJ from '../assets/sprites/bulkhead_tt.json';
+import bulkhead_cP from '../assets/sprites/bulkhead_c.png';
+import bulkhead_cJ from '../assets/sprites/bulkhead_c.json';
 import vixieP from '../assets/sprites/vixie.png';
 import vixieJ from '../assets/sprites/vixie.json';
 import vixie_xP from '../assets/sprites/vixie_x.png';
@@ -91,6 +93,8 @@ import mama_fP from '../assets/sprites/mama_f.png';
 import mama_fJ from '../assets/sprites/mama_f.json';
 import mama_ttP from '../assets/sprites/mama_tt.png';
 import mama_ttJ from '../assets/sprites/mama_tt.json';
+import mama_cP from '../assets/sprites/mama_c.png';
+import mama_cJ from '../assets/sprites/mama_c.json';
 import weaponsP from '../assets/sprites/weapons.png';
 import weaponsJ from '../assets/sprites/weapons.json';
 import dotP from '../assets/sprites/dot.png';
@@ -118,11 +122,11 @@ export const EXTRAS: Record<string, [string, any][]> = {
   rivet: [[rivet_xP, rivet_xJ], [rivet_tP, rivet_tJ], [rivet_ttP, rivet_ttJ]],
   strobe: [[strobe_xP, strobe_xJ], [strobe_tP, strobe_tJ], [strobe_ttP, strobe_ttJ]],
   spoke: [[spoke_xP, spoke_xJ], [spoke_tP, spoke_tJ], [spoke_ttP, spoke_ttJ]],
-  bulkhead: [[bulkhead_xP, bulkhead_xJ], [bulkhead_fP, bulkhead_fJ], [bulkhead_ttP, bulkhead_ttJ]],
+  bulkhead: [[bulkhead_xP, bulkhead_xJ], [bulkhead_fP, bulkhead_fJ], [bulkhead_ttP, bulkhead_ttJ], [bulkhead_cP, bulkhead_cJ]],
   vixie: [[vixieP, vixieJ], [vixie_xP, vixie_xJ], [vixie_ttP, vixie_ttJ]],
   static: [[staticP, staticJ], [static_xP, static_xJ], [static_ttP, static_ttJ]],
   grease: [[greaseP, greaseJ], [grease_xP, grease_xJ], [grease_ttP, grease_ttJ]],
-  mama: [[mamaP, mamaJ], [mama_xP, mama_xJ], [mama_fP, mama_fJ], [mama_ttP, mama_ttJ]],
+  mama: [[mamaP, mamaJ], [mama_xP, mama_xJ], [mama_fP, mama_fJ], [mama_ttP, mama_ttJ], [mama_cP, mama_cJ]],
   weapons: [[weaponsP, weaponsJ]],
   dot: [[dotP, dotJ]],
   heli: [[heliP, heliJ]],
@@ -138,11 +142,11 @@ export const SHEETS: Record<string, string[]> = {
   rivet: ['rivet_x', 'rivet_t', 'rivet_tt'],
   strobe: ['strobe_x', 'strobe_t', 'strobe_tt'],
   spoke: ['spoke_x', 'spoke_t', 'spoke_tt'],
-  bulkhead: ['bulkhead_x', 'bulkhead_f', 'bulkhead_tt'],
+  bulkhead: ['bulkhead_x', 'bulkhead_f', 'bulkhead_tt', 'bulkhead_c'],
   vixie: ['vixie', 'vixie_x', 'vixie_tt'],
   static: ['static', 'static_x', 'static_tt'],
   grease: ['grease', 'grease_x', 'grease_tt'],
-  mama: ['mama', 'mama_x', 'mama_f', 'mama_tt'],
+  mama: ['mama', 'mama_x', 'mama_f', 'mama_tt', 'mama_c'],
   weapons: ['weapons'],
   dot: ['dot'],
   heli: ['heli'],

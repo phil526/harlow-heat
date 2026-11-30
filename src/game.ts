@@ -21,6 +21,7 @@ import * as sfx from './audio';
 export const VW = 960, VH = 540;
 const GRAV = 2000;
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
+const pick = <T>(a: T[]) => a[Math.floor(Math.random() * a.length)];
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 // stairs: a ladder rect with sx = [x at bottom (y1), x at top (y0)]; you stand within 26px of that diagonal line
 const cyOf = (r: Rect) => (r.y0 + r.y1) / 2;
@@ -112,7 +113,7 @@ export class Enemy extends Actor {
   // bosses: backup called, last stand, next arena hazard, the moves they've seen you spam, battle damage shown
   // the test stage's training dummy: never attacks, never goes down for good
   dummy = false; kneeDone = false;
-  backup = false; last = false; hazT = rnd(5, 7); reads: [string, number][] = []; scar = 0;
+  backup = false; last = false; showF = -1; showT = rnd(3, 6); hazT = rnd(5, 7); reads: [string, number][] = []; scar = 0;
   constructor(def: EnemyDef, variant = 0) {
     super(); this.def = def; this.hp = this.maxHp = Math.round(def.hp * diffK().hp); this.variant = variant; this.height = def.height;
     this.atlas = ART.enemyAtlas(def.id, variant);
@@ -133,7 +134,7 @@ export class Item extends Actor {
 }
 
 interface Shot { kind: 'knife' | 'molotov' | 'wheel' | 'wave' | 'spark' | 'bike'; x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; rot: number; by: Hero | Enemy; gone: boolean; rider?: string; hits?: Set<number> }
-interface Fx { kind: 'cash' | 'spark' | 'dust' | 'shard' | 'text' | 'ring' | 'whoosh' | 'flame' | 'burst' | 'lines' | 'glow' | 'smear' | 'drop' | 'hat' | 'crack' | 'glint'; x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; life: number; s: number; c?: string; text?: string; rot?: number; f?: number; w?: string; h?: number; hx?: number; hy?: number }
+interface Fx { kind: 'gem' | 'cash' | 'spark' | 'dust' | 'shard' | 'text' | 'ring' | 'whoosh' | 'flame' | 'burst' | 'lines' | 'glow' | 'smear' | 'drop' | 'hat' | 'crack' | 'glint'; x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; life: number; s: number; c?: string; text?: string; rot?: number; f?: number; w?: string; h?: number; hx?: number; hy?: number }
 
 export const ITEM_INFO: Record<string, { heal: number; score: number; label: string }> = {
   chicken: { heal: 70, score: 0, label: 'ROAST CHICKEN' }, burger: { heal: 35, score: 0, label: 'BURGER' }, soda: { heal: 15, score: 0, label: 'SODA' },
@@ -189,7 +190,7 @@ export class Game {
   // after a boss goes down: a spotlight on the winners
   spot: { t: number } | null = null; flashT = 0; koT = 0; kdN = 0; koAt = { x: 0, y: 0 };
   zoom = 1; zoomAt = { x: 0, y: 0 }; amb = new Ambient(); fgl = new Foreground();
-  shots: Shot[] = []; fires: { x: number; y: number; t: number; life: number }[] = []; bubbles: { a: Actor; text: string; t: number; life: number }[] = [];
+  shots: Shot[] = []; fires: { x: number; y: number; t: number; life: number; ph?: number; fl?: boolean; smash?: boolean }[] = []; bubbles: { a: Actor; text: string; t: number; life: number }[] = [];
   freezeT = 0; superBy: Hero | null = null;
   // fight visuals: anime impact frames, directional camera kick, zoom pulse, super cut-ins, smashed scenery
   impactT = 0; impactCool = 0; impactA: Actor[] = []; kickX = 0; kickY = 0; kickT = 9; pulse = 0;
@@ -1829,9 +1830,22 @@ export class Game {
     if (st === 'drop') { e.frame = e.ex && e.vz < -500 ? EX.knee : d.fr.walk[0]; e.vz -= GRAV * 0.7 * dt; e.z += e.vz * dt; if (e.vx) e.x += e.vx * dt; if (e.z <= 0) { e.z = 0; e.vz = 0; e.vx = 0; if (!this.walkable(e.x, e.y)) this.snapToFloor(e); e.set('land'); this.dust(e.x, e.y, 6); sfx.play('thud'); this.quake = Math.max(this.quake, 3); } return; }
     if (st === 'land') { e.frame = e.ex ? EX.knee : d.fr.idle; this.faceTarget(e, this.pickTarget(e)); if (e.t > 0.3) e.set('idle'); return; }
     if (st === 'door') { this.faceTarget(e, this.pickTarget(e)); e.frame = e.t < 0.32 ? d.attacks[0].frStrike : d.fr.idle; if (e.t < 0.32) this.tryMove(e, 0, 160 * dt); if (e.t > 0.55) e.set('idle'); return; }
-    if (st === 'hurt') { e.frame = (e.hitLow || e.hurtAlt) && e.ex ? EX.hurtLow : d.fr.hurt; this.slide(e, dt, 9); if (e.t > (d.boss ? 0.25 : 0.38)) e.set('idle'); return; }
+    if (st === 'hurt') { e.frame = (e.hitLow || e.hurtAlt) && e.ex ? EX.hurtLow : d.fr.hurt; this.slide(e, dt, 9);
+      if (e.t > (d.boss ? 0.25 : 0.38)) { e.set('idle'); if (d.boss && this.cSheet(e) >= 0 && e.hp > 0 && Math.random() < 0.22 && !this.heroes.some((h) => !h.out && Math.abs(h.x - e.x) < 120 && Math.abs(h.y - e.y) < 40)) this.bossShow(e, d.id === 'bulkhead' ? 3 : 5); }
+      return; }
     if (st === 'block') { e.frame = e.tx && !d.boss ? TX.block : d.fr.idle; this.slide(e, dt, 10); if (e.t > 0.5) { e.set('idle'); e.cool = Math.min(e.cool, 0.15); } return; }
     if (st === 'flinch') { e.frame = d.fr.hurt; this.slide(e, dt, 7); if (e.t > 0.32) { e.set('idle'); e.cool = Math.min(e.cool, 0.3); } return; }
+    if (st === 'taunt' && e.showF >= 0) {
+      // a boss showing some character: cracking knuckles, beckoning, laughing, wiping a bloody lip, pounding his chest...
+      const cb = this.cSheet(e); if (cb < 0) e.showF = -1;
+      else {
+        const f = e.showF, dur = f === 5 ? 0.75 : 1.1; e.frame = cb + f; this.faceTarget(e, this.pickTarget(e));
+        if ((f === 2 && d.id === 'bulkhead') && Math.floor(e.t / 0.18) % 2) e.frame = d.fr.idle;   // fist, chest, fist, chest
+        if (f === 2 && d.id === 'bulkhead' && Math.floor(e.t / 0.18) !== Math.floor((e.t - dt) / 0.18) && Math.floor(e.t / 0.18) % 2 === 0) sfx.play('thud');
+        if (e.t > dur) { e.showF = -1; e.set('idle'); e.cool = Math.min(e.cool, rnd(0.1, 0.4)); }
+        return;
+      }
+    }
     if (st === 'taunt') { const tb = ART.at[d.id]?.[d.id + '_tt']; e.frame = tb !== undefined && e.atlas.frames.length >= tb + 4 ? tb + (Math.floor(e.t / 0.22 + e.seedA * 4) % 4) : e.tx ? TX.taunt : d.fr.idle; this.faceTarget(e, this.pickTarget(e)); if (e.t > 1.0) { e.set('idle'); e.cool = rnd(0.2, 0.6); } return; }
     if (st === 'hold') {
       const h = e.holdHero; e.frame = e.tx ? TX.hold : d.fr.idle;
@@ -1893,12 +1907,14 @@ export class Game {
     if ((e.dummy || this.godFreeze) && (st === 'idle' || st === 'walk')) { if (st === 'walk') e.set('idle'); e.frame = d.fr.idle; e.atk = null; this.faceTarget(e, this.pickTarget(e)); this.slide(e, dt); return; }
     if (st === 'wind') {
       const a = e.atk!; e.frame = a.frWind >= TX.block && !e.tx ? d.fr.idle : a.frWind;
+      { const cb = this.cSheet(e); if (cb >= 0) { if (a.kind === 'quake') e.frame = cb + (d.id === 'bulkhead' ? 4 : 6); else if (a.kind === 'spin' && d.id === 'mama') e.frame = cb + 6; } }
       if (a.kind === 'quake' && Math.random() < 0.5) this.dust(e.x + rnd(-40, 40), e.y, 1);
       if (e.t >= a.wind) { e.set('strike'); e.hitIds.clear(); if (a.kind === 'dash' || a.kind === 'lunge') sfx.play('dash'); else sfx.play('swing'); }
       return;
     }
     if (st === 'strike') {
       const a = e.atk!; e.frame = a.frStrike;
+      if (a.kind === 'quake') { const cb = this.cSheet(e); if (cb >= 0) e.frame = cb + (d.id === 'bulkhead' ? 5 : 7); }
       if (a.kind === 'dash' || a.kind === 'lunge') {
         const sp = a.dashSpeed! * (a.kind === 'lunge' ? Math.max(0, 1 - e.t / a.strike) : 1);
         if (!this.tryMove(e, e.face * sp * dt, 0) && a.kind === 'dash') { if (d.id === 'bulkhead' && e.t > 0.18) { this.wallStuck(e); return; } e.t = a.strike; }
@@ -1995,11 +2011,28 @@ export class Game {
     // always keep eyes on the hero: walk backwards or sideways rather than turn their back
     this.faceTarget(e, tgt);
     e.state = moving ? 'walk' : 'idle';
-    e.frame = moving ? this.enemyWalk(e) : d.fr.idle;
+    e.frame = moving ? this.enemyWalk(e) : this.bossIdle(e);
+    // bosses with room to breathe show some character instead of just standing there
+    if (d.boss && !moving && this.cSheet(e) >= 0 && e.hp > 0 && !this.intro && !this.vs) {
+      e.showT -= dt;
+      if (e.showT <= 0 && e.cool > 0.25 && Math.abs(e.x - tgt.x) > 180) { e.showT = e.rage ? rnd(4, 7) : rnd(5, 9); this.bossShow(e, pick(d.id === 'bulkhead' ? [2, 3, 6, 7] : [2, 3, 4])); return; }
+    }
     if (pressing && !wi && e.cool <= 0 && Math.abs(e.y - tgt.y) < (next.kind === 'toss' && !next.proj ? 70 : 14) && tgt.z < 60) {
       const dist = Math.abs(e.x - tgt.x);
       if (dist < next.reach * 0.95 && dist > 30) { this.faceTarget(e, tgt); e.atk = next; e.set('wind'); this.telegraph(e); }
     }
+  }
+  // boss character sheets (assets/sprites/<id>_c.png): breathing, gestures, the floor slam
+  cSheet(e: Enemy) { const b = ART.at[e.def.id]?.[e.def.id + '_c']; return b !== undefined && e.atlas.frames.length >= b + 8 ? b : -1; }
+  bossIdle(e: Enemy) { const cb = this.cSheet(e); return cb < 0 ? e.def.fr.idle : cb + (Math.floor(this.time / (e.rage ? 0.32 : 0.48) + e.seedA * 2) % 2); }
+  static SHOW: Record<string, Record<number, string[]>> = {
+    mama: { 2: ['COME ON THEN!', 'WHO\'S NEXT?'], 3: ['COME TO MAMA.', 'C\'MERE, SWEETIE.'], 4: ['HA HA HA!', 'IS THAT IT?'], 5: ['THAT ALL YOU GOT?', 'CUTE.'], 7: ['NOW I\'M MAD!'] },
+    bulkhead: { 2: ['RAAAGH!'], 3: ['YOU\'RE GONNA HURT.', 'MY TURN.'], 6: ['NEXT!', 'NO ENTRY.'], 7: ['YOU! OUT!', 'NOT ON THE LIST!'] },
+  };
+  bossShow(e: Enemy, f: number) {
+    e.atk = null; e.set('taunt'); e.showF = f; this.faceTarget(e, this.pickTarget(e));
+    const L = Game.SHOW[e.def.id]?.[f]; if (L) { this.bubbles = this.bubbles.filter((b) => b.a !== e); this.bubbles.push({ a: e, text: pick(L), t: 0, life: 1.1 }); }
+    if (f === 2 && e.def.id === 'mama') sfx.play('knock'); else if (f === 6 && e.def.id === 'bulkhead') sfx.play('clank');
   }
   faceTarget(e: Enemy, t: Hero | null | undefined) { if (t && Math.abs(t.x - e.x) > 6) e.face = Math.sign(t.x - e.x); }
   // a boarded-up hole in the basement wall: planks splinter off one by one, something is hidden behind
@@ -2023,7 +2056,7 @@ export class Game {
   }
   // phase 2: the boss roars, shoves everyone back and fights faster with new moves
   enrage(e: Enemy) {
-    e.rage = true; e.atk = null; e.set('taunt'); e.invuln = 1.4; this.quake = 12; this.hitstop = 0.2;
+    e.rage = true; e.atk = null; e.set('taunt'); e.showF = e.def.id === 'bulkhead' ? 2 : 7; e.invuln = 1.4; this.quake = 12; this.hitstop = 0.2;
     this.banner = e.def.name + ' IS ENRAGED!'; this.bannerT = 2; sfx.play('growl'); sfx.play('boss');
     if (e.def.id === 'bulkhead') this.speak(e, 'bh_taunt2', 3);
     this.fx.push({ kind: 'ring', x: e.x, y: e.y, z: 0, vx: 0, vy: 0, vz: 0, t: 0, life: 0.5, s: 300, c: '#ff4a3a' });
@@ -2114,8 +2147,9 @@ export class Game {
   }
   // 4. arena hazards: Mama boots a burning oil drum along the roof, Bulkhead stamps and the Roxy's chandelier comes down
   updateBossHaz(e: Enemy, dt: number) {
-    const d = e.def, m = d.attacks[0]; e.frame = e.t < 0.16 ? m.frWind : m.frStrike;
-    if (e.t >= 0.16 && e.t - dt < 0.16) {
+    const d = e.def, m = d.attacks[0], cb = d.id === 'bulkhead' ? this.cSheet(e) : -1, T0 = cb >= 0 ? 0.32 : 0.16;
+    e.frame = e.t < T0 ? (cb >= 0 ? cb + 4 : m.frWind) : (cb >= 0 ? cb + 5 : m.frStrike);
+    if (e.t >= T0 && e.t - dt < T0) {
       const tgt = this.pickTarget(e);
       const crew = BOSS_CREW[d.id];
       if (crew ? crew.haz === 'drum' : d.id === 'mama' || d.id === 'kane') {
@@ -2134,7 +2168,7 @@ export class Game {
         this.bubbles = this.bubbles.filter((b) => b.a !== e); this.bubbles.push({ a: e, text: crew?.hazText || (d.id === 'hook' ? 'HEADS UP! CARGO!' : 'LOOK UP!'), t: 0, life: 1.3 });
       }
     }
-    if (e.t > 0.5) { e.set('idle'); e.cool = Math.max(e.cool, 0.4); }
+    if (e.t > T0 + 0.34) { e.set('idle'); e.cool = Math.max(e.cool, 0.4); }
   }
   updateHazards(dt: number) {
     const hurt = (a: Hero | Enemy) => a instanceof Hero ? !a.out && !['fall', 'bounce', 'down', 'getup', 'dead', 'respawn', 'dropin', 'landing', 'arrive', 'exit'].includes(a.state) : this.hittable(a) && !a.def.boss;
@@ -2153,7 +2187,8 @@ export class Game {
         if (hz.t >= hz.warn) hz.z = Math.max(0, 760 - (hz.t - hz.warn) * 2600);
         if (hz.t >= hz.warn && hz.z <= 0 && !hz.landed) {
           hz.landed = true; this.quake = Math.max(this.quake, 13); this.hitstop = Math.max(this.hitstop, 0.06); sfx.play('glass'); sfx.play('crash'); sfx.play('slam'); this.dust(hz.x, hz.y, 10);
-          for (let i = 0; i < 26; i++) this.fx.push({ kind: 'shard', x: hz.x + rnd(-50, 50), y: hz.y + rnd(-10, 10), z: rnd(5, 40), vx: rnd(-320, 320), vy: rnd(-40, 40), vz: rnd(150, 520), t: 0, life: 1.1, s: rnd(3, 8), c: i % 4 === 0 ? '#e8b040' : i % 4 === 1 ? '#b0182a' : i % 2 ? '#d8f0ff' : '#ffffff', rot: rnd(0, 6) });
+          for (let i = 0; i < (ART.atlas.firefx ? 14 : 26); i++) this.fx.push({ kind: 'shard', x: hz.x + rnd(-50, 50), y: hz.y + rnd(-10, 10), z: rnd(5, 40), vx: rnd(-320, 320), vy: rnd(-40, 40), vz: rnd(150, 520), t: 0, life: 1.1, s: rnd(3, 8), c: i % 4 === 0 ? '#e8b040' : i % 4 === 1 ? '#b0182a' : i % 2 ? '#d8f0ff' : '#ffffff', rot: rnd(0, 6) });
+          if (ART.atlas.firefx) for (let i = 0; i < 9; i++) this.fx.push({ kind: 'gem', x: hz.x + rnd(-40, 40), y: hz.y + rnd(-8, 8), z: rnd(10, 50), vx: rnd(-340, 340), vy: rnd(-40, 40), vz: rnd(180, 420), t: 0, life: 1.3, s: rnd(0.22, 0.4), rot: rnd(0, 6), f: Math.random() < 0.5 ? 1 : -1 });
           for (const a of [...this.heroes, ...this.enemies]) {
             if (!hurt(a) || a.z > 60 || Math.abs(a.x - hz.x) > 100 || Math.abs(a.y - hz.y) > 44) continue;
             this.damage(a, 16, null, true, 50, 320); if (a.state === 'fall') a.vx = (Math.sign(a.x - hz.x) || 1) * 300;
@@ -2194,6 +2229,21 @@ export class Game {
         const A = ART.atlas.props, k = 1.8; if (!hz.landed) { g.strokeStyle = '#1a0d2a'; g.lineWidth = 3; g.beginPath(); g.moveTo(x, yy - 120); g.lineTo(x, -20); g.stroke(); }
         if (A) drawFrame(g, A, ART.propFrame.crate, x, yy, false, k, al); g.restore(); return;
       }
+      const F = ART.atlas.firefx;
+      if (F) {
+        if (!hz.landed) {
+          // swinging on its snapped cable as it drops
+          const sw = Math.sin(hz.t * 9) * 0.06; g.strokeStyle = '#2a1a10'; g.lineWidth = 3; g.beginPath(); g.moveTo(x, yy - 190); g.lineTo(x, -20); g.stroke();
+          drawFrameX(g, F, 9, x, yy, false, 0.9, 0.9, sw, 1, 100);
+        } else {
+          // crashed: squashes flat, bounces back a little, then lies there in a heap of glass
+          const lt = hz.t - hz.warn - 760 / 2600, b = lt < 0.08 ? 0.72 : lt < 0.18 ? 0.72 + (lt - 0.08) * 3.6 : 1;
+          drawFrameX(g, F, 10, x, y + 4, hz.x % 2 < 1, 0.9 * (2 - b) * 0.5 + 0.45, 0.9 * b, 0, 1);
+          // the candles gutter for a moment
+          if (lt < 1.2 && Math.floor(this.time * 20) % 3) { g.fillStyle = '#ffd060'; for (const o of [-60, -28, 50]) g.fillRect(x + o, y - 70 - (o & 7), 3, 5); }
+        }
+        g.restore(); return;
+      }
       const sq = hz.landed ? 0.55 : 1;
       g.translate(x, yy); g.scale(1, sq);
       // gold frame with arms, candles and hanging crystals
@@ -2219,7 +2269,7 @@ export class Game {
   }
   // 6. last stand at 15%: a slow-motion roar, then faster and meaner, and the music drops to drums
   lastStand(e: Enemy) {
-    e.last = true; e.rage = true; e.invuln = 0.8; e.atk = null; e.set('taunt'); e.cool = 0.3;
+    e.last = true; e.rage = true; e.invuln = 0.8; e.atk = null; e.set('taunt'); e.showF = e.def.id === 'bulkhead' ? 2 : 7; e.cool = 0.3;
     this.slow = 0.3; this.slowT = 0.9; this.quake = Math.max(this.quake, 12); this.flashT = 0.2;
     this.banner = 'LAST STAND!'; this.bannerT = 1.8; sfx.play('growl'); sfx.play('boss'); sfx.intense(true);
     this.speak(e, e.def.id === 'bulkhead' ? 'bh_taunt2' : 'v_taunt', 3);
@@ -2293,7 +2343,7 @@ export class Game {
       if (s.kind === 'molotov') {
         s.vz -= GRAV * dt; s.z += s.vz * dt; s.rot += dt * 14;
         if (Math.random() < 0.5) this.fx.push({ kind: 'flame', x: s.x, y: s.y, z: s.z + 10, vx: 0, vy: 0, vz: 40, t: 0, life: 0.25, s: 6 });
-        if (s.z <= 0) { s.gone = true; this.fires.push({ x: s.x, y: s.y, t: 0, life: 1.9 }); sfx.play('glass'); this.quake = Math.max(this.quake, 3);
+        if (s.z <= 0) { s.gone = true; this.fires.push({ x: s.x, y: s.y, t: 0, life: 1.9, ph: rnd(0, 6), fl: Math.random() < 0.5, smash: true }); sfx.play('glass'); sfx.play('whoosh'); this.quake = Math.max(this.quake, 3);
           for (let i = 0; i < 8; i++) this.fx.push({ kind: 'shard', x: s.x, y: s.y, z: 6, vx: rnd(-200, 200), vy: rnd(-30, 30), vz: rnd(100, 300), t: 0, life: 0.6, s: rnd(3, 6), c: '#8adf9a', rot: rnd(0, 6) }); }
       } else if (s.kind === 'wave' || s.kind === 'spark') {
         const en = s.by as Enemy;
@@ -2334,7 +2384,7 @@ export class Game {
     this.shots = this.shots.filter((s) => !s.gone);
     for (const f of this.fires) {
       f.t += dt;
-      if (Math.random() < dt * 40) this.fx.push({ kind: 'flame', x: f.x + rnd(-60, 60), y: f.y + rnd(-14, 14), z: 0, vx: rnd(-10, 10), vy: 0, vz: rnd(60, 140), t: 0, life: rnd(0.35, 0.6), s: rnd(8, 15) });
+      if (Math.random() < dt * (ART.atlas.firefx ? 8 : 40)) this.fx.push({ kind: 'flame', x: f.x + rnd(-60, 60), y: f.y + rnd(-14, 14), z: ART.atlas.firefx ? rnd(30, 70) : 0, vx: rnd(-10, 10), vy: 0, vz: rnd(60, 140), t: 0, life: rnd(0.2, 0.4), s: rnd(3, 6) });
       for (const h of this.heroes) {
         if (h.out || h.invuln > 0 || h.z > 40 || ['fall', 'bounce', 'down', 'getup', 'dead', 'respawn', 'dropin', 'landing', 'arrive', 'super', 'team'].includes(h.state)) continue;
         if (Math.abs(h.x - f.x) < 72 && Math.abs(h.y - f.y) < 26) { this.damage(h, 8, null, true, 30, 330); h.invuln = 0.4; }
@@ -2659,6 +2709,7 @@ export class Game {
   updateFx(dt: number) {
     for (const f of this.fx) {
       f.t += dt; f.x += f.vx * dt; f.y += f.vy * dt;
+      if (f.kind === 'gem') { f.vz -= GRAV * dt; f.z = Math.max(0, f.z + f.vz * dt); if (f.z === 0) { f.vx *= 0.6; f.vz = Math.abs(f.vz) * 0.35; } f.rot! += dt * 9 * f.f!; }
       if (f.kind === 'shard') { f.vz -= GRAV * dt; f.z = Math.max(0, f.z + f.vz * dt); if (f.z === 0) { f.vx *= 0.8; f.vz = Math.abs(f.vz) * 0.3; } f.rot! += dt * 10; }
       else if (f.kind === 'hat') { f.vz -= GRAV * dt; f.z = Math.max(0, f.z + f.vz * dt); if (f.z === 0) { f.vx *= 0.6; f.vz = Math.abs(f.vz) > 120 ? Math.abs(f.vz) * 0.35 : 0; f.rot! *= 0.5; } else f.rot! += dt * 14 * Math.sign(f.vx || 1); if (Math.abs(f.vx) < 8) f.vx = 0; }
       else if (f.kind === 'drop') { f.vz -= GRAV * dt; f.z += f.vz * dt; if (f.z < 0) f.t = f.life; }
@@ -2730,6 +2781,16 @@ export class Game {
     }
     // burning petrol on the ground
     for (const f of this.fires) {
+      const F = ART.atlas.firefx;
+      if (F) {
+        // painted fire: the bottle bursts, a fireball whooshes up, then the petrol burns and flickers and dies down
+        const x = f.x - cx, y = f.y - cy, end = Math.min(1, (f.life - f.t) * 1.6);
+        let fi: number, k = 0.82, ky = 1;
+        if (f.smash && f.t < 0.42) { fi = f.t < 0.1 ? 6 : f.t < 0.26 ? 7 : 8; k = f.t < 0.1 ? 0.7 : 0.85; }
+        else { fi = Math.floor(this.time * 13 + f.ph!) % 6; ky = (0.35 + 0.65 * end) * (1 + 0.06 * Math.sin(this.time * 23 + f.ph!)); k *= 0.75 + 0.25 * end; }
+        drawFrameX(g, F, fi, x, y + 6, !!f.fl, k, k * ky, 0, Math.min(1, end * 1.5));
+        continue;
+      }
       const k = Math.min(1, f.t * 5) * Math.min(1, (f.life - f.t) * 2);
       g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.55 * k * (0.85 + 0.15 * Math.sin(this.time * 40));
       const gr = g.createRadialGradient(f.x - cx, f.y - cy, 4, f.x - cx, f.y - cy, 80); gr.addColorStop(0, '#ffd060'); gr.addColorStop(0.5, '#ff6a10'); gr.addColorStop(1, 'rgba(255,60,0,0)');
@@ -2780,6 +2841,11 @@ export class Game {
   drawSkyHole(g: CanvasRenderingContext2D, hl: { x: number; y: number; t: number }, cx: number, cy: number) {
     hl.t += 1 / 60;
     const k = Math.min(1, hl.t * 14), x = hl.x - cx, y = hl.y - cy, W = 74 * k, H = 30 * k;
+    if (ART.atlas.damage) {
+      // the painted skylight pane smashed through, laid flat into the roof
+      g.save(); g.translate(x, y); g.scale(1, 0.42); this.dmgPatch(g, 7, 0, 0, 190 * k); g.restore();
+      return;
+    }
     const pts: number[][] = []; const N = 18;
     for (let i = 0; i < N; i++) { const a = i / N * Math.PI * 2, r = 0.62 + 0.38 * Math.abs(Math.sin(i * 7.3 + 1.1)); pts.push([x + Math.cos(a) * W * r, y + Math.sin(a) * H * r]); }
     g.save();
@@ -2796,9 +2862,37 @@ export class Game {
     for (let i = 0; i < N; i += 2) { const p = pts[i], q = pts[(i + 1) % N]; g.beginPath(); g.moveTo(p[0], p[1]); g.lineTo(q[0], q[1]); g.lineTo((p[0] + q[0]) / 2 * 0.8 + x * 0.2, (p[1] + q[1]) / 2 * 0.8 + y * 0.2); g.closePath(); g.fill(); }
     g.restore();
   }
+  // painted smash damage (ChatGPT decals, assets/sprites/damage): 0-1 smashed panes, 2 brick hole, 3 plaster, 4 dented sheet,
+  // 5 door, 6 smashed planks, 7 skylight, 8 the dented sheet as a grey shading overlay that takes the colour of whatever it's on
+  static DMG_IN: Record<number, [number, number, number, number]> = { 0: [0.12, 0.13, 0.88, 0.86], 1: [0.11, 0.12, 0.87, 0.86], 6: [0.12, 0.1, 0.88, 0.9] };
+  dmgCover(g: CanvasRenderingContext2D, fi: number, x: number, y: number, w: number, h: number, flip = false) {
+    // fill the box with the inside of a decal (cropped to the box's shape, never stretched)
+    const A = ART.atlas.damage, f = A?.frames[fi]; if (!f) return false;
+    const [ix0, iy0, ix1, iy1] = Game.DMG_IN[fi] || [0.1, 0.1, 0.9, 0.9];
+    let sx = f[0] + f[2] * ix0, sy = f[1] + f[3] * iy0, sw = f[2] * (ix1 - ix0), sh = f[3] * (iy1 - iy0);
+    if (sw / sh > w / h) { const nw = sh * w / h; sx += (sw - nw) / 2; sw = nw; } else { const nh = sw * h / w; sy += (sh - nh) / 2; sh = nh; }
+    g.save(); if (flip) { g.translate(x + w, y); g.scale(-1, 1); x = 0; y = 0; } g.drawImage(A.img, sx, sy, sw, sh, x, y, w, h); g.restore();
+    return true;
+  }
+  dmgPatch(g: CanvasRenderingContext2D, fi: number, x: number, y: number, w: number, flip = false, op: GlobalCompositeOperation = 'source-over', alpha = 1) {
+    // a ragged patch centred on (x, y), w pixels wide
+    const A = ART.atlas.damage, f = A?.frames[fi]; if (!f) return false;
+    const k = w / f[2], h = f[3] * k;
+    g.save(); g.globalCompositeOperation = op; g.globalAlpha *= alpha; g.translate(x, y); if (flip) g.scale(-1, 1);
+    g.drawImage(A.img, f[0], f[1], f[2], f[3], -w / 2, -h / 2, w, h); g.restore();
+    return true;
+  }
   drawBroken(g: CanvasRenderingContext2D, b: { x0: number; x1: number; y0: number; y1: number; kind: string }, i: number, cx: number, cy: number) {
     const x0 = b.x0 - cx, y0 = b.y0 - cy, w = b.x1 - b.x0, h = b.y1 - b.y0; let sd = i * 977 + 13;
     const r = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647; };
+    if (ART.atlas.damage && (b.kind === 'glass' || b.kind === 'wood')) {
+      // the pane or the boards are gone: the painted smash fills the space, with a dark lip so it sits in the frame
+      const fi = b.kind === 'wood' ? 6 : i % 2, ins = b.kind === 'wood' ? 0.08 : 0.03;
+      const bx = x0 + w * ins, by = y0 + h * ins, bw = w * (1 - ins * 2), bh = h * (1 - ins * 2);
+      this.dmgCover(g, fi, bx, by, bw, bh, i % 3 === 2);
+      g.strokeStyle = 'rgba(10,4,16,0.6)'; g.lineWidth = 2; g.strokeRect(bx, by, bw, bh);
+      return;
+    }
     g.save();
     if (b.kind === 'metal' || b.kind === 'brick') { this.drawDent(g, b, cx, cy, r); g.restore(); return; }
     if (b.kind === 'glass') {
@@ -2821,6 +2915,15 @@ export class Game {
   }
   drawDent(g: CanvasRenderingContext2D, b: { x0: number; x1: number; y0: number; y1: number; kind: string }, cx: number, cy: number, r: () => number) {
     const hx = ((b as any).hx ?? (b.x0 + b.x1) / 2) - cx, h = b.y1 - b.y0, yc = b.y1 - cy - h * 0.42;
+    if (ART.atlas.damage) {
+      if (b.kind === 'metal') {
+        // the sheet buckles: grey shading laid over the real metal (keeps its colour), then a little bare scraped metal
+        const W = Math.min(150, (b.x1 - b.x0) * 0.8, h * 1.1), fl = r() < 0.5;
+        this.dmgPatch(g, 8, hx, yc, W, fl, 'hard-light'); this.dmgPatch(g, 8, hx, yc, W, fl, 'multiply', 0.35);
+        g.fillStyle = 'rgba(225,225,235,0.6)'; for (let k = 0; k < 5; k++) g.fillRect(hx + (r() - 0.5) * W * 0.6, yc + (r() - 0.5) * W * 0.4, 3, 2);
+      } else this.dmgPatch(g, 2, hx, yc, Math.min(140, (b.x1 - b.x0) * 0.9, h * 1.2), r() < 0.5);
+      return;
+    }
     if (b.kind === 'metal') {
       // a dent: a crumpled hollow, the ribs bent in, bare metal scraped bright along the rim
       const W = 46, H = Math.min(56, h * 0.4), pts: [number, number][] = [];
@@ -3425,6 +3528,9 @@ export class Game {
       g.restore();
     } else if (f.kind === 'dust') {
       g.fillStyle = `rgba(220,210,230,${0.55 * (1 - k)})`; g.beginPath(); g.arc(x, y, f.s * (1 + k), 0, Math.PI * 2); g.fill();
+    } else if (f.kind === 'gem') {
+      const F = ART.atlas.firefx; if (F) drawFrameX(g, F, 11, x, y, f.f! < 0, f.s, f.s, f.rot!, Math.min(1, (1 - k) * 3), 70);
+      if (f.z === 0 && Math.floor(this.time * 12 + f.rot!) % 5 === 0) { g.fillStyle = '#ffffff'; g.fillRect(x - 1, y - 6, 2, 5); g.fillRect(x - 3, y - 4, 6, 1); }
     } else if (f.kind === 'shard') {
       g.save(); g.translate(x, y); g.rotate(f.rot!); g.fillStyle = f.c!; g.strokeStyle = '#2a140a'; g.lineWidth = 2; g.fillRect(-f.s, -f.s / 3, f.s * 2, f.s * 0.66); g.strokeRect(-f.s, -f.s / 3, f.s * 2, f.s * 0.66); g.restore();
     } else if (f.kind === 'ring') {

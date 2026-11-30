@@ -2,9 +2,9 @@
 """Write src/extras.ts: extra animation sheets (if cut) appended to each character's atlas, in order."""
 import os
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-ORDER = {'kat': ['kat_walk', 'kat_act', 'kat_x2', 'kat_x3', 'kat_x4', 'kat_run', 'kat_sal', 'kat_sl', 'kat_ix', 'kat_sx', 'kat_th'], 'brick': ['brick_walk', 'brick_act', 'brick_x2', 'brick_x3', 'brick_x4', 'brick_run', 'brick_sal', 'brick_ix', 'brick_sx', 'brick_th'], 'rivet': ['rivet_x', 'rivet_t', 'rivet_tt'], 'strobe': ['strobe_x', 'strobe_t', 'strobe_tt'], 'spoke': ['spoke_x', 'spoke_t', 'spoke_tt'], 'bulkhead': ['bulkhead_x', 'bulkhead_f', 'bulkhead_tt'],
+ORDER = {'kat': ['kat_walk', 'kat_act', 'kat_x2', 'kat_x3', 'kat_x4', 'kat_run', 'kat_sal', 'kat_sl', 'kat_ix', 'kat_sx', 'kat_th'], 'brick': ['brick_walk', 'brick_act', 'brick_x2', 'brick_x3', 'brick_x4', 'brick_run', 'brick_sal', 'brick_ix', 'brick_sx', 'brick_th'], 'rivet': ['rivet_x', 'rivet_t', 'rivet_tt'], 'strobe': ['strobe_x', 'strobe_t', 'strobe_tt'], 'spoke': ['spoke_x', 'spoke_t', 'spoke_tt'], 'bulkhead': ['bulkhead_x', 'bulkhead_f', 'bulkhead_tt', 'bulkhead_c'],
          # new characters: the first sheet is the base sheet
-         'vixie': ['vixie', 'vixie_x', 'vixie_tt'], 'static': ['static', 'static_x', 'static_tt'], 'grease': ['grease', 'grease_x', 'grease_tt'], 'mama': ['mama', 'mama_x', 'mama_f', 'mama_tt'], 'weapons': ['weapons'], 'dot': ['dot'], 'heli': ['heli'], 'hazards': ['hazards'], 'sky': ['sky'], 'hook': ['hook', 'hook_tt'], 'kane': ['kane', 'kane_tt']}
+         'vixie': ['vixie', 'vixie_x', 'vixie_tt'], 'static': ['static', 'static_x', 'static_tt'], 'grease': ['grease', 'grease_x', 'grease_tt'], 'mama': ['mama', 'mama_x', 'mama_f', 'mama_tt', 'mama_c'], 'weapons': ['weapons'], 'dot': ['dot'], 'heli': ['heli'], 'hazards': ['hazards'], 'sky': ['sky'], 'hook': ['hook', 'hook_tt'], 'kane': ['kane', 'kane_tt']}
 imp, rows, names_out = [], [], []
 for base, names in ORDER.items():
     have = []
