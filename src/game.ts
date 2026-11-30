@@ -515,6 +515,12 @@ export class Game {
       const sdir = stair ? Math.sign(stair.sx![1] - stair.sx![0]) : 0;
       const vy = stair ? (p.y || -p.x * sdir) : p.y;
       if (ladder) { mx = 0; my = vy * (stair ? 140 : 90) * dt; }
+      // walking straight up or down off the foot of a flight of stairs: carry on along its slope across the floor (no sharp turn at the bottom)
+      if (!ladder && my && !p.x) for (const r of this.room.floors) {
+        if (!r.sx || h.y < r.y1 - 2 || h.y > r.y1 + 240) continue;
+        const k = -(r.sx[1] - r.sx[0]) / (r.y1 - r.y0), ext = stairX(r, h.y);
+        if (Math.abs(h.x - ext) < 30) { mx = my * k + (ext - h.x) * Math.min(1, dt * 10); if (mx) h.face = mx > 0 ? 1 : -1; break; }
+      }
       if (stair && vy) h.face = Math.sign(sdir * -vy) || h.face;
       else if (p.x) { const f = p.x > 0 ? 1 : -1; if (f !== h.face && !ladder) h.turnT = 0.09; h.face = f; }
       const moving = !!(mx || my);
@@ -1552,11 +1558,9 @@ export class Game {
   // how a wave's thug arrives: walking on from either side, a running jump in, or dropping from above outdoors (the rooftop mostly jumps)
   entryMode(s: Spawn, w: Wave): string {
     if (ENEMIES[s.type]?.boss || s.enter === 'door' || s.enter === 'here' || w.boss || this.room.id === 'test') return s.enter || 'here';
-    const r = Math.random(), out = ['street', 'alley', 'roof', 'quay', 'stacks', 'crane', 'ship'].includes(this.room.id);
-    if (this.room.id === 'roof') return r < 0.38 ? 'leap' : r < 0.6 ? 'drop' : r < 0.8 ? 'left' : 'right';
-    if (r < 0.2) return 'leap';
-    if (out && r < 0.32) return 'drop';
-    return r < 0.66 ? 'left' : 'right';
+    if (w.side) return w.side;   // a wave that must come from one side (the alley's fire escape: from the right only)
+    // walking on from either side (Philip 30 Nov: no jumping or dropping in)
+    return Math.random() < 0.5 ? 'left' : 'right';
   }
   wakeGang(wave: number) {
     let first = true;
@@ -1715,10 +1719,10 @@ export class Game {
     let x = h.x + h.face * 230, y = h.y;
     if (!this.walkable(x, y)) x = h.x - h.face * 230; if (!this.walkable(x, y)) x = h.x;
     if (type === 'dummy') {
-      const e = this.spawnEnemy('rivet', x, y, 'drop', -1, 0); e.dummy = true; e.weapon = null; e.hp = e.maxHp = e.hpTrail = 2000;
+      const e = this.spawnEnemy('rivet', x, y, 'here', -1, 0); e.dummy = true; e.weapon = null; e.hp = e.maxHp = e.hpTrail = 2000;
       e.def = { ...e.def, name: 'TRAINING DUMMY' }; return e;
     }
-    const e = this.spawnEnemy(type, x, y, ENEMIES[type].boss ? 'here' : 'drop', -1, Math.floor(Math.random() * 4));
+    const e = this.spawnEnemy(type, x, y, ENEMIES[type].boss ? 'here' : 'right', -1, Math.floor(Math.random() * 4));
     return e;
   }
   // a thug kicks the door open: splinters, dust and a flash

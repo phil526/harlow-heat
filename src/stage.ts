@@ -2,7 +2,7 @@
 // sk: a floor that slopes up to the left (y0/y1 hold at x1 and shift by sk per pixel to the left), e.g. a curved balcony seen at an angle
 export interface Rect { x0: number; y0: number; x1: number; y1: number; ladder?: boolean; sx?: [number, number]; sk?: number; step?: [number, number] }
 export interface Spawn { type: string; x: number; y: number; delay?: number; enter?: 'left' | 'right' | 'drop' | 'door' | 'here'; v?: number }
-export interface Wave { trigger: Rect; cam?: [number, number]; spawns: Spawn[]; say?: string; boss?: boolean }
+export interface Wave { trigger: Rect; cam?: [number, number]; spawns: Spawn[]; say?: string; boss?: boolean; side?: 'left' | 'right' }
 export interface Exit { r: Rect; to: string; spawn: [number, number]; spawnDX?: number; mode: 'walk' | 'up' | 'down'; label?: string; arrow?: 'up' | 'down' | 'left' | 'right'; mark?: [number, number]; always?: boolean; afterWave?: number; hidden?: boolean; face?: number; sound?: string; fall?: boolean }
 // step-by-step route up a tall room: when the next goal is higher up, the hint points at the next flight of stairs / ladder
 // for whichever level you are on. ladder = you are on stairs or a ladder; stair = draw glowing steps from foot to top.
@@ -137,9 +137,9 @@ room({
   start: [180, 1440],
   props: [{ type: 'bin', x: 609, y: 1395, drop: 'soda' }, { type: 'crate', x: 969, y: 1420, drop: 'pipe' }, { type: 'crate', x: 519, y: 904, drop: 'chicken' }, { type: 'drum', x: 689, y: 545, drop: 'cash' }],
   waves: [
-    { trigger: R(200, 1340, 1400, 1600), cam: [166, 996], spawns: [{ type: 'rivet', x: 889, y: 1430, enter: 'drop' }, { type: 'strobe', x: 0, y: 1470, enter: 'right', delay: 1.2, v: 1 }, { type: 'rivet', x: 0, y: 1400, enter: 'left', delay: 2.6, v: 2 }] },
-    { trigger: R(0, 880, 1293, 925), cam: [240, 538], say: 'WATCH YOUR STEP!', spawns: [{ type: 'spoke', x: 989, y: 904, enter: 'drop', v: 1 }, { type: 'rivet', x: 739, y: 900, enter: 'drop', delay: 1.4, v: 3 }, { type: 'rivet', x: 1119, y: 908, enter: 'drop', delay: 3 }] },
-    { trigger: R(0, 522, 1293, 565), cam: [240, 178], spawns: [{ type: 'vixie', x: 569, y: 545, enter: 'drop', v: 2 }, { type: 'spoke', x: 909, y: 545, enter: 'drop', delay: 1, v: 3 }, { type: 'rivet', x: 469, y: 548, enter: 'drop', delay: 2.8, v: 1 }] },
+    { side: 'right', trigger: R(200, 1340, 1400, 1600), cam: [166, 996], spawns: [{ type: 'rivet', x: 889, y: 1430, enter: 'drop' }, { type: 'strobe', x: 0, y: 1470, enter: 'right', delay: 1.2, v: 1 }, { type: 'rivet', x: 0, y: 1400, enter: 'left', delay: 2.6, v: 2 }] },
+    { side: 'right', trigger: R(0, 880, 1293, 925), cam: [240, 538], say: 'WATCH YOUR STEP!', spawns: [{ type: 'spoke', x: 989, y: 904, enter: 'drop', v: 1 }, { type: 'rivet', x: 739, y: 900, enter: 'drop', delay: 1.4, v: 3 }, { type: 'rivet', x: 1119, y: 908, enter: 'drop', delay: 3 }] },
+    { side: 'right', trigger: R(0, 522, 1293, 565), cam: [240, 178], spawns: [{ type: 'vixie', x: 569, y: 545, enter: 'drop', v: 2 }, { type: 'spoke', x: 909, y: 545, enter: 'drop', delay: 1, v: 3 }, { type: 'rivet', x: 469, y: 548, enter: 'drop', delay: 2.8, v: 1 }] },
   ],
   exits: [
     { r: R(0, 1388, 30, 1530), to: 'street', spawn: [5294, 715], mode: 'walk', arrow: 'left', mark: [60, 1330], label: 'STREET', always: true, face: 1 },
