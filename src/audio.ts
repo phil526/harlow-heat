@@ -108,6 +108,10 @@ export function play(name: string) {
     case 'rev': tone(t, 0.9, 60, 180, 0.35, 'sawtooth'); tone(t + 0.5, 0.7, 120, 90, 0.25, 'sawtooth'); noise(t, 0.9, 300, 1, 0.3, 'lowpass'); break;
     case 'ko': tone(t, 0.8, 300, 60, 0.4, 'sawtooth'); noise(t, 0.6, 800, 0.6, 0.4); break;
     case 'block': tone(t, 0.07, 520, 380, 0.35, 'square'); noise(t, 0.06, 3200, 3, 0.35); break;
+    // a pane of glass bursting: a bright crack, a hiss of breaking glass, then shards tinkling down
+    case 'shatter': noise(t, 0.08, 5200, 0.8, 1, 'highpass'); noise(t, 0.55, 3600, 1.2, 0.6, 'bandpass', sfxBus, 7000); noise(t + 0.03, 0.3, 1800, 0.9, 0.35);
+      for (let i = 0; i < 18; i++) { const f = 2600 + Math.random() * 5200, d = 0.04 + Math.random() * 0.9; tone(t + d, 0.05 + Math.random() * 0.09, f, f * 0.97, 0.1 - d * 0.06, 'sine'); } break;
+    case 'glass': noise(t, 0.3, 4200, 1, 0.5, 'bandpass', sfxBus, 7000); for (let i = 0; i < 8; i++) { const f = 2800 + Math.random() * 4500; tone(t + Math.random() * 0.4, 0.06, f, f * 0.97, 0.08, 'sine'); } break;
     case 'skid': noise(t, 0.45, 2400, 4, 0.35, 'bandpass', sfxBus, 900); break;
     case 'bell': [0, 0.18].forEach((d) => tone(t + d, 0.14, 960, 940, 0.2, 'square')); break;
     case 'thunder': noise(t, 1.6, 220, 0.7, 0.9, 'lowpass', sfxBus, 60); noise(t, 0.2, 1800, 0.6, 0.4, 'lowpass'); break;

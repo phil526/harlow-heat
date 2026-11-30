@@ -168,7 +168,7 @@ const ARMABLE = new Set(['static']);
 
 let stairCv: HTMLCanvasElement | null = null;
 export class Game {
-  room!: Room; heroes: Hero[] = []; enemies: Enemy[] = []; props: Prop[] = []; motos: Prop[] = []; bikeThisWave = false; items: Item[] = []; fx: Fx[] = []; drawN = 0;
+  room!: Room; heroes: Hero[] = []; enemies: Enemy[] = []; props: Prop[] = []; motos: Prop[] = []; bikePair: string | null = null; bikeN = 0; items: Item[] = []; fx: Fx[] = []; drawN = 0;
   cam = { x: 0, y: 0 }; lock: { x: number; y: number } | null = null; waveI = 0; waveLive = false; pending: { at: number; s: any; wave: number }[] = [];
   time = 0; timer = 99; timerAcc = 0; hitstop = 0; quake = 0; fade = 1; fadeDir = -1; nextRoom: { exit: Exit; t: number; kind: string; glass: boolean } | null = null;
   // the hole the hero smashes in the skylight on the way down to the cinema
@@ -224,7 +224,7 @@ export class Game {
       if (exit && exit.face) h.face = exit.face;
       h.fadeOut = 0;
       if (exit && h.state !== 'dead' && !h.out) {
-        if (exit.fall) { h.set('dropin'); h.z = 520 + i * 120; h.vz = -200; h.invuln = 0; }
+        if (exit.fall) { h.set('dropin'); h.z = 520 + i * 120; h.vz = -200; h.invuln = 0; if (!i) sfx.play('shatter'); }
         else { h.set('arrive'); h.arrive = exit.sound === 'climb' ? 'climb' : exit.mode === 'walk' ? 'walk' : 'door'; h.fadeOut = 1; h.invuln = 0; if (h.arrive === 'door') h.y -= 22; }
       }
     });
@@ -1561,7 +1561,11 @@ export class Game {
       let ok = this.walkable(tx, y) && this.walkable(tx - side * 130, y);
       for (let k = 0; ok && k <= 8; k++) { const xx = (side < 0 ? L + 10 : L + VW - 10) + (tx - (side < 0 ? L + 10 : L + VW - 10)) * k / 8; if (!this.walkable(xx, y)) ok = false; }
       e.x = sx; e.entering = true; e.face = -side;
-      if (ok) { e.moto = { tx, ph: 0, t: 0, v: 560 }; sfx.play('rev'); }
+      // the second of a pair rides a lane apart and pulls up a bike-length further back
+      const mate = this.enemies.find((o) => o.moto && o.face === e.face);
+      if (mate && ok) { for (const dy of [50, -50, 90, -90]) if (Math.abs(mate.y - y) < 40 && this.walkable(tx - side * 150, y + dy)) { e.y = y + dy; break; } }
+      if (mate && ok) { const t2 = tx + (side < 0 ? -150 : 150); if (this.walkable(t2, e.y)) (e as any)._tx = t2; }
+      if (ok) { e.moto = { tx: (e as any)._tx ?? tx, ph: 0, t: 0, v: 560 }; sfx.play('rev'); }
       else e.x = side < 0 ? L - 80 : L + VW + 80;
     }
     else if (enter === 'drop') { const tx = this.landX(x, y); if (tx !== null) e.x = tx; e.z = 520; e.set('drop'); }
@@ -1607,7 +1611,8 @@ export class Game {
     if (s.roof) return 'drop';   // dropping off the roof onto the alley's first landing (Philip 30 Nov 18:47)
     if (w.side) return w.side;   // a wave that must come from one side (the alley's fire escape: from the right only)
     // now and then a punk or biker roars in on a motorbike (at most one per wave, outdoors on the street-level floors)
-    if (ART.motoFrame[s.type + '0'] !== undefined && !this.bikeThisWave && this.room.bikes && Math.random() < 0.45) { this.bikeThisWave = true; return Math.random() < 0.5 ? 'bikeL' : 'bikeR'; }
+    // bikers ride in as a pair (Philip 30 Nov 19:14), decided per wave when it has two punks or bikers to give them
+    if (this.bikePair && ART.motoFrame[s.type + '0'] !== undefined && this.bikeN < 2) { this.bikeN++; return this.bikePair; }
     // walking on from either side (Philip 30 Nov: no jumping or dropping in)
     return Math.random() < 0.5 ? 'left' : 'right';
   }
@@ -2383,8 +2388,12 @@ export class Game {
       if (this.heroes.some((h) => !h.out && inR(w.trigger, h.x, h.y))) {
         this.waveLive = true; this.lock = w.cam ? { x: clamp(w.cam[0], 0, this.room.w - VW), y: w.cam[1] < 0 ? -1 : clamp(w.cam[1], 0, this.room.h - VH) } : null;
         const pre = this.pre && this.pre.room === this.room.id && this.pre.wave === this.waveI ? this.pre.idx : null;
-        this.bikeThisWave = false;
-        w.spawns.forEach((s, i) => { if (!pre?.has(i)) this.pending.push({ at: s.delay || 0, s: { ...only(s, w), enter: this.entryMode(s, w) }, wave: this.waveI }); });
+        { const can = w.spawns.filter((s, i) => !pre?.has(i) && ART.motoFrame[only(s, w).type + '0'] !== undefined && !s.roof && s.enter !== 'door' && s.enter !== 'here').length;
+          this.bikePair = this.room.bikes && !w.side && !w.boss && can >= 2 && Math.random() < 0.5 ? (Math.random() < 0.5 ? 'bikeL' : 'bikeR') : null; this.bikeN = 0; }
+        let firstBike = -1;
+        w.spawns.forEach((s, i) => { if (pre?.has(i)) return; const o = only(s, w), enter = this.entryMode(o as Spawn, w); let at = s.delay || 0;
+          if (enter === 'bikeL' || enter === 'bikeR') { if (firstBike < 0) firstBike = at; else at = firstBike + 0.45; }
+          this.pending.push({ at, s: { ...o, enter }, wave: this.waveI }); });
         this.wakeGang(this.waveI);
         if (w.say) { this.banner = w.say; this.bannerT = 2; }
       }
@@ -2441,7 +2450,7 @@ export class Game {
           const q = (t - 0.5) / 0.45; h.z = 230 - q * q * 900; h.y = gy; h.frame = h.h3 ? HX3.drop : d.fr.jump;
           if (h.z <= GZ && !nr.glass) {
             // feet hit the pane: it bursts, glass sprays up and rains down the slope, and the hero drops through the hole
-            nr.glass = true; sfx.play('glass'); sfx.play('crash'); this.quake = Math.max(this.quake, 10); this.hitstop = Math.max(this.hitstop, 0.05);
+            nr.glass = true; sfx.play('shatter'); sfx.play('glass'); sfx.play('crash'); this.quake = Math.max(this.quake, 10); this.hitstop = Math.max(this.hitstop, 0.05);
             this.skyHole = { x: h.x, y: gy - GZ, t: 0 };
             for (let i = 0; i < 26; i++) this.fx.push({ kind: 'shard', x: h.x + rnd(-55, 55), y: gy - GZ + rnd(-4, 30), z: rnd(0, 20), vx: rnd(-300, 300), vy: rnd(-10, 40), vz: rnd(150, 560), t: 0, life: rnd(0.7, 1.1), s: rnd(3, 9), c: i % 3 ? '#bfe6ff' : '#ffffff', rot: rnd(0, 6) });
             for (let i = 0; i < 8; i++) this.fx.push({ kind: 'spark', x: h.x + rnd(-40, 40), y: gy - GZ + 2, z: rnd(0, 30), vx: 0, vy: 0, vz: 0, t: 0, life: 0.12, s: 0.5, rot: rnd(0, 6) });
