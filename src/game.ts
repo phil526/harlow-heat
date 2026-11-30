@@ -1948,7 +1948,7 @@ export class Game {
     if (!tgt) { e.frame = d.fr.idle; return; }
     e.cool -= dt;
     // bosses use the arena against you every few seconds
-    if (d.boss && e.hp > 0 && !this.vs && !this.intro) { e.hazT -= dt; if (e.hazT <= 0 && !this.hazards.length && Math.abs(e.x - tgt.x) > 140) { e.hazT = e.rage ? rnd(4.5, 6) : rnd(6.5, 8.5); e.face = Math.sign(tgt.x - e.x) || e.face; e.atk = null; e.set('haz'); return; } }
+    if (d.boss && e.hp > 0 && !this.vs && !this.intro) { e.hazT -= dt; const bh = d.id === 'bulkhead'; if (e.hazT <= 0 && this.hazards.length < (bh ? 2 : 1) && Math.abs(e.x - tgt.x) > (bh ? 90 : 140)) { e.hazT = bh ? (e.rage ? rnd(2.6, 3.6) : rnd(3.6, 5)) : e.rage ? rnd(4.5, 6) : rnd(6.5, 8.5); e.face = Math.sign(tgt.x - e.x) || e.face; e.atk = null; e.set('haz'); return; } }
     // attack tokens: at most 2 enemies pressing one hero (bosses always)
     if (e.token !== tgt) {
       const n = this.enemies.filter((o) => o !== e && o.token === tgt && o.state !== 'down' && !o.gone).length;
@@ -2034,6 +2034,10 @@ export class Game {
     this.quake = 16; sfx.play('slam'); sfx.play('thunder'); this.slamFx(e.x, e.y, 1.8);
     for (let i = 0; i < 3; i++) this.fx.push({ kind: 'ring', x: e.x, y: e.y, z: 0, vx: 0, vy: 0, vz: 0, t: -i * 0.08, life: 0.5, s: a.reach * (0.6 + i * 0.25), c: i ? '#ff8a3a' : '#ffe0a0' });
     for (let i = 0; i < 14; i++) this.dust(e.x + rnd(-a.reach, a.reach), e.y + rnd(-20, 20), 1.4);
+    // in the Roxy the whole ceiling feels it: a chandelier shakes loose over whoever he's after
+    if (e.def.id === 'bulkhead' && this.hazards.length < 2 && Math.random() < (e.rage ? 0.8 : 0.55)) {
+      const t = this.pickTarget(e); if (t) this.hazards.push({ kind: 'chand', x: t.x + rnd(-30, 30), y: t.y, z: 760, vx: 0, vy: 0, t: 0, warn: 1.1, rot: 0, hit: new Set(), landed: false, gone: false });
+    }
     for (const h of this.heroes) {
       if (h.out || h.invuln > 0 || h.z > 24 || ['fall', 'bounce', 'down', 'getup', 'dead', 'respawn', 'dropin', 'landing', 'arrive', 'special', 'super'].includes(h.state)) continue;
       if (Math.abs(h.x - e.x) < a.reach && Math.abs(h.y - e.y) < 70) this.damage(h, a.dmg, e, true, 60, 380);
@@ -2120,7 +2124,13 @@ export class Game {
         this.bubbles = this.bubbles.filter((b) => b.a !== e); this.bubbles.push({ a: e, text: crew?.hazText || (d.id === 'kane' ? 'ROLL OUT!' : 'HOT DELIVERY!'), t: 0, life: 1.3 });
       } else {
         this.hazards.push({ kind: 'chand', cargo: d.id === 'hook', x: tgt ? tgt.x : e.x, y: tgt ? tgt.y : e.y, z: 760, vx: 0, vy: 0, t: 0, warn: 1.0, rot: 0, hit: new Set(), landed: false, gone: false });
-        sfx.play('slam'); this.quake = Math.max(this.quake, 8); this.dust(e.x, e.y, 6);
+        // Bulkhead pounds the floor so hard a second chandelier shakes loose (always once he's raging)
+        if (d.id === 'bulkhead' && (e.rage || Math.random() < 0.5)) {
+          const o = this.heroes.find((h) => h !== tgt && !h.out); const ox = o ? o.x : clamp((tgt ? tgt.x : e.x) + rnd(-1, 1) * 260, this.lockX() + 120, this.lockX() + VW - 120);
+          const oy = o ? o.y : (tgt ? tgt.y : e.y) + rnd(-40, 40);
+          if (this.walkable(ox, oy)) this.hazards.push({ kind: 'chand', x: ox, y: oy, z: 760, vx: 0, vy: 0, t: 0, warn: 1.45, rot: 0, hit: new Set(), landed: false, gone: false });
+        }
+        sfx.play('slam'); this.quake = Math.max(this.quake, d.id === 'bulkhead' ? 14 : 8); this.dust(e.x, e.y, d.id === 'bulkhead' ? 12 : 6);
         this.bubbles = this.bubbles.filter((b) => b.a !== e); this.bubbles.push({ a: e, text: crew?.hazText || (d.id === 'hook' ? 'HEADS UP! CARGO!' : 'LOOK UP!'), t: 0, life: 1.3 });
       }
     }

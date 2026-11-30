@@ -32,7 +32,8 @@ const pick = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)];
 
 // road atlas: lamp 0, hydrant 1, sign 2, billboard 3, cone 4, rail 5, buildings 6-8. traffic atlas: taxi 0, sedan 1, truck 2, bus 3
 // frames in the bike sheets
-export const BF = { straight: 0, leanL: 1, leanR: 2, punchL: 3, punchR: 4, kickL: 5, kickR: 6, crash: 7 };
+export const BF = { straight: 0, leanL: 1, leanR: 2, punchL: 3, punchR: 4, kickL: 5, kickR: 6, crash: 7, glanceL: 8, backL: 9, glanceR: 10, backR: 11 };
+const LOOK = 0.75; // seconds a look over the shoulder lasts
 export interface Rider {
   id: number; kind: 'hero' | 'rival'; name: string; atlas: string; frBase: number; frames?: number[]; // rivals: [straight, lean, attack, fall]
   z: number; x: number; speed: number; maxSpeed: number; accel: number; hp: number; maxHp: number;
@@ -48,6 +49,8 @@ export interface Rider {
   gasAt: number; rev: number; revCool: number; closeT: number; siren: boolean; stunT: number; bumpCool: number; startDone: boolean; bogT: number; whooshCool: number; boss: boolean; wuses: number; bigAir: boolean; bottleCool: number;
   // fair play: attack wind-up, safe time after a knock, soft lanes, kerb rumble
   dismT: number; saluted: boolean; skid: number; skidDir: number; tellT: number; tellKick: boolean; safeT: number; laneTo: number; stickDir: number; stickT: number; edgeT: number; brk: boolean; guard: Rider | null; guardT: number;
+  // a glance over the shoulder at whatever is coming up behind
+  look?: number; lookSide?: number; lookCd?: number;
 }
 interface Car { z: number; x: number; speed: number; k: string; w: number; wrong?: [number, number] }
 
@@ -337,8 +340,22 @@ export class Ride {
       this.say(b, pick(['BURN!', 'HEADS UP!', 'COME AND GET ME!', 'TOO SLOW!'])); sfx.play('swing');
     } else if (Math.abs(ahead) < SEG * 2.5 && dx > 0.3 && dx < 1.3 && !this.lash) { this.lash = { from: b, to: tg, t: 0, hit: false }; this.vCool = rnd(1.8, 2.6); this.say(b, 'EAT CHAIN!'); sfx.play('whoosh'); }
   }
+  // every so often a hero checks over a shoulder: towards a gang rider or car coming up behind if there is one
+  updateLook(r: Rider, dt: number) {
+    if (r.look === undefined) { r.look = 0; r.lookSide = 1; r.lookCd = rnd(3, 5); }
+    if (r.look! > 0) { r.look! -= dt; if (r.act !== 'ride' || r.out || r.finished) r.look = 0; return; }
+    r.lookCd! -= dt;
+    const behind = (z: number) => z < r.z - SEG * 0.5 && z > r.z - SEG * 16;
+    const near = [...this.riders.filter((o) => o.kind === 'rival' && !o.out && behind(o.z)).map((o) => o.x), ...this.cars.filter((c) => !c.wrong && behind(c.z)).map((c) => c.x)];
+    // something new closing in gets a quick look sooner
+    if (near.length && r.lookCd! > 1.2 && Math.random() < dt * 0.5) r.lookCd = 0;
+    if (r.lookCd! > 0 || r.act !== 'ride' || r.out || r.finished || this.state !== 'race' || Math.abs(r.cpu ? 0 : r.pad.x) > 0.3 || r.inAir || r.celebrate > 0) return;
+    const nx = near.length ? near.reduce((a, b) => Math.abs(b - r.x) < Math.abs(a - r.x) ? b : a) : r.x + rnd(-1, 1);
+    r.lookSide = nx < r.x ? -1 : 1; r.look = LOOK; r.lookCd = near.length ? rnd(3.5, 6) : rnd(6, 10);
+  }
   updateRider(r: Rider, dt: number, racing: boolean) {
     r.actT += dt; if (r.flash > 0) r.flash -= dt;
+    if (r.kind === 'hero') this.updateLook(r, dt);
     r.tauntCool -= dt; if (r.bubble) { r.bubble.t += dt; if (r.bubble.t > 1.8) r.bubble = null; }
     if (r.kind === 'hero' && r.finished && !this.timeUp && r.act === 'ride' && r.speed < MAXS * 0.06 && (r.skid >= 1 || r.dismT > 0)) r.dismT += dt; // stopped past the line: off the bike for the salute
     // past the line: lay the bike into a skid, back wheel stepping out, rubber smoke, until it stops side-on
@@ -1042,7 +1059,7 @@ export class Ride {
     drawFrameX(g, heroA, r.actT > 0.18 && r.actT < 0.36 ? HX2.wall : HX2.air, x, y, r.actSide < 0, hk, hk, 0);
   }
   drawRider(g: CanvasRenderingContext2D, r: Rider, sx: number, sy: number, sc: number, clip: number) {
-    let f: number, flip = false;
+    let f: number, flip = false; const a0 = ART.atlas[r.atlas] || { frames: [] };
     if (r.kind === 'hero') {
       f = BF.straight;
       const steer = r.cpu ? 0 : r.pad.x;
@@ -1050,6 +1067,7 @@ export class Ride {
       else if (r.act === 'punch' || (r.act === 'grab' && r.name === 'BRICK')) f = r.actSide < 0 ? BF.punchL : BF.punchR;
       else if (r.act === 'kick') f = r.actSide < 0 ? BF.kickL : BF.kickR;
       else if (steer < -0.3) f = BF.leanL; else if (steer > 0.3) f = BF.leanR;
+      else if (r.look && r.look > 0 && a0.frames.length > BF.backR) { const p = 1 - r.look / LOOK, full = p > 0.22 && p < 0.78; f = r.lookSide! < 0 ? (full ? BF.backL : BF.glanceL) : (full ? BF.backR : BF.glanceR); }
     } else {
       f = r.frBase + (r.act === 'crash' || r.out ? 3 : r.act === 'punch' || r.act === 'kick' ? 2 : Math.abs(this.seg(r.z).curve) > 1 ? 1 : 0);
       flip = r.act === 'punch' || r.act === 'kick' ? r.actSide < 0 : this.seg(r.z).curve < -1;
