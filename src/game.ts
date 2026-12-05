@@ -17,6 +17,10 @@ import { Pad, blankPad, rumble } from './input';
 import { STAGE, Room, Rect, Wave, Exit, Spawn } from './stage';
 import { ART } from './assets';
 import * as sfx from './audio';
+import './pfx.js';
+declare const PFX: { add(id: string, x: number, y: number, o?: any): any; step(dt: number): void; drawCtx(g: CanvasRenderingContext2D, w: number, h: number, cx: number, cy: number, s: number): void; clear(): void };
+// pixelfx (patch-gg/pixelfx, MIT) effects are pixel-sized for small sprites, so they play at half scale and draw 2x
+const pfx = (id: string, x: number, y: number, o?: any) => PFX.add(id, x / 2, y / 2, o);
 
 export const VW = 960, VH = 540;
 const GRAV = 2000;
@@ -210,7 +214,7 @@ export class Game {
   enterRoom(id: string, exit: Exit | null) {
     this.skyHole = null;
     const room = STAGE.rooms[id];
-    this.room = room; this.pre = null; this.enemies = []; this.motos = []; this.items = []; this.fx = []; this.pending = []; this.shots = []; this.fires = []; this.bubbles = []; this.hazards = []; sfx.intense(false); this.lock = null; this.waveLive = false;
+    PFX.clear(); this.room = room; this.pre = null; this.enemies = []; this.motos = []; this.items = []; this.fx = []; this.pending = []; this.shots = []; this.fires = []; this.bubbles = []; this.hazards = []; sfx.intense(false); this.lock = null; this.waveLive = false;
     const done = this.roomsDone.has(id);
     this.waveI = done ? room.waves.length : this.waveProg[id] || 0;
     this.props = this.visited.has(id) ? [] : room.props.map((p) => { const o = new Prop(p.type, p.drop); o.x = p.x; o.y = p.y; o.atlas = ART.atlas.props; return o; });
@@ -354,7 +358,7 @@ export class Game {
     for (const p of this.props) this.updateBody(p, dt);
     for (const it of this.items) { this.updateBody(it, dt); it.life -= dt; if (it.life < 0) it.gone = true; }
     this.enemies = this.enemies.filter((e) => !e.gone); this.props = this.props.filter((p) => !p.gone); this.items = this.items.filter((i) => !i.gone);
-    this.updateFx(dt);
+    this.updateFx(dt); PFX.step(dt);
     this.updateWaves(dt);
     this.updateExits();
     // camera
@@ -1411,6 +1415,7 @@ export class Game {
         it.gone = true; h.hp = Math.min(h.maxHp, h.hp + info.heal); h.score += info.score + 200; this.stats.items++;
         this.fx.push({ kind: 'text', x: h.x, y: h.y, z: h.height + 20, vx: 0, vy: 0, vz: 60, t: 0, life: 1.2, s: 1, text: info.label, c: '#ffe14a' });
         sfx.play('pickup');
+        if (info.heal) pfx('holy/heal', h.x, h.y - h.z, { palette: 'heal' }); else pfx('pickups/collect-burst', it.x, it.y - 20, { palette: 'gold' });
         if (h.hx && (h.state === 'idle' || h.state === 'walk')) h.set('scoop');
       }
     }
@@ -1704,7 +1709,7 @@ export class Game {
     if (t > 1 && this.heroes.some((h) => !h.cpu && (h.pad.attackP || h.pad.startP))) { if (!I.landed) this.introLand(I); this.endIntro(); return; }
     for (const a of [...this.heroes, ...this.enemies]) this.tickAnim(a, dt);
     for (const b2 of this.bubbles) b2.t += dt; this.bubbles = this.bubbles.filter((x) => x.t < x.life && !x.a.gone);
-    this.updateFx(dt); this.amb.update(dt, this); this.fgl.update(dt, this);
+    this.updateFx(dt); PFX.step(dt); this.amb.update(dt, this); this.fgl.update(dt, this);
     const c = this.camTarget(); this.cam.x += (c.x - this.cam.x) * Math.min(1, dt * 6); this.cam.y += (c.y - this.cam.y) * Math.min(1, dt * 6);
   }
   endIntro() {
@@ -1898,7 +1903,7 @@ export class Game {
     }
     if (st === 'down') {
       { const F = this.fallF(e); e.frame = F ? F[4] : d.fr.down; } this.slide(e, dt, 4.5);
-      if (e.hp <= 0) { if (e.t > 1.4) { e.gone = true; } if (e.t > 0.2 && !e.invuln) { e.invuln = 9; } return; }
+      if (e.hp <= 0) { if (e.t > 1.4) { e.gone = true; if (!d.boss) pfx('spawn/poof', e.x, e.y - 14); } if (e.t > 0.2 && !e.invuln) { e.invuln = 9; } return; }
       if (e.t > (d.boss ? 0.6 : 0.75)) { e.set('getup'); }
       return;
     }
@@ -2807,6 +2812,7 @@ export class Game {
       if (sh.kind === 'wave') this.drawWave(g, x, y, sh.t, Math.sign(sh.vx)); else if (sh.kind === 'spark') this.drawSpark(g, x, y, sh.t, Math.sign(sh.vx)); else if (sh.kind === 'wheel') this.drawWheel(g, x, y - 40, sh.rot, 40); else if (sh.kind === 'bike') { const M = ART.atlas.moto; if (M) drawFrameX(g, M, ART.motoFrame[sh.rider + '5'] ?? 0, x, y, sh.vx < 0, 1, 1, sh.rot, 1, 70); } else if (sh.kind === 'molotov') this.drawWeapon(g, 'molotov', x, y, sh.rot, 1, 0.5); else this.drawWeapon(g, 'knife', x - Math.sign(sh.vx) * 20, y, 0, Math.sign(sh.vx), 0);
     }
     for (const f of this.fx) this.drawFx(g, f, cx, cy);
+    PFX.drawCtx(g, Math.ceil(VW / 2), Math.ceil(VH / 2), cx / 2, cy / 2, 2);
     if (this.intro) this.drawIntroWorld(g, cx, cy);
     for (const b of this.bubbles) this.drawBubble(g, b, cx, cy);
     // foreground overlay (e.g. railings)
