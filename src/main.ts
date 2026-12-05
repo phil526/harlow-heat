@@ -2,7 +2,7 @@ import { loadAll, ART, needStage, stageLoaded } from './assets';
 import { Game, Hero, VW, VH } from './game';
 import { HEROES, OUTFITS, WEAPONS, ENEMIES, HX2 } from './defs';
 import { skinButtons } from './buttons';
-import { pollInput, initTouch, Device, testInput, blankPad, touch } from './input';
+import { pollInput, initTouch, Device, testInput, blankPad, touch, applyDpad } from './input';
 import * as sfx from './audio';
 import { drawFrame, drawFrameX } from './sprites';
 import { Ride, RIDE_LEGS } from './ride';
@@ -357,23 +357,24 @@ function drawInfo() {
   L.forEach((s, i) => text(s, 16, 146 + i * 15, 8, '#7cff8a', 'left'));
 }
 // pause menu: big tappable boxes (RESUME / GOD MODE / QUIT TO TITLE) for touch screens
-const PAUSE_ITEMS = ['RESUME', 'GOD MODE', 'QUIT TO TITLE'];
+const PAUSE_ITEMS = ['RESUME', 'GOD MODE', 'TOUCH', 'QUIT TO TITLE'];
+function toggleDpad() { S.dpad = !S.dpad; saveSettings(); applyDpad(); sfx.play('menuMove'); }
 function pauseTap() {
   if (!tap) return -1; const p = tap; tap = null;
-  for (let i = 0; i < PAUSE_ITEMS.length; i++) { const y = 240 + i * 64; if (Math.abs(p.x - VW / 2) < 190 && p.y > y - 30 && p.y < y + 26) return i; }
+  for (let i = 0; i < PAUSE_ITEMS.length; i++) { const y = 230 + i * 60; if (Math.abs(p.x - VW / 2) < 190 && p.y > y - 30 && p.y < y + 26) return i; }
   return -1;
 }
 function drawPause() {
   g.fillStyle = 'rgba(10,4,25,0.75)'; g.fillRect(0, 0, VW, VH);
   text('PAUSED', VW / 2, 170, 30, '#ffe14a');
   PAUSE_ITEMS.forEach((s0, i) => {
-    const s = s0;
-    const y = 240 + i * 64, on = pauseSel === i;
+    const s = s0 === 'TOUCH' ? 'TOUCH: ' + (S.dpad ? 'D-PAD' : 'JOYSTICK') : s0;
+    const y = 230 + i * 60, on = pauseSel === i;
     g.fillStyle = on ? 'rgba(255,225,74,0.22)' : 'rgba(255,255,255,0.08)'; g.fillRect(VW / 2 - 190, y - 30, 380, 52);
     g.strokeStyle = on ? '#ffe14a' : 'rgba(255,255,255,0.35)'; g.lineWidth = 3; g.strokeRect(VW / 2 - 190, y - 30, 380, 52);
     text(s, VW / 2, y + 8, 16, on ? '#ffe14a' : '#e8e0ff');
   });
-  if (touch.active) text('TAP AN OPTION', VW / 2, 450, 10, '#a89cc8');
+  if (touch.active) text('TAP AN OPTION', VW / 2, 488, 10, '#a89cc8');
 }
 function updateGame(devs: Device[], dt: number) {
   const gm = game!;
@@ -384,10 +385,11 @@ function updateGame(devs: Device[], dt: number) {
   if (godOpen && paused) { updateGod(devs); return; }
   if (owner && !gm.result) { paused = !paused; pauseSel = 0; sfx.play('menuMove'); }
   if (paused) {
-    const ti = pauseTap(); if (ti === 0) { paused = false; sfx.play('menuOk'); return; } if (ti === 1) { openGodPanel(); return; } if (ti === 2) { scene = 'title'; game = null; sfx.play('menuOk'); return; }
+    const ti = pauseTap(); if (ti === 0) { paused = false; sfx.play('menuOk'); return; } if (ti === 1) { openGodPanel(); return; } if (ti === 2) { toggleDpad(); return; } if (ti === 3) { scene = 'title'; game = null; sfx.play('menuOk'); return; }
     for (const d of devs) {
       if (d.pad.upP || d.pad.downP) { pauseSel = (pauseSel + (d.pad.downP ? 1 : PAUSE_ITEMS.length - 1)) % PAUSE_ITEMS.length; sfx.play('menuMove'); }
-      if (d.pad.attackP || d.pad.jumpP) { if (pauseSel === 0 || d.pad.jumpP) paused = false; else if (pauseSel === 1) { openGodPanel(); return; } else { scene = 'title'; game = null; } sfx.play('menuOk'); return; }
+      if ((d.pad.leftP || d.pad.rightP) && pauseSel === 2) toggleDpad();
+      if (d.pad.attackP || d.pad.jumpP) { if (pauseSel === 2 && !d.pad.jumpP) { toggleDpad(); return; } if (pauseSel === 0 || d.pad.jumpP) paused = false; else if (pauseSel === 1) { openGodPanel(); return; } else { scene = 'title'; game = null; } sfx.play('menuOk'); return; }
     }
     return;
   }
@@ -450,9 +452,10 @@ function updateRide(devs: Device[], dt: number) {
     sfx.engine(0);
     for (const d of devs) {
       if (d.pad.upP || d.pad.downP) { pauseSel = (pauseSel + (d.pad.downP ? 1 : PAUSE_ITEMS.length - 1)) % PAUSE_ITEMS.length; sfx.play('menuMove'); }
-      if (d.pad.attackP || d.pad.jumpP) { if (pauseSel === 0 || d.pad.jumpP) paused = false; else if (pauseSel === 1) { openGodPanel(); return; } else { scene = 'title'; ride = null; sfx.stopMusic(); sfx.engine(0); } sfx.play('menuOk'); return; }
+      if ((d.pad.leftP || d.pad.rightP) && pauseSel === 2) toggleDpad();
+      if (d.pad.attackP || d.pad.jumpP) { if (pauseSel === 2 && !d.pad.jumpP) { toggleDpad(); return; } if (pauseSel === 0 || d.pad.jumpP) paused = false; else if (pauseSel === 1) { openGodPanel(); return; } else { scene = 'title'; ride = null; sfx.stopMusic(); sfx.engine(0); } sfx.play('menuOk'); return; }
     }
-    const ti = pauseTap(); if (ti === 0) { paused = false; sfx.play('menuOk'); } if (ti === 1) { openGodPanel(); return; } if (ti === 2) { scene = 'title'; ride = null; sfx.stopMusic(); sfx.engine(0); sfx.play('menuOk'); }
+    const ti = pauseTap(); if (ti === 0) { paused = false; sfx.play('menuOk'); } if (ti === 1) { openGodPanel(); return; } if (ti === 2) { toggleDpad(); return; } if (ti === 3) { scene = 'title'; ride = null; sfx.stopMusic(); sfx.engine(0); sfx.play('menuOk'); }
     return;
   }
   const pads: Record<string, any> = {}; for (const d of devs) pads[d.id] = d.pad;
@@ -796,10 +799,10 @@ function drawScores(hl: number) {
 function padName(b: number) { return (['A / CROSS', 'B / CIRCLE', 'X / SQUARE', 'Y / TRIANGLE', 'LB / L1', 'RB / R1', 'LT / L2', 'RT / R2', 'BACK', 'START', 'L-STICK', 'R-STICK'] as string[])[b] || 'BUTTON ' + b; }
 function openMenu(i: number) { sfx.play('menuOk'); if (MENU[i] === 'CONTROLS') scene = 'help'; else if (MENU[i] === 'HIGH SCORES') scene = 'scores'; else { scene = 'options'; optSel = 0; remap = null; } }
 let optSel = 0; let remap: { dev: 'kbA' | 'kbB' | 'pad'; i: number; wait: number } | null = null;
-const OPT = ['DIFFICULTY', 'MUSIC', 'EFFECTS', 'VOICES', 'SHAKE + FLASHES', 'TUTORIAL HINTS', 'KEYBOARD 1 KEYS', 'KEYBOARD 2 KEYS', 'CONTROLLER BUTTONS', 'RESET CONTROLS', 'BACK'];
+const OPT = ['DIFFICULTY', 'MUSIC', 'EFFECTS', 'VOICES', 'SHAKE + FLASHES', 'TUTORIAL HINTS', 'TOUCH CONTROLS', 'KEYBOARD 1 KEYS', 'KEYBOARD 2 KEYS', 'CONTROLLER BUTTONS', 'RESET CONTROLS', 'BACK'];
 function optValue(i: number) {
   const pct = (v: number) => Math.round(v * 100) + '%';
-  return [DIFFS[S.diff], pct(S.music), pct(S.sfx), pct(S.voice), S.shake ? 'ON' : 'OFF', S.hints ? (S.hintsSeen ? 'ON (SEEN)' : 'ON') : 'OFF', 'CHANGE', 'CHANGE', 'CHANGE', '', ''][i];
+  return [DIFFS[S.diff], pct(S.music), pct(S.sfx), pct(S.voice), S.shake ? 'ON' : 'OFF', S.hints ? (S.hintsSeen ? 'ON (SEEN)' : 'ON') : 'OFF', S.dpad ? 'D-PAD' : 'JOYSTICK', 'CHANGE', 'CHANGE', 'CHANGE', '', ''][i];
 }
 function applyVolumes() { sfx.setVolumes(S.sfx, S.music * 0.64, S.voice); }
 function optChange(i: number, d: number) {
@@ -807,13 +810,14 @@ function optChange(i: number, d: number) {
   if (i === 0) S.diff = (S.diff + d + 3) % 3;
   else if (i === 1) S.music = step(S.music); else if (i === 2) S.sfx = step(S.sfx); else if (i === 3) S.voice = step(S.voice);
   else if (i === 4) S.shake = !S.shake; else if (i === 5) { if (S.hints && S.hintsSeen) S.hintsSeen = false; else S.hints = !S.hints; }
+  else if (i === 6) { S.dpad = !S.dpad; applyDpad(); }
   else return false;
   applyVolumes(); saveSettings(); sfx.play(i === 3 ? 'pickup' : 'select'); return true;
 }
 function optPick(i: number) {
-  if (i >= 6 && i <= 8) { remap = { dev: (['kbA', 'kbB', 'pad'] as const)[i - 6], i: 0, wait: 0.25 }; clearLast(); sfx.play('menuOk'); }
-  else if (i === 9) { resetControls(); sfx.play('menuOk'); }
-  else if (i === 10) { scene = 'title'; sfx.play('menuMove'); }
+  if (i >= 7 && i <= 9) { remap = { dev: (['kbA', 'kbB', 'pad'] as const)[i - 7], i: 0, wait: 0.25 }; clearLast(); sfx.play('menuOk'); }
+  else if (i === 10) { resetControls(); sfx.play('menuOk'); }
+  else if (i === 11) { scene = 'title'; sfx.play('menuMove'); }
   else optChange(i, 1);
 }
 function updateOptions(devs: Device[]) {
@@ -831,8 +835,8 @@ function updateOptions(devs: Device[]) {
     return;
   }
   if (tap) {
-    const p = tap; tap = null; const i = Math.round((p.y - 120) / 34);
-    if (i >= 0 && i < OPT.length) { optSel = i; if (i <= 5 && p.x > VW / 2) optChange(i, p.x > VW * 0.75 || i >= 4 ? 1 : -1); else optPick(i); }
+    const p = tap; tap = null; const i = Math.round((p.y - 116) / 31);
+    if (i >= 0 && i < OPT.length) { optSel = i; if (i <= 6 && p.x > VW / 2) optChange(i, p.x > VW * 0.75 || i >= 4 ? 1 : -1); else optPick(i); }
     return;
   }
   for (const d of devs) {
@@ -847,7 +851,7 @@ function drawOptions() {
   const grd = g.createLinearGradient(0, 0, 0, VH); grd.addColorStop(0, '#2a0e3a'); grd.addColorStop(1, '#0c0618'); g.fillStyle = grd; g.fillRect(0, 0, VW, VH);
   text('OPTIONS', VW / 2, 70, 26, '#ffe14a');
   OPT.forEach((o, i) => {
-    const y = 120 + i * 34, on = i === optSel;
+    const y = 116 + i * 31, on = i === optSel;
     if (on) { g.fillStyle = 'rgba(255,225,74,0.14)'; g.fillRect(100, y - 22, VW - 200, 30); }
     text(o, 130, y, 12, on ? '#ffe14a' : '#e8e0ff', 'left');
     if (i >= 1 && i <= 3) {
@@ -857,7 +861,7 @@ function drawOptions() {
       if (on) { text('◀', bx - 18, y, 12, '#fff', 'right'); text('▶', VW - 130, y, 12, '#fff', 'right'); }
       return;
     }
-    const v = optValue(i); if (v) text(i <= 5 && on ? '◀ ' + v + ' ▶' : v, VW - 130, y, 12, i === 0 ? ['#9dff7a', '#ffe14a', '#ff6a7a'][S.diff] : '#fff', 'right');
+    const v = optValue(i); if (v) text(i <= 6 && on ? '◀ ' + v + ' ▶' : v, VW - 130, y, 12, i === 0 ? ['#9dff7a', '#ffe14a', '#ff6a7a'][S.diff] : '#fff', 'right');
   });
   const k = diffK();
   text(`${DIFFS[S.diff]}: ${k.lives} LIVES · ${k.cont < 0 ? 'UNLIMITED' : k.cont} CONTINUES · ENEMIES ${Math.round(k.hp * 100)}% HEALTH`, VW / 2, VH - 44, 9, '#c9bde8');

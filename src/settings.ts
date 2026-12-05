@@ -16,7 +16,7 @@ export const PAD_DEFAULT: Record<Action, number> = { attack: 2, jump: 0, special
 
 export interface Score { name: string; score: number; rank: string; hero: string }
 const DEF = {
-  diff: 1, music: 0.7, sfx: 0.8, voice: 1, shake: true, hints: true, hintsSeen: false,
+  diff: 1, music: 0.7, sfx: 0.8, voice: 1, shake: true, hints: true, hintsSeen: false, dpad: false,
   kb: JSON.parse(JSON.stringify(KB_DEFAULT)) as typeof KB_DEFAULT, pad: { ...PAD_DEFAULT } as Record<Action, number>,
 };
 export type Settings = typeof DEF;

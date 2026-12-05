@@ -15,6 +15,16 @@ body { display: grid; place-items: center; }
 #touch > * { pointer-events: auto; position: absolute; }
 #touch .zone { left: 0; top: 0; bottom: 0; width: 48%; background: transparent; }
 #touch .stick { pointer-events: none !important; transition: opacity .2s; opacity: .7; left: max(18px, env(safe-area-inset-left)); bottom: max(18px, env(safe-area-inset-bottom)); width: 140px; height: 140px; border-radius: 50%; background: rgba(255,240,255,.10); border: 3px solid rgba(255,240,255,.35); display: grid; place-items: center; }
+#touch .dpad { pointer-events: none !important; display: none; left: max(22px, env(safe-area-inset-left)); bottom: max(22px, env(safe-area-inset-bottom)); width: 168px; height: 168px; opacity: .8; }
+#touch.dp .dpad { display: block; } #touch.dp .stick { display: none; }
+#touch .dpad i { position: absolute; box-sizing: border-box; background: rgba(255,240,255,.10); border: 3px solid rgba(255,240,255,.45); border-radius: 10px; transition: background .06s; }
+#touch .dpad i.u, #touch .dpad i.d { left: 56px; width: 56px; height: 64px; } #touch .dpad i.u { top: 0; border-bottom: none; border-radius: 10px 10px 0 0; } #touch .dpad i.d { bottom: 0; border-top: none; border-radius: 0 0 10px 10px; }
+#touch .dpad i.l, #touch .dpad i.r { top: 56px; width: 64px; height: 56px; } #touch .dpad i.l { left: 0; border-right: none; border-radius: 10px 0 0 10px; } #touch .dpad i.r { right: 0; border-left: none; border-radius: 0 10px 10px 0; }
+#touch .dpad b { position: absolute; left: 56px; top: 56px; width: 56px; height: 56px; background: rgba(255,240,255,.10); }
+#touch .dpad i::after { content: ''; position: absolute; left: 50%; top: 50%; width: 0; height: 0; margin: -7px 0 0 -7px; border: 7px solid transparent; }
+#touch .dpad i.u::after { border-bottom: 10px solid rgba(255,240,255,.55); margin-top: -12px; } #touch .dpad i.d::after { border-top: 10px solid rgba(255,240,255,.55); margin-top: -2px; }
+#touch .dpad i.l::after { border-right: 10px solid rgba(255,240,255,.55); margin-left: -12px; } #touch .dpad i.r::after { border-left: 10px solid rgba(255,240,255,.55); margin-left: -2px; }
+#touch .dpad i.on { background: rgba(255,225,74,.38); border-color: rgba(255,225,74,.85); }
 #touch .knob { width: 58px; height: 58px; border-radius: 50%; background: rgba(255,225,74,.85); border: 3px solid var(--ink); }
 #touch [data-btn] { border-radius: 50%; color: #fff; display: grid; place-items: center; box-sizing: border-box; padding-bottom: 7px; font-size: 9px; background: var(--bt) center / 100% 100% no-repeat; text-shadow: 0 0 3px #000, 0 2px 0 var(--ink); filter: drop-shadow(0 5px 4px rgba(0,0,0,.5)); -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
 #touch [data-btn].on { background-image: var(--bt-on); padding-bottom: 0; padding-top: 3px; filter: drop-shadow(0 2px 2px rgba(0,0,0,.5)); }
@@ -24,7 +34,7 @@ body { display: grid; place-items: center; }
 #touch [data-btn="dash"] { --bt: var(--bt-orange); --bt-on: var(--bt-orange-on); right: calc(max(12px, env(safe-area-inset-right)) + 8px); bottom: calc(max(38px, env(safe-area-inset-bottom)) + 114px); width: 76px; height: 76px; font-size: 7px; }
 #touch [data-btn="start"] { --bt: var(--bt-dark); --bt-on: var(--bt-dark-on); right: max(6px, env(safe-area-inset-right)); width: 54px; height: 54px; font-size: 10px; top: 90px; }
 #touch [data-btn="taunt"] { --bt: var(--bt-green); --bt-on: var(--bt-green-on); right: max(6px, env(safe-area-inset-right)); width: 54px; height: 54px; font-size: 6px; top: 146px; }
-#touch:not(.inplay) [data-btn="taunt"], #touch:not(.inplay) .stick, #touch:not(.inplay) .zone, #touch:not(.inplay) [data-btn="special"], #touch:not(.inplay) [data-btn="dash"], #touch:not(.inplay) [data-btn="start"] { display: none; }
+#touch:not(.inplay) [data-btn="taunt"], #touch:not(.inplay) .stick, #touch:not(.inplay) .dpad, #touch:not(.inplay) .zone, #touch:not(.inplay) [data-btn="special"], #touch:not(.inplay) [data-btn="dash"], #touch:not(.inplay) [data-btn="start"] { display: none; }
 </style>
 </head>
 <body>
@@ -32,6 +42,7 @@ body { display: grid; place-items: center; }
 <div id="touch" hidden>
   <div class="zone"></div>
   <div class="stick"><div class="knob"></div></div>
+  <div class="dpad"><b></b><i class="u"></i><i class="r"></i><i class="d"></i><i class="l"></i></div>
   <div data-btn="attack"><span>HIT</span></div>
   <div data-btn="jump"><span>JUMP</span></div>
   <div data-btn="special"><span>SPECIAL</span></div>
