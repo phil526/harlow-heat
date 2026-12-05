@@ -81,7 +81,7 @@ export function play(name: string) {
   if (CHIMES[name]) {
     let b = chimeBufs[name];
     if (!b) { const d = CHIMES[name](); b = chimeBufs[name] = ac.createBuffer(1, d.length, CHIME_SR); b.copyToChannel(d as Float32Array<ArrayBuffer>, 0); }
-    const s = ac.createBufferSource(); s.buffer = b; const g = ac.createGain(); g.gain.value = name === 'menuOk' ? 0.8 : 0.7; s.connect(g); g.connect(sfxBus); s.start(); return;
+    const s = ac.createBufferSource(); s.buffer = b; const g = ac.createGain(); g.gain.value = name === 'menuOk' ? 0.64 : 0.7; // chime a little quieter (5 Dec) s.connect(g); g.connect(sfxBus); s.start(); return;
   }
   if (vol.recorded && playBuf(name, SFX_GAIN[name] ?? 0.8)) return;
   const t = ac.currentTime;
