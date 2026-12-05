@@ -18,13 +18,20 @@ try { (navigator as any).gamepadInputEmulation = 'gamepad'; } catch { /* not sup
 // if Edge still sends the pad as key presses (GamepadA, GamepadDPadUp...), turn them back into a controller
 const XKEY: Record<string, number> = { GamepadA: 0, GamepadB: 1, GamepadX: 2, GamepadY: 3, GamepadLeftShoulder: 4, GamepadRightShoulder: 5, GamepadLeftTrigger: 6, GamepadRightTrigger: 7, GamepadView: 8, GamepadMenu: 9, GamepadLeftThumbstickButton: 10, GamepadRightThumbstickButton: 11, GamepadDPadUp: 12, GamepadDPadDown: 13, GamepadDPadLeft: 14, GamepadDPadRight: 15, GamepadLeftThumbstickUp: 12, GamepadLeftThumbstickDown: 13, GamepadLeftThumbstickLeft: 14, GamepadLeftThumbstickRight: 15 };
 const xkeys = new Set<string>(); let xkeySeen = false;
+const OPP: Record<string, string> = { KeyA: 'KeyD', KeyD: 'KeyA', KeyW: 'KeyS', KeyS: 'KeyW', ArrowLeft: 'ArrowRight', ArrowRight: 'ArrowLeft', ArrowUp: 'ArrowDown', ArrowDown: 'ArrowUp' };
 addEventListener('keydown', (e) => {
   if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
   if (e.key in XKEY) { e.preventDefault(); xkeys.add(e.key); xkeySeen = true; return; }   // also stops B from going back a page
   if (e.key === 'BrowserBack' || e.code === 'BrowserBack') e.preventDefault();
+  // a lost key-up (Alt/Cmd/Ctrl held, a window switch) must not leave a direction held down: pressing a direction drops
+  // its opposite, and any Alt/Cmd/Ctrl change clears the held set (Shift stays out of this, it's a game key)
+  if (OPP[e.code]) keys.delete(OPP[e.code]);
+  if (e.key === 'Alt' || e.key === 'Meta' || e.key === 'Control') { keys.clear(); return; }
   keys.add(e.code);
 });
-addEventListener('keyup', (e) => { if (e.key in XKEY) { xkeys.delete(e.key); return; } keys.delete(e.code); });
+addEventListener('keyup', (e) => { if (e.key in XKEY) { xkeys.delete(e.key); return; } if (e.key === 'Alt' || e.key === 'Meta' || e.key === 'Control') keys.clear(); keys.delete(e.code); });
+addEventListener('focus', () => keys.clear());
+document.addEventListener('visibilitychange', () => { if (document.hidden) { keys.clear(); xkeys.clear(); } });
 addEventListener('blur', () => xkeys.clear());
 const xkeyPad = (): Gamepad => {
   const on = new Set([...xkeys].map((k) => XKEY[k]));

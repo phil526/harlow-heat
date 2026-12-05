@@ -52,9 +52,18 @@ function face(k: string, x: number, y: number, s: number, dim = false) {
   g.globalAlpha = dim ? 0.35 : 1; g.drawImage(ART.faces, r[0], r[1], r[2], r[3], x, y, s, s); g.globalAlpha = 1;
   g.strokeStyle = '#ffe14a'; g.lineWidth = 2; g.strokeRect(x - 1, y - 1, s + 2, s + 2);
 }
-function bar(x: number, y: number, w: number, h: number, f: number, col = '#ffe14a', back = '#c0182a') {
+// delayed damage on the hero bars: a pale strip shows what the last hits took, holds a moment, then drains
+const LAG = new WeakMap<object, { v: number; hold: number; at: number }>();
+function lagOf(key: object, f: number, t: number) {
+  let L = LAG.get(key); if (!L) { L = { v: f, hold: 0, at: t }; LAG.set(key, L); }
+  const dt = Math.min(0.1, Math.max(0, t - L.at)); L.at = t;
+  if (f >= L.v) { L.v = f; L.hold = 0; } else { if (!L.hold) L.hold = t + 0.45; if (t > L.hold) L.v = Math.max(f, L.v - 0.7 * dt); }
+  return L.v;
+}
+function bar(x: number, y: number, w: number, h: number, f: number, col = '#ffe14a', back = '#c0182a', lag = 0) {
   g.fillStyle = '#1a0d2a'; g.fillRect(x - 3, y - 3, w + 6, h + 6);
   g.fillStyle = back; g.fillRect(x, y, w, h);
+  if (lag > f) { g.fillStyle = '#fff2d0'; g.fillRect(x, y, Math.min(1, lag) * w, h); }
   g.fillStyle = col; g.fillRect(x, y, Math.max(0, w * f), h);
   g.fillStyle = 'rgba(255,255,255,0.35)'; g.fillRect(x, y, Math.max(0, w * f), 3);
 }
@@ -576,7 +585,7 @@ function drawHUD(gm: Game) {
     const tx = left ? bx + 68 : bx;
     text((slot ? 'P2 ' : 'P1 ') + h.def.name + (h.cpu ? ' (CPU)' : ''), tx, 26, 12, slot ? '#ff6a7a' : '#5ab4ff', 'left');
     text(String(h.score).padStart(7, '0'), tx + 262, 26, 11, '#fff', 'right');
-    bar(tx, 34, 262, 14, h.out ? 0 : h.hp / h.maxHp);
+    bar(tx, 34, 262, 14, h.out ? 0 : h.hp / h.maxHp, undefined, undefined, h.out ? 0 : lagOf(h, h.hp / h.maxHp, gm.time));
     // heat meter: half = team-up, full = super
     const hf = h.out ? 0 : h.heat / 100, full = hf >= 1;
     g.fillStyle = '#1a0c2a'; g.fillRect(tx, 51, 262, 6);

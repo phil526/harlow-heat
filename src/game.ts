@@ -559,6 +559,8 @@ export class Game {
     }
     if (st === 'attack') {
       if ((p.specialP && h.step === 0 && h.t < 0.12 && !h.weapon) || p.guardP) { this.startGuardBreak(h); return; }
+      // the dodge beats everything: a dash press cuts any punch short (the combo count carries on)
+      if (p.dashP && h.dashCool <= 0 && !this.onLadder(h)) { h.buffered = false; this.startDash(h, p); return; }
       const hit = d.combo[h.step];
       // wind-up -> strike -> follow-through
       const recAt = hit.at + (hit.dur - hit.at) * 0.55;
@@ -1222,6 +1224,15 @@ export class Game {
       this.damage(e, hit.dmg, h, !!hit.kd, hit.push || 0, hit.lift || 0, !!hit.low);
       if (h.state === 'launch' && e.state === 'fall') { e.vx = h.face * 40; e.juggle = 0; }
     }
+    // a thrown molotov can be punched out of the air: it bursts harmlessly overhead instead of setting the floor alight
+    for (const sh of this.shots) {
+      if (sh.gone || sh.kind !== 'molotov' || sh.by instanceof Hero) continue;
+      const dx = (sh.x - h.x) * h.face;
+      if (dx < -30 || dx > hit.reach * 1.2 + 40 || Math.abs(sh.y - h.y) > 44 || sh.z < 20 || sh.z > 170) continue;
+      sh.gone = true; n++; h.score += 300; this.addHeat(h, 6); this.callout(h, 'SWATTED!'); sfx.play('glass'); this.hitstop = Math.max(this.hitstop, 0.06);
+      for (let i = 0; i < 8; i++) this.fx.push({ kind: 'shard', x: sh.x, y: sh.y, z: sh.z, vx: h.face * rnd(60, 260), vy: rnd(-30, 30), vz: rnd(60, 260), t: 0, life: 0.6, s: rnd(3, 6), c: '#8adf9a', rot: rnd(0, 6) });
+      for (let i = 0; i < 6; i++) this.fx.push({ kind: 'flame', x: sh.x + rnd(-14, 14), y: sh.y, z: sh.z + rnd(-10, 10), vx: h.face * rnd(20, 90), vy: 0, vz: rnd(30, 90), t: 0, life: 0.3, s: rnd(4, 7) });
+    }
     for (const pr of this.props) {
       if (h.hitIds.has(pr.id) || pr.wreck) continue;
       const dx = (pr.x - h.x) * h.face;
@@ -1328,7 +1339,7 @@ export class Game {
       rumble(h.device, 0.9, 200);
       h.hurtCount++; h.hurtWindow = 1.0;
       if (h.hp <= 0 || kd || h.hurtCount >= 3) { h.hurtCount = 0; this.knock(h, dir, push || 40, lift || 300); sfx.say(this.vo(h, h.hp <= 0 ? 'ko' : 'hurt'), h.hp <= 0 ? 3 : 1); }
-      else { h.set('hurt'); h.vx = dir * 95; if (Math.random() < 0.4) sfx.say(this.vo(h, 'hurt')); }
+      else { h.set('hurt'); h.vx = dir * 95; h.invuln = Math.max(h.invuln, 0.22); if (Math.random() < 0.4) sfx.say(this.vo(h, 'hurt')); }   // a short breather so two attackers can't chain hits
     }
   }
   // the rest of the gang see a mate go down: some flinch and back off, one may point and laugh, then they come on
@@ -2399,6 +2410,16 @@ export class Game {
   }
   enemyStrike(e: Enemy, a: EnemyAttack, reach: number) {
     for (const h of this.heroes) {
+      // just-dodge: dashing through a blow that would have landed = a beat of slow motion and some heat back
+      if (!h.out && !e.hitIds.has(h.id) && h.state === 'dash' && h.invuln > 0 && !h.cpu) {
+        const dx0 = (h.x - e.x) * e.face;
+        if (dx0 >= -20 && dx0 <= reach && Math.abs(h.y - e.y) <= 24 && h.z <= 80) {
+          e.hitIds.add(h.id); h.invuln = Math.max(h.invuln, 0.3); this.addHeat(h, 10); h.score += 200; this.callout(h, 'JUST DODGE!');
+          if (this.slowT <= 0) { this.slow = 0.35; this.slowT = 0.3; } sfx.play('dash');
+          this.fx.push({ kind: 'ring', x: h.x, y: h.y, z: h.height * 0.5, vx: 0, vy: 0, vz: 0, t: 0, life: 0.25, s: 70, c: '#8ad8ff' });
+          continue;
+        }
+      }
       if (h.out || e.hitIds.has(h.id) || h.invuln > 0 || ['fall', 'bounce', 'down', 'getup', 'dead', 'respawn', 'dropin', 'landing', 'arrive', 'special'].includes(h.state)) continue;
       const dx = (h.x - e.x) * e.face;
       if (dx < -20 || dx > reach) continue;
