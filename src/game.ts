@@ -138,7 +138,7 @@ export class Item extends Actor {
 }
 
 interface Shot { kind: 'knife' | 'molotov' | 'wheel' | 'wave' | 'spark' | 'bike'; x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; rot: number; by: Hero | Enemy; gone: boolean; rider?: string; hits?: Set<number> }
-interface Fx { kind: 'gem' | 'cash' | 'spark' | 'dust' | 'shard' | 'text' | 'ring' | 'whoosh' | 'flame' | 'burst' | 'lines' | 'glow' | 'smear' | 'drop' | 'hat' | 'crack' | 'glint'; x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; life: number; s: number; c?: string; text?: string; rot?: number; f?: number; w?: string; h?: number; hx?: number; hy?: number }
+interface Fx { kind: 'streak' | 'wburst' | 'gem' | 'cash' | 'spark' | 'dust' | 'shard' | 'text' | 'ring' | 'whoosh' | 'flame' | 'burst' | 'lines' | 'glow' | 'smear' | 'drop' | 'hat' | 'crack' | 'glint'; x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; life: number; s: number; c?: string; text?: string; rot?: number; f?: number; w?: string; h?: number; hx?: number; hy?: number }
 
 export const ITEM_INFO: Record<string, { heal: number; score: number; label: string }> = {
   chicken: { heal: 70, score: 0, label: 'ROAST CHICKEN' }, burger: { heal: 35, score: 0, label: 'BURGER' }, soda: { heal: 15, score: 0, label: 'SODA' },
@@ -2652,7 +2652,11 @@ export class Game {
       this.fx.push({ kind: 'spark', x, y, z, vx: 0, vy: 0, vz: 0, t: 0, life: 0.11, s: Math.min(1.9, 1.2 + s * 0.2), c: '#ffe14a', rot: rnd(0, 6), w: 'hit' });
       this.fx.push({ kind: 'glow', x: e.x, y: e.y, z, vx: 0, vy: 0, vz: 0, t: 0, life: 0.24 + s * 0.05, s, c: col });
     } else this.fx.push({ kind: 'spark', x, y, z, vx: 0, vy: 0, vz: 0, t: 0, life: 0.08, s: st === 'kick' ? 1.15 : 0.95, c: '#ffe14a', rot: rnd(0, 6), w: 'hit' });
-    // (the white sweat-and-spit spray was taken out: Philip wants only the gold hit stars)
+    // white hit sparks (6 Dec, to match NEON WARD): fine white streaks spray off the contact point with the blow,
+    // slow down and drop, over a quick thin white starburst; heavies throw more and longer ones. The gold star stays underneath.
+    { const heavy = big || st === 'kick', ns = heavy ? 9 + Math.floor(Math.random() * 4) : 5 + Math.floor(Math.random() * 2), sp = heavy ? 1.35 : 1;
+      this.fx.push({ kind: 'wburst', x, y, z, vx: 0, vy: 0, vz: 0, t: 0, life: heavy ? 0.09 : 0.06, s: heavy ? 1.25 : 0.9, rot: rnd(0, 6) });
+      for (let i = 0; i < ns; i++) { const a = rnd(-0.85, 0.85), v = rnd(260, 620) * sp; this.fx.push({ kind: 'streak', x, y: y + rnd(-3, 3), z: z + rnd(-6, 6), vx: dir * Math.cos(a) * v, vy: rnd(-40, 40), vz: Math.sin(a) * v * 0.8 + rnd(20, 120), t: 0, life: rnd(0.2, 0.34) * (heavy ? 1.3 : 1), s: heavy ? rnd(1, 1.6) : rnd(0.7, 1.1) }); } }
     const n = 0;
     for (let i = 0; i < n; i++) this.fx.push({ kind: 'drop', x, y: y + rnd(-5, 5), z: z + rnd(0, 24), vx: dir * rnd(140, 380), vy: rnd(-25, 25), vz: rnd(60, 300), t: 0, life: rnd(0.4, 0.65), s: rnd(2, 4.2), c: i % 3 ? '#d8ecff' : '#ffffff' });
     if (e instanceof Enemy && !e.hatGone && (e.hp <= 0 || (kd && Math.random() < 0.35))) {
@@ -2735,6 +2739,7 @@ export class Game {
   updateFx(dt: number) {
     for (const f of this.fx) {
       f.t += dt; f.x += f.vx * dt; f.y += f.vy * dt;
+      if (f.kind === 'streak') { const dr = Math.exp(-dt * 5); f.vx *= dr; f.vy *= dr; f.vz = f.vz * dr - GRAV * 0.45 * dt; f.z = Math.max(0, f.z + f.vz * dt); }
       if (f.kind === 'gem') { f.vz -= GRAV * dt; f.z = Math.max(0, f.z + f.vz * dt); if (f.z === 0) { f.vx *= 0.6; f.vz = Math.abs(f.vz) * 0.35; } f.rot! += dt * 9 * f.f!; }
       if (f.kind === 'shard') { f.vz -= GRAV * dt; f.z = Math.max(0, f.z + f.vz * dt); if (f.z === 0) { f.vx *= 0.8; f.vz = Math.abs(f.vz) * 0.3; } f.rot! += dt * 10; }
       else if (f.kind === 'hat') { f.vz -= GRAV * dt; f.z = Math.max(0, f.z + f.vz * dt); if (f.z === 0) { f.vx *= 0.6; f.vz = Math.abs(f.vz) > 120 ? Math.abs(f.vz) * 0.35 : 0; f.rot! *= 0.5; } else f.rot! += dt * 14 * Math.sign(f.vx || 1); if (Math.abs(f.vx) < 8) f.vx = 0; }
@@ -3536,6 +3541,21 @@ export class Game {
       g.save(); g.globalAlpha = al; g.translate(x, y); g.rotate(f.z > 0 ? fl * 0.6 : f.rot!); g.scale(f.s, f.s * (f.z > 0 ? Math.abs(Math.cos(f.t * 6 + f.rot!)) * 0.8 + 0.2 : 0.5));
       g.fillStyle = '#5ab85a'; g.strokeStyle = '#1a3a1a'; g.lineWidth = 1.5; g.fillRect(-11, -6, 22, 12); g.strokeRect(-11, -6, 22, 12);
       g.fillStyle = '#d8ffc8'; g.font = 'bold 9px monospace'; g.textAlign = 'center'; g.fillText('$', 0, 3.5); g.restore();
+      return;
+    }
+    if (f.kind === 'streak') {
+      // a white streak drawn back along its flight, thinning and shortening as it slows
+      const sp = Math.hypot(f.vx, f.vz) || 1, L = Math.min(40, sp * 0.06) * f.s + 3, ux = f.vx / sp, uz = f.vz / sp;
+      g.save(); g.globalAlpha = k < 0.6 ? 1 : (1 - k) / 0.4; g.lineCap = 'round'; g.strokeStyle = '#ffffff'; g.lineWidth = Math.max(1, 2.6 * f.s * (1 - k * 0.6));
+      g.beginPath(); g.moveTo(Math.round(x), Math.round(y)); g.lineTo(Math.round(x - ux * L), Math.round(y + uz * L)); g.stroke(); g.restore();
+      return;
+    }
+    if (f.kind === 'wburst') {
+      // the flash at the moment of contact: thin white rays, a couple of frames, no glow
+      g.save(); g.translate(Math.round(x), Math.round(y)); g.rotate(f.rot!); g.globalAlpha = 1 - k * 0.5; g.fillStyle = '#ffffff';
+      const r = 30 * f.s * (0.7 + k * 0.5); g.beginPath();
+      for (let i = 0; i < 16; i++) { const an = (i / 16) * Math.PI * 2, q = i % 2 ? r * 0.12 : r * (i % 4 ? 0.55 : 1); g.lineTo(Math.cos(an) * q, Math.sin(an) * q); }
+      g.closePath(); g.fill(); g.restore();
       return;
     }
     if (f.kind === 'spark' && f.w === 'hit') {
