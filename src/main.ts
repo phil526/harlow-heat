@@ -28,7 +28,11 @@ const FONT = '"Press Start 2P", monospace';
 type Scene = 'loading' | 'godsetup' | 'title' | 'select' | 'game' | 'help' | 'ride' | 'comic' | 'options' | 'levelend' | 'scores';
 let scene: Scene = 'loading'; let loadF = 0; let t = 0;
 let game: Game | null = null; let paused = false; let pauseSel = 0;
-let menuSel = 0; const MENU = ['1 PLAYER', '1 PLAYER + CPU PARTNER', '2 PLAYERS', 'SKIP TO THE RIDE', 'GOD MODE', 'OPTIONS', 'HIGH SCORES', 'CONTROLS']; const MY0 = VH - 222, MDY = 26;
+// Played from the Trocadero Arcade website (phil526.github.io): the title and pause menus then offer
+// BACK TO ARCADE, which opens the arcade's home page. Hidden on the Claude link and elsewhere (?arcade shows it anywhere).
+const ARCADE = location.hostname === 'phil526.github.io' || new URLSearchParams(location.search).has('arcade');
+const goToArcade = () => { setTimeout(() => { location.href = 'https://phil526.github.io/'; }, 200); };
+let menuSel = 0; const MENU = ['1 PLAYER', '1 PLAYER + CPU PARTNER', '2 PLAYERS', 'SKIP TO THE RIDE', 'GOD MODE', 'OPTIONS', 'HIGH SCORES', 'CONTROLS', ...(ARCADE ? ['BACK TO ARCADE'] : [])]; const MY0 = VH - 222, MDY = ARCADE ? 24 : 26;
 let testStage = false;
 let rideOnly = false; let ride: Ride | null = null; let trans: { img: HTMLCanvasElement; t: number } | null = null;
 let mode = 0; let sel = { p1dev: '', p1: 0, p2dev: '', p2: 1, p1ok: false, p2ok: false, o1: 0, o2: 0 };
@@ -366,11 +370,12 @@ function drawInfo() {
   L.forEach((s, i) => text(s, 16, 146 + i * 15, 8, '#7cff8a', 'left'));
 }
 // pause menu: big tappable boxes (RESUME / GOD MODE / QUIT TO TITLE) for touch screens
-const PAUSE_ITEMS = ['RESUME', 'GOD MODE', 'TOUCH', 'QUIT TO TITLE'];
+const PAUSE_ITEMS = ['RESUME', 'GOD MODE', 'TOUCH', 'QUIT TO TITLE', ...(ARCADE ? ['BACK TO ARCADE'] : [])];
+const PY0 = ARCADE ? 214 : 230, PDY = ARCADE ? 54 : 60;
 function toggleDpad() { S.dpad = !S.dpad; saveSettings(); applyDpad(); sfx.play('menuMove'); }
 function pauseTap() {
   if (!tap) return -1; const p = tap; tap = null;
-  for (let i = 0; i < PAUSE_ITEMS.length; i++) { const y = 230 + i * 60; if (Math.abs(p.x - VW / 2) < 190 && p.y > y - 30 && p.y < y + 26) return i; }
+  for (let i = 0; i < PAUSE_ITEMS.length; i++) { const y = PY0 + i * PDY; if (Math.abs(p.x - VW / 2) < 190 && p.y > y - 30 && p.y < y + 26) return i; }
   return -1;
 }
 function drawPause() {
@@ -378,7 +383,7 @@ function drawPause() {
   text('PAUSED', VW / 2, 170, 30, '#ffe14a');
   PAUSE_ITEMS.forEach((s0, i) => {
     const s = s0 === 'TOUCH' ? 'TOUCH: ' + (S.dpad ? 'D-PAD' : 'JOYSTICK') : s0;
-    const y = 230 + i * 60, on = pauseSel === i;
+    const y = PY0 + i * PDY, on = pauseSel === i;
     g.fillStyle = on ? 'rgba(255,225,74,0.22)' : 'rgba(255,255,255,0.08)'; g.fillRect(VW / 2 - 190, y - 30, 380, 52);
     g.strokeStyle = on ? '#ffe14a' : 'rgba(255,255,255,0.35)'; g.lineWidth = 3; g.strokeRect(VW / 2 - 190, y - 30, 380, 52);
     text(s, VW / 2, y + 8, 16, on ? '#ffe14a' : '#e8e0ff');
@@ -394,11 +399,11 @@ function updateGame(devs: Device[], dt: number) {
   if (godOpen && paused) { updateGod(devs); return; }
   if (owner && !gm.result) { paused = !paused; pauseSel = 0; sfx.play('menuMove'); }
   if (paused) {
-    const ti = pauseTap(); if (ti === 0) { paused = false; sfx.play('menuOk'); return; } if (ti === 1) { openGodPanel(); return; } if (ti === 2) { toggleDpad(); return; } if (ti === 3) { scene = 'title'; game = null; sfx.play('menuOk'); return; }
+    const ti = pauseTap(); if (ti === 0) { paused = false; sfx.play('menuOk'); return; } if (ti === 1) { openGodPanel(); return; } if (ti === 2) { toggleDpad(); return; } if (ti === 3) { scene = 'title'; game = null; sfx.play('menuOk'); return; } if (ti === 4) { sfx.play('menuOk'); goToArcade(); return; }
     for (const d of devs) {
       if (d.pad.upP || d.pad.downP) { pauseSel = (pauseSel + (d.pad.downP ? 1 : PAUSE_ITEMS.length - 1)) % PAUSE_ITEMS.length; sfx.play('menuMove'); }
       if ((d.pad.leftP || d.pad.rightP) && pauseSel === 2) toggleDpad();
-      if (d.pad.attackP || d.pad.jumpP) { if (pauseSel === 2 && !d.pad.jumpP) { toggleDpad(); return; } if (pauseSel === 0 || d.pad.jumpP) paused = false; else if (pauseSel === 1) { openGodPanel(); return; } else { scene = 'title'; game = null; } sfx.play('menuOk'); return; }
+      if (d.pad.attackP || d.pad.jumpP) { if (pauseSel === 2 && !d.pad.jumpP) { toggleDpad(); return; } if (pauseSel === 0 || d.pad.jumpP) paused = false; else if (pauseSel === 1) { openGodPanel(); return; } else if (pauseSel === 4) goToArcade(); else { scene = 'title'; game = null; } sfx.play('menuOk'); return; }
     }
     return;
   }
@@ -462,9 +467,9 @@ function updateRide(devs: Device[], dt: number) {
     for (const d of devs) {
       if (d.pad.upP || d.pad.downP) { pauseSel = (pauseSel + (d.pad.downP ? 1 : PAUSE_ITEMS.length - 1)) % PAUSE_ITEMS.length; sfx.play('menuMove'); }
       if ((d.pad.leftP || d.pad.rightP) && pauseSel === 2) toggleDpad();
-      if (d.pad.attackP || d.pad.jumpP) { if (pauseSel === 2 && !d.pad.jumpP) { toggleDpad(); return; } if (pauseSel === 0 || d.pad.jumpP) paused = false; else if (pauseSel === 1) { openGodPanel(); return; } else { scene = 'title'; ride = null; sfx.stopMusic(); sfx.engine(0); } sfx.play('menuOk'); return; }
+      if (d.pad.attackP || d.pad.jumpP) { if (pauseSel === 2 && !d.pad.jumpP) { toggleDpad(); return; } if (pauseSel === 0 || d.pad.jumpP) paused = false; else if (pauseSel === 1) { openGodPanel(); return; } else if (pauseSel === 4) goToArcade(); else { scene = 'title'; ride = null; sfx.stopMusic(); sfx.engine(0); } sfx.play('menuOk'); return; }
     }
-    const ti = pauseTap(); if (ti === 0) { paused = false; sfx.play('menuOk'); } if (ti === 1) { openGodPanel(); return; } if (ti === 2) { toggleDpad(); return; } if (ti === 3) { scene = 'title'; ride = null; sfx.stopMusic(); sfx.engine(0); sfx.play('menuOk'); }
+    const ti = pauseTap(); if (ti === 0) { paused = false; sfx.play('menuOk'); } if (ti === 1) { openGodPanel(); return; } if (ti === 2) { toggleDpad(); return; } if (ti === 3) { scene = 'title'; ride = null; sfx.stopMusic(); sfx.engine(0); sfx.play('menuOk'); } if (ti === 4) { sfx.play('menuOk'); goToArcade(); return; }
     return;
   }
   const pads: Record<string, any> = {}; for (const d of devs) pads[d.id] = d.pad;
@@ -806,7 +811,7 @@ function drawScores(hl: number) {
 
 // ---------------- options: difficulty, volumes, screen shake, hints, controls ----------------
 function padName(b: number) { return (['A / CROSS', 'B / CIRCLE', 'X / SQUARE', 'Y / TRIANGLE', 'LB / L1', 'RB / R1', 'LT / L2', 'RT / R2', 'BACK', 'START', 'L-STICK', 'R-STICK'] as string[])[b] || 'BUTTON ' + b; }
-function openMenu(i: number) { sfx.play('menuOk'); if (MENU[i] === 'CONTROLS') scene = 'help'; else if (MENU[i] === 'HIGH SCORES') scene = 'scores'; else { scene = 'options'; optSel = 0; remap = null; } }
+function openMenu(i: number) { sfx.play('menuOk'); if (MENU[i] === 'BACK TO ARCADE') goToArcade(); else if (MENU[i] === 'CONTROLS') scene = 'help'; else if (MENU[i] === 'HIGH SCORES') scene = 'scores'; else { scene = 'options'; optSel = 0; remap = null; } }
 let optSel = 0; let remap: { dev: 'kbA' | 'kbB' | 'pad'; i: number; wait: number } | null = null;
 const OPT = ['DIFFICULTY', 'MUSIC', 'EFFECTS', 'VOICES', 'SHAKE + FLASHES', 'TUTORIAL HINTS', 'TOUCH CONTROLS', 'KEYBOARD 1 KEYS', 'KEYBOARD 2 KEYS', 'CONTROLLER BUTTONS', 'RESET CONTROLS', 'BACK'];
 function optValue(i: number) {
