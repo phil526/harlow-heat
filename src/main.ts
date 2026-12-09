@@ -30,7 +30,7 @@ let scene: Scene = 'loading'; let loadF = 0; let t = 0;
 let game: Game | null = null; let paused = false; let pauseSel = 0;
 // Played from the Trocadero Arcade website (phil526.github.io): the title and pause menus then offer
 // BACK TO ARCADE, which opens the arcade's home page. Hidden on the Claude link and elsewhere (?arcade shows it anywhere).
-const ARCADE = location.hostname === 'phil526.github.io' || new URLSearchParams(location.search).has('arcade');
+const ARCADE = /^(phil526\.github\.io|(www\.)?trocaderoarcade\.com)$/.test(location.hostname) || new URLSearchParams(location.search).has('arcade');
 const goToArcade = () => { setTimeout(() => { location.href = 'https://phil526.github.io/'; }, 200); };
 let menuSel = 0; const MENU = ['1 PLAYER', '1 PLAYER + CPU PARTNER', '2 PLAYERS', 'SKIP TO THE RIDE', 'GOD MODE', 'OPTIONS', 'HIGH SCORES', 'CONTROLS', ...(ARCADE ? ['BACK TO ARCADE'] : [])]; const MY0 = VH - 222, MDY = ARCADE ? 24 : 26;
 let testStage = false;
