@@ -93,6 +93,7 @@ function updateTitle(devs: Device[]) {
   }
 }
 function drawTitle() {
+  (window as any).FSB?.menu(); // full screen button, top right, while the title menu shows
   g.drawImage(ART.keyart, 0, 0, VW, VH);
   g.fillStyle = 'rgba(10,4,25,0.55)'; g.fillRect(0, VH - 238, VW, 238);
   MENU.forEach((m, i) => {
